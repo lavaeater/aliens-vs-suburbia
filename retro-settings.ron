@@ -33,7 +33,7 @@
         split: 0.2,
         soft: 0.6,
         spacing: 0.12,
-        cover: 0.45,
+        cover: 0.0,
         line_shade: 0.7,
         wobble: 0.25,
         deep_at: 0.03,
