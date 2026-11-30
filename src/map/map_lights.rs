@@ -7,7 +7,9 @@
 //! a lamp post or a lantern would be. Those cycle through every kind of light on purpose,
 //! so one map shows them all side by side: street lamps (a spot pointing down from a post),
 //! lanterns (a flickering low point light), floodlights (a spot on a wall, aimed out across
-//! the floor) and neon globes (a coloured, pulsing point light).
+//! the floor) and neon globes (a coloured, pulsing point light). [`LampStyle::White`] (the
+//! default, `retro-settings.ron` `lamps`) spawns every one of those as a plain white
+//! street lamp instead.
 //!
 //! `map::streaming` holds the plan per chunk and calls [`spawn_light`] for the chunks near
 //! the camera.
@@ -16,6 +18,7 @@ use std::collections::HashMap;
 
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use crate::camera::components::GameCamera;
 use crate::general::systems::lights_systems::{LightAnimation, LightStyle};
@@ -23,6 +26,52 @@ use crate::map::{BitFlags, MapFeatures};
 
 /// Minimum distance between two placed lights, in tiles.
 pub const SPACING: f32 = 5.0;
+
+/// What the planned lamps become when they spawn (`retro-settings.ron` `lamps`, the F12
+/// panel's Scene row). The plan is the same either way; only the fixtures differ.
+#[derive(Resource, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum LampStyle {
+    /// Plain white street lamps everywhere: no lanterns, floodlights or neon globes.
+    #[default]
+    White,
+    /// Warm street lamps, flickering lanterns, floodlights on the walls and coloured neon
+    /// globes in the open.
+    Mixed,
+}
+
+impl LampStyle {
+    pub fn step(self) -> Self {
+        match self {
+            LampStyle::White => LampStyle::Mixed,
+            LampStyle::Mixed => LampStyle::White,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            LampStyle::White => "white street lamps",
+            LampStyle::Mixed => "mixed",
+        }
+    }
+
+    /// The fixture a planned light gets. Spawn, goal and player-start lights mark
+    /// something, so they keep their colours.
+    pub fn restyle(self, kind: LightKind) -> LightKind {
+        match (self, kind) {
+            (LampStyle::White, LightKind::Lantern | LightKind::Floodlight { .. } | LightKind::Neon { .. }) => {
+                LightKind::StreetLamp
+            }
+            _ => kind,
+        }
+    }
+
+    fn street_lamp_colour(self) -> Color {
+        match self {
+            LampStyle::White => Color::srgb(1.0, 0.97, 0.92),
+            LampStyle::Mixed => Color::srgb(1.0, 0.78, 0.5),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LightKind {
@@ -276,18 +325,20 @@ fn point(color: Color, intensity: f32, range: f32) -> PointLight {
 }
 
 #[allow(clippy::too_many_lines)]
+#[allow(clippy::too_many_arguments)]
 pub fn spawn_light(
     commands: &mut ChildSpawnerCommands,
     materials: &mut Assets<StandardMaterial>,
     fx: &Fixtures,
+    style: LampStyle,
     kind: LightKind,
     at: Vec3,
     tile: f32,
     seed: f32,
 ) {
-    match kind {
+    match style.restyle(kind) {
         LightKind::StreetLamp => {
-            let warm = Color::srgb(1.0, 0.78, 0.5);
+            let warm = style.street_lamp_colour();
             let top = at + Vec3::Y * STREET_LAMP_HEIGHT;
             commands.spawn((
                 Name::from("Street Lamp"),
@@ -443,6 +494,23 @@ pub fn spawn_light(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn white_lamps_keep_the_marker_lights() {
+        let white = LampStyle::White;
+        for kind in [
+            LightKind::Lantern,
+            LightKind::Floodlight { wall: (1, 0) },
+            LightKind::Neon { hue: 120.0 },
+        ] {
+            assert_eq!(white.restyle(kind), LightKind::StreetLamp);
+            assert_eq!(LampStyle::Mixed.restyle(kind), kind);
+        }
+        for kind in [LightKind::AlienSpawn, LightKind::Goal, LightKind::PlayerSpawn] {
+            assert_eq!(white.restyle(kind), kind);
+        }
+        assert_eq!(white.step().step(), white);
+    }
 
     #[test]
     fn the_nearest_lamps_get_the_shadows() {

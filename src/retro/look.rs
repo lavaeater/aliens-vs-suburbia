@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use super::Palettes;
 use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
+use super::wash::{WashLook, WashSetting};
 use crate::general::systems::lights_systems::{LightingPreset, SkyLightSettings};
+use crate::map::map_lights::LampStyle;
 
 pub const SETTINGS_PATH: &str = "retro-settings.ron";
 pub const MAX_PIXEL_SIZE: u32 = 8;
@@ -263,6 +265,13 @@ pub fn summary(snap: &LookSnapshot, palettes: &Palettes) -> String {
             PsxSetting::Snap.value(&snap.psx),
             PsxSetting::Colours.value(&snap.psx),
         ),
+        LookMode::Wash => format!(
+            "shadow {}   lines {}   cover {}   contour {}",
+            WashSetting::Shadow.value(&snap.wash),
+            WashSetting::Spacing.value(&snap.wash),
+            WashSetting::Cover.value(&snap.wash),
+            WashSetting::Contour.value(&snap.wash),
+        ),
     };
     format!("{}   {detail}   (F12, Ctrl+K next look)", snap.mode.name())
 }
@@ -282,9 +291,11 @@ pub struct LookSnapshot {
     pub look: RetroLook,
     pub toon: ToonLook,
     pub psx: PsxLook,
+    pub wash: WashLook,
     pub outline: OutlineLook,
     pub light: LightingPreset,
     pub sky: SkyLightSettings,
+    pub lamps: LampStyle,
 }
 
 /// `retro-settings.ron`.
@@ -309,11 +320,18 @@ pub struct RetroFile {
     pub ink_threshold: f32,
     pub toon: ToonLook,
     pub psx: PsxLook,
-    /// Outline width in pixels, 0 off.
+    /// The Wash look (`wash.rs`).
+    pub wash: WashLook,
+    /// Outline width in pixels, 0 off (not the Wash look's, that is `wash.contour`).
     pub outline: f32,
+    /// Walls and houses hide the outlines behind them.
+    pub outline_hidden_by_walls: bool,
     /// The sky preset and its tuning (`general::systems::lights_systems`).
     pub light: LightingPreset,
     pub sky: SkyLightSettings,
+    /// The map's lamps: `White` street lamps only, or `Mixed` (lanterns, floodlights,
+    /// coloured neon globes).
+    pub lamps: LampStyle,
 }
 
 impl Default for RetroFile {
@@ -347,9 +365,12 @@ impl RetroFile {
             ink_threshold: look.ink_threshold,
             toon: snap.toon,
             psx: snap.psx.clone(),
+            wash: snap.wash,
             outline: snap.outline.width,
+            outline_hidden_by_walls: snap.outline.hidden_by_walls,
             light: snap.light,
             sky: snap.sky,
+            lamps: snap.lamps,
         }
     }
 
@@ -379,11 +400,14 @@ impl RetroFile {
             },
             toon: self.toon,
             psx,
+            wash: self.wash,
             outline: OutlineLook {
                 width: self.outline.clamp(0.0, 8.0),
+                hidden_by_walls: self.outline_hidden_by_walls,
             },
             light: self.light,
             sky: self.sky,
+            lamps: self.lamps,
         }
     }
 

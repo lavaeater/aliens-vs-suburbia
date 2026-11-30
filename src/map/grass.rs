@@ -32,6 +32,8 @@ use crate::map::road_mesh::half_width;
 use crate::map::walls::padded_tiles;
 use crate::map::{BitFlags, MapFeatures};
 use crate::player::components::Player;
+use crate::retro::LookMode;
+use crate::retro::wash::WashLook;
 
 /// Mask cells per tile, along each side.
 const CELLS_PER_TILE: usize = 2;
@@ -71,6 +73,38 @@ pub fn lawn_style() -> GrassStyle {
         ..GrassStyle::LAWN
     }
 }
+
+/// The lawn drawn flat (the Wash look, `WashLook::flat_grass`): one light green, toon
+/// shaded in two bands so the shadow side is a darker green, no sheen, no glow from
+/// behind and hardly any darker roots.
+pub fn flat_lawn_style() -> GrassStyle {
+    let lawn = lawn_style();
+    GrassStyle {
+        blade: GrassBlade {
+            root_color: Color::srgb(0.36, 0.62, 0.26),
+            tip_color: Color::srgb(0.42, 0.7, 0.3),
+            root_occlusion: 0.1,
+            translucency: 0.0,
+            specular: 0.0,
+            ..lawn.blade
+        },
+        toon_bands: 2,
+        ..lawn
+    }
+}
+
+/// Which lawn the current look wants.
+fn lawn_for(mode: LookMode, wash: &WashLook) -> GrassStyle {
+    if mode == LookMode::Wash && wash.flat_grass {
+        flat_lawn_style()
+    } else {
+        lawn_style()
+    }
+}
+
+/// The style every field of the level shares, rewritten when the look changes.
+#[derive(Resource)]
+struct LawnStyle(Handle<GrassStyle>);
 
 /// Whether grass grows on a tile: grass, no other terrain over it, nothing blocking it.
 pub fn is_lawn(tile: u64) -> bool {
@@ -272,6 +306,14 @@ impl Plugin for LawnGrassPlugin {
                 )
                     .chain()
                     .run_if(in_state(GameState::InGame)),
+            )
+            .add_systems(
+                Update,
+                restyle_lawn
+                    .run_if(resource_exists::<LawnStyle>)
+                    .run_if(resource_exists::<LookMode>)
+                    .run_if(resource_exists::<WashLook>)
+                    .run_if(resource_changed::<LookMode>.or_else(resource_changed::<WashLook>)),
             );
     }
 }
@@ -304,6 +346,8 @@ fn plant_grass(
     ground: Res<GroundHeight>,
     tile_defs: Res<TileDefinitions>,
     on: Res<GrassOn>,
+    mode: Option<Res<LookMode>>,
+    wash: Option<Res<WashLook>>,
     mut styles: ResMut<Assets<GrassStyle>>,
     mut images: ResMut<Assets<Image>>,
 ) {
@@ -326,7 +370,11 @@ fn plant_grass(
                 *n += 1;
             }
         }
-        let style = styles.add(lawn_style());
+        let style = styles.add(lawn_for(
+            mode.as_deref().copied().unwrap_or_default(),
+            &wash.as_deref().copied().unwrap_or_default(),
+        ));
+        commands.insert_resource(LawnStyle(style.clone()));
         let cell = tile / CELLS_PER_TILE as f32;
         let mut ground_image: Option<GrassGround> = None;
         let mut fields = 0;
@@ -369,6 +417,18 @@ fn plant_grass(
             size.x,
             size.y
         );
+    }
+}
+
+fn restyle_lawn(
+    lawn: Res<LawnStyle>,
+    mode: Res<LookMode>,
+    wash: Res<WashLook>,
+    mut styles: ResMut<Assets<GrassStyle>>,
+) {
+    let want = lawn_for(*mode, &wash);
+    if let Some(mut style) = styles.get_mut(&lawn.0) {
+        *style = want;
     }
 }
 

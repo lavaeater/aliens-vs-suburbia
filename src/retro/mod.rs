@@ -31,6 +31,7 @@ pub mod rows;
 pub mod shading;
 mod shots;
 pub mod snap;
+pub mod wash;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::RenderLayers;
@@ -199,6 +200,8 @@ impl Plugin for RetroPlugin {
             .insert_resource(snap.mode)
             .insert_resource(snap.toon)
             .insert_resource(snap.psx)
+            .insert_resource(snap.wash)
+            .insert_resource(snap.lamps)
             .insert_resource(snap.outline);
         let mut look = snap.look;
         if let Some(name) = &self.palette {

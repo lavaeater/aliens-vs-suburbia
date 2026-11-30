@@ -13,6 +13,8 @@ use super::look::{ForcedMode, LightSetting, LookSnapshot, RetroFile, RetroLook, 
 use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
 use super::rows::{LookChanged, LookParams, Row, SceneSetting};
 use super::shots::RetroShots;
+use super::wash::{WashLook, WashSetting};
+use crate::map::map_lights::LampStyle;
 use crate::character_editor::state::EditorSession;
 use crate::game_state::clear_game_entities_plugin::Persistent;
 use crate::general::systems::lights_systems::{LightingPreset, SkyLightSettings};
@@ -53,6 +55,8 @@ pub fn plugin(app: &mut App) {
                         .or_else(resource_changed::<RetroLook>)
                         .or_else(resource_changed::<ToonLook>)
                         .or_else(resource_changed::<PsxLook>)
+                        .or_else(resource_changed::<WashLook>)
+                        .or_else(resource_changed::<LampStyle>)
                         .or_else(resource_changed::<OutlineLook>)
                         .or_else(resource_changed::<LightingPreset>)
                         .or_else(resource_changed::<SkyLightSettings>),
@@ -83,7 +87,7 @@ fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
     let heading = Color::srgb(0.6, 0.55, 0.75);
     ui.themed_header("Look  [F12]");
 
-    let sections: [(&str, Vec<Row>); 6] = [
+    let sections: [(&str, Vec<Row>); 7] = [
         ("", vec![Row::Mode]),
         ("-- Retro canvas --", Setting::ALL.map(Row::Retro).to_vec()),
         (
@@ -91,6 +95,7 @@ fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
             ToonSetting::ALL.map(Row::Toon).to_vec(),
         ),
         ("-- PSX --", PsxSetting::ALL.map(Row::Psx).to_vec()),
+        ("-- Wash --", WashSetting::ALL.map(Row::Wash).to_vec()),
         ("-- Scene --", SceneSetting::ALL.map(Row::Scene).to_vec()),
         ("-- Light --", LightSetting::ALL.map(Row::Light).to_vec()),
     ];
@@ -244,9 +249,11 @@ fn snapshot(p: &LookParams) -> LookSnapshot {
         look: p.retro.clone(),
         toon: *p.toon,
         psx: p.psx.clone(),
+        wash: *p.wash,
         outline: *p.outline,
         light: *p.preset,
         sky: *p.sky,
+        lamps: *p.lamps,
     }
 }
 
@@ -293,6 +300,11 @@ mod tests {
         assert!(toon.shown_in(LookMode::ToonRetro) && retro.shown_in(LookMode::ToonRetro));
         assert!(!toon.shown_in(LookMode::Retro) && !psx.shown_in(LookMode::Toon));
         assert!(psx.shown_in(LookMode::Psx) && !retro.shown_in(LookMode::Psx));
+        let wash = Row::Wash(WashSetting::Cover);
+        let outline = Row::Scene(SceneSetting::Outline);
+        assert!(wash.shown_in(LookMode::Wash) && !wash.shown_in(LookMode::Toon));
+        assert!(!outline.shown_in(LookMode::Wash) && outline.shown_in(LookMode::Toon));
+        assert!(!retro.shown_in(LookMode::Wash));
         for mode in LookMode::ALL {
             assert!(Row::Mode.shown_in(mode) && Row::Scene(SceneSetting::Fog).shown_in(mode));
         }

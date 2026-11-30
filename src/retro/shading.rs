@@ -1,5 +1,6 @@
 //! What the meshes are drawn with: Bevy's `StandardMaterial`, the flat toon shader
-//! (`bevy_wind_waker_shader::flat`) or `bevy_psx`'s PlayStation material, by
+//! (`bevy_wind_waker_shader::flat`), `bevy_psx`'s PlayStation material or the Wash
+//! look's ink-and-watercolour (`wash.rs`), by
 //! [`LookMode::shading`], switched at any time.
 //!
 //! Every mesh keeps the `StandardMaterial` it was given in [`BaseMaterial`] (recorded on
@@ -28,6 +29,7 @@ use bevy_wind_waker_shader::flat::{
 
 use super::Palettes;
 use super::mode::{LookMode, PsxLook, PsxPattern, Shading, ToonLook};
+use super::wash::{WashLook, WashMaterial, WashShader};
 use crate::character_editor::state::EditorSession;
 use crate::game_state::GameState;
 
@@ -46,7 +48,16 @@ struct Shaded {
     now: Shading,
     toon: HashMap<AssetId<StandardMaterial>, Handle<FlatExtendedMaterial>>,
     psx: HashMap<AssetId<StandardMaterial>, Handle<PsxMaterial>>,
+    wash: HashMap<AssetId<StandardMaterial>, Handle<WashMaterial>>,
 }
+
+/// Every material the looks swap in, removed together when another goes on.
+type Swapped = (
+    MeshMaterial3d<StandardMaterial>,
+    MeshMaterial3d<FlatExtendedMaterial>,
+    MeshMaterial3d<PsxMaterial>,
+    MeshMaterial3d<WashMaterial>,
+);
 
 pub fn plugin(app: &mut App) {
     load_internal_asset!(app, PSX_SHADER, "psx_material.wesl", Shader::from_wesl);
@@ -54,6 +65,7 @@ pub fn plugin(app: &mut App) {
     app.add_plugins((
         FlatShaderPlugin::default(),
         MaterialPlugin::<PsxMaterial>::default(),
+        MaterialPlugin::<WashMaterial>::default(),
     ))
     .init_resource::<Shaded>()
     .add_observer(remember_base)
@@ -63,6 +75,7 @@ pub fn plugin(app: &mut App) {
             follow_base_edits,
             retune_toon.run_if(resource_changed::<ToonLook>),
             retune_psx.run_if(resource_changed::<PsxLook>),
+            retune_wash.run_if(resource_changed::<WashLook>),
             apply_shading,
         )
             .chain(),
@@ -137,6 +150,7 @@ fn follow_base_edits(
     standard: Res<Assets<StandardMaterial>>,
     mut toon: ResMut<Assets<FlatExtendedMaterial>>,
     mut psx: ResMut<Assets<PsxMaterial>>,
+    mut wash: ResMut<Assets<WashMaterial>>,
 ) {
     for event in events.read() {
         match *event {
@@ -150,10 +164,14 @@ fn follow_base_edits(
                 if let Some(mut m) = shaded.psx.get(&id).and_then(|h| psx.get_mut(h)) {
                     m.base = base.clone();
                 }
+                if let Some(mut m) = shaded.wash.get(&id).and_then(|h| wash.get_mut(h)) {
+                    m.base = base.clone();
+                }
             }
             AssetEvent::Removed { id } | AssetEvent::Unused { id } => {
                 shaded.toon.remove(&id);
                 shaded.psx.remove(&id);
+                shaded.wash.remove(&id);
             }
             _ => {}
         }
@@ -168,6 +186,15 @@ fn retune_toon(toon: Res<ToonLook>, mut materials: ResMut<Assets<FlatExtendedMat
         m.extension.color_levels = ext.color_levels;
         m.extension.dark_level = ext.dark_level;
         m.extension.light_tint = ext.light_tint;
+    }
+}
+
+fn retune_wash(wash: Res<WashLook>, mut materials: ResMut<Assets<WashMaterial>>) {
+    let params = wash.params();
+    for (_, m) in materials.iter_mut() {
+        if m.extension.params != params {
+            m.extension.params = params;
+        }
     }
 }
 
@@ -192,11 +219,13 @@ fn apply_shading(
     editor: Option<Res<EditorSession>>,
     toon_look: Res<ToonLook>,
     psx_look: Res<PsxLook>,
+    wash_look: Res<WashLook>,
     palettes: Res<Palettes>,
     mut shaded: ResMut<Shaded>,
     standard: Res<Assets<StandardMaterial>>,
     mut toon: ResMut<Assets<FlatExtendedMaterial>>,
     mut psx: ResMut<Assets<PsxMaterial>>,
+    mut wash: ResMut<Assets<WashMaterial>>,
     all: Query<(Entity, &BaseMaterial)>,
     fresh: Query<(Entity, &BaseMaterial), With<MeshMaterial3d<StandardMaterial>>>,
 ) {
@@ -218,11 +247,7 @@ fn apply_shading(
         let mut e = commands.entity(entity);
         match want {
             Shading::Standard => {
-                e.try_remove::<(
-                    MeshMaterial3d<FlatExtendedMaterial>,
-                    MeshMaterial3d<PsxMaterial>,
-                )>()
-                .try_insert(MeshMaterial3d(base));
+                e.try_remove::<Swapped>().try_insert(MeshMaterial3d(base));
             }
             Shading::Toon => {
                 let handle = if let Some(h) = shaded.toon.get(&base.id()) {
@@ -238,11 +263,7 @@ fn apply_shading(
                     shaded.toon.insert(base.id(), h.clone());
                     h
                 };
-                e.try_remove::<(
-                    MeshMaterial3d<StandardMaterial>,
-                    MeshMaterial3d<PsxMaterial>,
-                )>()
-                .try_insert(MeshMaterial3d(handle));
+                e.try_remove::<Swapped>().try_insert(MeshMaterial3d(handle));
             }
             Shading::Psx => {
                 let handle = if let Some(h) = shaded.psx.get(&base.id()) {
@@ -260,11 +281,25 @@ fn apply_shading(
                     shaded.psx.insert(base.id(), h.clone());
                     h
                 };
-                e.try_remove::<(
-                    MeshMaterial3d<StandardMaterial>,
-                    MeshMaterial3d<FlatExtendedMaterial>,
-                )>()
-                .try_insert(MeshMaterial3d(handle));
+                e.try_remove::<Swapped>().try_insert(MeshMaterial3d(handle));
+            }
+            Shading::Wash => {
+                let handle = if let Some(h) = shaded.wash.get(&base.id()) {
+                    h.clone()
+                } else {
+                    let Some(material) = standard.get(&base) else {
+                        continue;
+                    };
+                    let h = wash.add(ExtendedMaterial {
+                        base: material.clone(),
+                        extension: WashShader {
+                            params: wash_look.params(),
+                        },
+                    });
+                    shaded.wash.insert(base.id(), h.clone());
+                    h
+                };
+                e.try_remove::<Swapped>().try_insert(MeshMaterial3d(handle));
             }
         }
     }

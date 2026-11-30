@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Palettes;
 use super::look::{MAX_PIXEL_SIZE, RetroLook};
+use super::wash::WashLook;
 
 /// The whole look, one row in the panel and Ctrl+K.
 #[derive(Resource, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -24,6 +25,8 @@ pub enum LookMode {
     ToonRetro,
     /// PlayStation 1 materials (vertex snapping, colour steps) in a low-res picture.
     Psx,
+    /// Flat ink and watercolour (`WashLook`): two tones, line hatching, full resolution.
+    Wash,
 }
 
 /// What the meshes are drawn with.
@@ -33,6 +36,7 @@ pub enum Shading {
     Standard,
     Toon,
     Psx,
+    Wash,
 }
 
 /// What the window shows of the game camera's picture.
@@ -47,12 +51,13 @@ pub enum Canvas {
 }
 
 impl LookMode {
-    pub const ALL: [LookMode; 5] = [
+    pub const ALL: [LookMode; 6] = [
         LookMode::Plain,
         LookMode::Retro,
         LookMode::Toon,
         LookMode::ToonRetro,
         LookMode::Psx,
+        LookMode::Wash,
     ];
 
     pub fn name(self) -> &'static str {
@@ -62,6 +67,7 @@ impl LookMode {
             LookMode::Toon => "Toon",
             LookMode::ToonRetro => "Toon + retro",
             LookMode::Psx => "PSX",
+            LookMode::Wash => "Wash",
         }
     }
 
@@ -77,12 +83,13 @@ impl LookMode {
             LookMode::Plain | LookMode::Retro => Shading::Standard,
             LookMode::Toon | LookMode::ToonRetro => Shading::Toon,
             LookMode::Psx => Shading::Psx,
+            LookMode::Wash => Shading::Wash,
         }
     }
 
     pub fn canvas(self) -> Canvas {
         match self {
-            LookMode::Plain | LookMode::Toon => Canvas::Off,
+            LookMode::Plain | LookMode::Toon | LookMode::Wash => Canvas::Off,
             LookMode::Retro | LookMode::ToonRetro => Canvas::Retro,
             LookMode::Psx => Canvas::Psx,
         }
@@ -112,13 +119,13 @@ impl LookMode {
 
 /// Step `v` by `by` within `lo..=hi`, rounded onto the step so the labels and the file stay
 /// tidy.
-fn nudge(v: f32, by: f32, dir: i32, lo: f32, hi: f32) -> f32 {
+pub(super) fn nudge(v: f32, by: f32, dir: i32, lo: f32, hi: f32) -> f32 {
     let next = if dir > 0 { v + by } else { v - by };
     ((next / by).round() * by).clamp(lo, hi)
 }
 
 /// The entry after (`dir > 0`) or before index `at` of `items`, wrapping.
-fn wrap<T: Copy>(items: &[T], at: usize, dir: i32) -> Option<T> {
+pub(super) fn wrap<T: Copy>(items: &[T], at: usize, dir: i32) -> Option<T> {
     let n = items.len().max(1);
     let next = if dir > 0 {
         (at + 1) % n
@@ -142,7 +149,7 @@ fn cycle<T: Copy + Into<f64>>(steps: &[T], current: T, dir: i32) -> T {
     wrap(steps, at, dir).unwrap_or(current)
 }
 
-fn off_or(v: f32, text: String) -> String {
+pub(super) fn off_or(v: f32, text: String) -> String {
     if v <= 0.0 { "off".to_string() } else { text }
 }
 
@@ -428,17 +435,41 @@ impl PsxSetting {
 /// The black outline round every model (`bevy_mod_outline`, `auto_outline_scenes`).
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct OutlineLook {
-    /// In screen pixels; 0 is off.
+    /// In screen pixels; 0 is off. The Wash look has its own (`WashLook::contour`).
     pub width: f32,
+    /// Walls and houses hide the outlines behind them (`OccludesOutlines`); otherwise a
+    /// player's outline shows through a building.
+    pub hidden_by_walls: bool,
 }
 
 impl Default for OutlineLook {
     fn default() -> Self {
-        Self { width: 2.0 }
+        Self {
+            width: 2.0,
+            hidden_by_walls: true,
+        }
     }
 }
 
+/// On a mesh that hides the outlines behind it (solid walls, terraced houses): it gets an
+/// outline stencil of its own while `OutlineLook::hidden_by_walls`.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct OccludesOutlines;
+
 impl OutlineLook {
+    /// The outline's width and colour in `mode`.
+    pub fn style(&self, mode: LookMode, wash: &WashLook) -> (f32, Color) {
+        if mode == LookMode::Wash {
+            (wash.contour, wash.ink.colour())
+        } else {
+            (self.width, Color::BLACK)
+        }
+    }
+
+    pub fn walls_value(&self) -> String {
+        if self.hidden_by_walls { "hidden" } else { "shown" }.to_string()
+    }
+
     pub fn step(&mut self, dir: i32) {
         self.width = nudge(self.width, 0.5, dir, 0.0, 8.0);
     }
@@ -467,8 +498,8 @@ mod tests {
 
     #[test]
     fn modes_wrap_both_ways() {
-        assert_eq!(LookMode::Plain.step(-1), LookMode::Psx);
-        assert_eq!(LookMode::Psx.step(1), LookMode::Plain);
+        assert_eq!(LookMode::Plain.step(-1), LookMode::Wash);
+        assert_eq!(LookMode::Wash.step(1), LookMode::Plain);
         let mut m = LookMode::Retro;
         for _ in 0..LookMode::ALL.len() {
             m = m.step(1);
@@ -478,7 +509,7 @@ mod tests {
 
     #[test]
     fn modes_go_by_their_flag_names() {
-        let names = ["plain", "retro", "toon", "toon-retro", "psx"];
+        let names = ["plain", "retro", "toon", "toon-retro", "psx", "wash"];
         for (name, mode) in names.into_iter().zip(LookMode::ALL) {
             assert_eq!(LookMode::from_name(name), Some(mode));
         }
@@ -507,6 +538,8 @@ mod tests {
         assert_eq!(LookMode::ToonRetro.shading(), Shading::Toon);
         assert_eq!(LookMode::Psx.shading(), Shading::Psx);
         assert_eq!(LookMode::Retro.shading(), Shading::Standard);
+        assert_eq!(LookMode::Wash.shading(), Shading::Wash);
+        assert_eq!(LookMode::Wash.canvas_look(&retro, &psx), None);
     }
 
     #[test]
@@ -561,5 +594,16 @@ mod tests {
             o.step(-1);
         }
         assert_eq!(o.value(), "off");
+    }
+
+    #[test]
+    fn the_wash_draws_its_own_contour() {
+        let o = OutlineLook::default();
+        let wash = WashLook::default();
+        assert_eq!(o.style(LookMode::Toon, &wash), (2.0, Color::BLACK));
+        assert_eq!(
+            o.style(LookMode::Wash, &wash),
+            (wash.contour, wash.ink.colour())
+        );
     }
 }

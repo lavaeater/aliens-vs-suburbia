@@ -25,13 +25,15 @@ use crate::player::systems::torso_twist::{
     TorsoTwistEnabled, apply_torso_twist, resolve_twist_bones, toggle_torso_twist,
 };
 use crate::player::systems::weapon_aim::aim_weapons;
-use crate::retro::mode::OutlineLook;
+use crate::retro::LookMode;
+use crate::retro::mode::{OccludesOutlines, OutlineLook};
+use crate::retro::wash::WashLook;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use bevy::world_serialization::{WorldAssetRoot, WorldInstance};
 use bevy_mod_outline::{
-    AsyncWorldInheritOutline, AutoGenerateOutlineNormalsPlugin, InheritOutline, OutlinePlugin,
-    OutlineVolume,
+    AsyncWorldInheritOutline, AutoGenerateOutlineNormalsPlugin, InheritOutline, OutlineMode,
+    OutlinePlugin, OutlineStencil, OutlineStencilEnabled, OutlineVolume,
 };
 
 #[derive(Default)]
@@ -86,9 +88,15 @@ impl Plugin for PlayerPlugin {
                     auto_outline_scenes
                         .run_if(not(resource_exists::<crate::plain_look::PlainLook>)),
                     sync_outline_with_visibility,
-                    retune_outlines.run_if(resource_changed::<OutlineLook>),
+                    retune_outlines.run_if(
+                        resource_changed::<OutlineLook>
+                            .or_else(resource_changed::<LookMode>)
+                            .or_else(resource_changed::<WashLook>),
+                    ),
+                    restencil_walls.run_if(resource_changed::<OutlineLook>),
                 ),
             )
+            .add_observer(stencil_wall)
             // The aim's height, after this frame's aim and before the shots that use it.
             .add_systems(
                 Update,
@@ -169,6 +177,8 @@ fn reset_ability_input(mut input: ResMut<AbilityInput>) {
 fn auto_outline_scenes(
     mut commands: Commands,
     look: Option<Res<OutlineLook>>,
+    mode: Option<Res<LookMode>>,
+    wash: Option<Res<WashLook>>,
     query: Query<
         Entity,
         (
@@ -179,7 +189,7 @@ fn auto_outline_scenes(
         ),
     >,
 ) {
-    let width = look.map_or(OutlineLook::default().width, |l| l.width);
+    let (width, colour) = outline_style(look.as_deref(), mode.as_deref(), wash.as_deref());
     for entity in query.iter() {
         // `try_insert`, not `insert`: a scene root can be despawned between this system
         // queueing the command and the buffers being applied — the character editor's model swap
@@ -189,23 +199,79 @@ fn auto_outline_scenes(
             OutlineVolume {
                 visible: width > 0.0,
                 width,
-                colour: Color::BLACK,
+                colour,
             },
             AsyncWorldInheritOutline::default(),
         ));
     }
 }
 
-/// The F12 panel's outline width on every outline; 0 hides them.
+/// The outline's width and colour in the current look (`OutlineLook::style`).
+fn outline_style(
+    look: Option<&OutlineLook>,
+    mode: Option<&LookMode>,
+    wash: Option<&WashLook>,
+) -> (f32, Color) {
+    let look = look.copied().unwrap_or_default();
+    let mode = mode.copied().unwrap_or_default();
+    let wash = wash.copied().unwrap_or_default();
+    look.style(mode, &wash)
+}
+
+/// The F12 panel's outline width and the look's ink on every outline; 0 hides them.
 fn retune_outlines(
     look: Res<OutlineLook>,
+    mode: Res<LookMode>,
+    wash: Res<WashLook>,
     mut outlines: Query<(&mut OutlineVolume, Option<&Visibility>)>,
 ) {
+    let (width, colour) = look.style(*mode, &wash);
     for (mut outline, vis) in &mut outlines {
-        let visible = look.width > 0.0 && !matches!(vis, Some(Visibility::Hidden));
-        if (outline.width - look.width).abs() > f32::EPSILON || outline.visible != visible {
-            outline.width = look.width;
+        let visible = width > 0.0 && !matches!(vis, Some(Visibility::Hidden));
+        if (outline.width - width).abs() > f32::EPSILON
+            || outline.visible != visible
+            || outline.colour != colour
+        {
+            outline.width = width;
             outline.visible = visible;
+            outline.colour = colour;
+        }
+    }
+}
+
+fn wall_stencil(look: Option<&OutlineLook>) -> OutlineStencil {
+    let hide = look.copied().unwrap_or_default().hidden_by_walls;
+    OutlineStencil {
+        enabled: if hide {
+            OutlineStencilEnabled::Always
+        } else {
+            OutlineStencilEnabled::Never
+        },
+        offset: 0.0,
+    }
+}
+
+/// A wall or a house: a stencil in the outline pass, at its real depth (not flattened
+/// like a model's), so outlines behind it are hidden. Outlines are drawn in a pass of
+/// their own with its own depth, so without this a player's outline shows through.
+fn stencil_wall(
+    add: On<Add<OccludesOutlines>>,
+    look: Option<Res<OutlineLook>>,
+    mut commands: Commands,
+) {
+    commands
+        .entity(add.event_target())
+        .try_insert((wall_stencil(look.as_deref()), OutlineMode::ExtrudeReal));
+}
+
+fn restencil_walls(
+    look: Res<OutlineLook>,
+    mut walls: Query<&mut OutlineStencil, With<OccludesOutlines>>,
+) {
+    let want = wall_stencil(Some(&look));
+    for mut stencil in &mut walls {
+        if stencil.enabled != want.enabled {
+            stencil.enabled = want.enabled;
         }
     }
 }
