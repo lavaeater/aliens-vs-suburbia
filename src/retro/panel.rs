@@ -303,7 +303,7 @@ mod tests {
         let wash = Row::Wash(WashSetting::Cover);
         let outline = Row::Scene(SceneSetting::Outline);
         assert!(wash.shown_in(LookMode::Wash) && !wash.shown_in(LookMode::Toon));
-        assert!(!outline.shown_in(LookMode::Wash) && outline.shown_in(LookMode::Toon));
+        assert!(outline.shown_in(LookMode::Wash) && outline.shown_in(LookMode::Toon));
         assert!(!retro.shown_in(LookMode::Wash));
         for mode in LookMode::ALL {
             assert!(Row::Mode.shown_in(mode) && Row::Scene(SceneSetting::Fog).shown_in(mode));

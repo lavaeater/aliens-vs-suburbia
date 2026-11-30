@@ -266,11 +266,11 @@ pub fn summary(snap: &LookSnapshot, palettes: &Palettes) -> String {
             PsxSetting::Colours.value(&snap.psx),
         ),
         LookMode::Wash => format!(
-            "shadow {}   lines {}   cover {}   contour {}",
+            "shadow {}   lines {}   cover {}   outline {}",
             WashSetting::Shadow.value(&snap.wash),
             WashSetting::Spacing.value(&snap.wash),
             WashSetting::Cover.value(&snap.wash),
-            WashSetting::Contour.value(&snap.wash),
+            snap.outline.value(),
         ),
     };
     format!("{}   {detail}   (F12, Ctrl+K next look)", snap.mode.name())
@@ -322,7 +322,7 @@ pub struct RetroFile {
     pub psx: PsxLook,
     /// The Wash look (`wash.rs`).
     pub wash: WashLook,
-    /// Outline width in pixels, 0 off (not the Wash look's, that is `wash.contour`).
+    /// Outline width in pixels, 0 off (every look; Wash inks it in `wash.ink`).
     pub outline: f32,
     /// Walls and houses hide the outlines behind them.
     pub outline_hidden_by_walls: bool,

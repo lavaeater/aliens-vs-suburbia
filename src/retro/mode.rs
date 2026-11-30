@@ -435,7 +435,7 @@ impl PsxSetting {
 /// The black outline round every model (`bevy_mod_outline`, `auto_outline_scenes`).
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct OutlineLook {
-    /// In screen pixels; 0 is off. The Wash look has its own (`WashLook::contour`).
+    /// In screen pixels; 0 is off. Every look, the Wash one in its own ink.
     pub width: f32,
     /// Walls and houses hide the outlines behind them (`OccludesOutlines`); otherwise a
     /// player's outline shows through a building.
@@ -459,11 +459,12 @@ pub struct OccludesOutlines;
 impl OutlineLook {
     /// The outline's width and colour in `mode`.
     pub fn style(&self, mode: LookMode, wash: &WashLook) -> (f32, Color) {
-        if mode == LookMode::Wash {
-            (wash.contour, wash.ink.colour())
+        let ink = if mode == LookMode::Wash {
+            wash.ink.colour()
         } else {
-            (self.width, Color::BLACK)
-        }
+            Color::BLACK
+        };
+        (self.width, ink)
     }
 
     pub fn walls_value(&self) -> String {
@@ -597,13 +598,10 @@ mod tests {
     }
 
     #[test]
-    fn the_wash_draws_its_own_contour() {
+    fn the_wash_inks_the_outline_in_its_own_colour() {
         let o = OutlineLook::default();
         let wash = WashLook::default();
         assert_eq!(o.style(LookMode::Toon, &wash), (2.0, Color::BLACK));
-        assert_eq!(
-            o.style(LookMode::Wash, &wash),
-            (wash.contour, wash.ink.colour())
-        );
+        assert_eq!(o.style(LookMode::Wash, &wash), (2.0, wash.ink.colour()));
     }
 }

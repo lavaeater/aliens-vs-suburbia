@@ -45,11 +45,10 @@
         lift: 0.15,
         colour: 0.85,
         lamp_hue: 0.4,
-        contour: 4.0,
-        ink: Sepia,
+        ink: Black,
         flat_grass: true,
     ),
-    outline: 0.5,
+    outline: 1.0,
     outline_hidden_by_walls: true,
     light: Night,
     sky: (

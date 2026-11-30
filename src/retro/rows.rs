@@ -103,8 +103,6 @@ impl Row {
             Row::Toon(_) => mode.shading() == Shading::Toon,
             Row::Psx(_) => mode == LookMode::Psx,
             Row::Wash(_) => mode.shading() == Shading::Wash,
-            // The Wash look has its own contour row.
-            Row::Scene(SceneSetting::Outline) => mode != LookMode::Wash,
             Row::Mode | Row::Scene(_) | Row::Light(_) => true,
         }
     }

@@ -96,8 +96,7 @@ pub struct WashLook {
     pub colour: f32,
     /// How much a coloured light (fire, a muzzle flash) tints what it hits.
     pub lamp_hue: f32,
-    /// Contour width in screen pixels, 0 off (the other looks use the Scene outline row).
-    pub contour: f32,
+    /// The contour's colour (its width is the Scene outline row, `OutlineLook::width`).
     pub ink: InkColour,
     /// The lawn in two greens, no highlights (`map::grass::lawn_style`).
     pub flat_grass: bool,
@@ -123,7 +122,6 @@ impl Default for WashLook {
             lift: 0.15,
             colour: 0.85,
             lamp_hue: 0.4,
-            contour: 4.0,
             ink: InkColour::Sepia,
             flat_grass: true,
         }
@@ -218,13 +216,12 @@ pub enum WashSetting {
     Lift,
     Colour,
     LampHue,
-    Contour,
     Ink,
     FlatGrass,
 }
 
 impl WashSetting {
-    pub const ALL: [WashSetting; 19] = [
+    pub const ALL: [WashSetting; 18] = [
         WashSetting::Shadow,
         WashSetting::ShadowCool,
         WashSetting::Split,
@@ -241,7 +238,6 @@ impl WashSetting {
         WashSetting::Lift,
         WashSetting::Colour,
         WashSetting::LampHue,
-        WashSetting::Contour,
         WashSetting::Ink,
         WashSetting::FlatGrass,
     ];
@@ -264,7 +260,6 @@ impl WashSetting {
             WashSetting::Lift => "Lift",
             WashSetting::Colour => "Colour",
             WashSetting::LampHue => "Lamp hue",
-            WashSetting::Contour => "Contour",
             WashSetting::Ink => "Ink",
             WashSetting::FlatGrass => "Grass",
         }
@@ -288,7 +283,6 @@ impl WashSetting {
             WashSetting::Lift => w.lift = nudge(w.lift, 0.05, dir, 0.0, 0.6),
             WashSetting::Colour => w.colour = nudge(w.colour, 0.05, dir, 0.0, 1.5),
             WashSetting::LampHue => w.lamp_hue = nudge(w.lamp_hue, 0.1, dir, 0.0, 1.0),
-            WashSetting::Contour => w.contour = nudge(w.contour, 0.5, dir, 0.0, 10.0),
             WashSetting::Ink => {
                 let at = InkColour::ALL.iter().position(|i| *i == w.ink).unwrap_or(0);
                 w.ink = wrap(&InkColour::ALL, at, dir).unwrap_or(w.ink);
@@ -315,7 +309,6 @@ impl WashSetting {
             WashSetting::Lift => off_or(w.lift, format!("{:.2}", w.lift)),
             WashSetting::Colour => format!("{:.2}", w.colour),
             WashSetting::LampHue => off_or(w.lamp_hue, format!("{:.1}", w.lamp_hue)),
-            WashSetting::Contour => off_or(w.contour, format!("{:.1} px", w.contour)),
             WashSetting::Ink => w.ink.name().to_string(),
             WashSetting::FlatGrass => {
                 if w.flat_grass { "two-tone" } else { "as lit" }.to_string()

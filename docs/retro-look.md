@@ -51,11 +51,11 @@ inserting a new `MeshMaterial3d<StandardMaterial>`.
   the lit side of the split (`soft`). Below `deep_at` the shadow tone steps darker (`deep`,
   night). Watercolour touches: blotchy pigment (`bleed`, `bleed_size`), darker where a
   surface turns away (`edge`), paper grain fixed to the screen (`paper`), the lit tone lifted
-  towards the paper (`lift`), less chroma (`colour`). Its own contour (`contour` px, `ink`
-  black / sepia / indigo) instead of the Scene outline row, and the lawn in two greens
+  towards the paper (`lift`), less chroma (`colour`). The Scene outline row's width in its own
+  ink (`ink`: black / sepia / indigo), and the lawn in two greens
   (`flat_grass`: `bevy_grass` toon bands, no sheen; unlit blades at night go black). The
   shader is an asset, so it hot-reloads.
-- **Scene** rows in every look: outline width (0 off; not in Wash), behind walls (hidden:
+- **Scene** rows in every look: outline width (0 off), behind walls (hidden:
   solid walls and terraced houses carry an `OccludesOutlines` stencil in the outline pass,
   which has its own depth buffer, so a player's outline doesn't show through a building),
   fog, dread (`DespairSettings::max_strength`), grass, lamps (`LampStyle`: white street lamps
