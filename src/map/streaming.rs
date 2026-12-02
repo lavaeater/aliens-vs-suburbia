@@ -26,11 +26,11 @@ use crate::general::events::map_events::LoadMap;
 use crate::general::systems::map_systems::TileDefinitions;
 use crate::loot::bags::{self, PlannedBag, StreamedBag};
 use crate::map::floor_mesh::{TerrainColor, build_floors};
-use crate::map::road_mesh::{RoadLayer, build_roads};
 use crate::map::ground::{GroundHeight, Hills};
 use crate::map::map_lights::{Fixtures, LampStyle, LightPlan, plan_lights, spawn_light};
-use crate::retro::mode::OccludesOutlines;
+use crate::map::road_mesh::{RoadLayer, build_roads};
 use crate::map::walls::{WallKind, padded_tiles, plan_walls};
+use crate::retro::mode::OccludesOutlines;
 use crate::settings::resources::GameSettings;
 
 /// A chunk's edge, in tiles.
@@ -276,10 +276,25 @@ pub fn spawn_scenery(
     materials: &mut Assets<StandardMaterial>,
 ) {
     let mut planned: HashMap<Chunk, ChunkPlan> = HashMap::new();
-    plan_decorations(&map, tile_defs, ground, player_unit, asset_server, &mut planned);
+    plan_decorations(
+        &map,
+        tile_defs,
+        ground,
+        player_unit,
+        asset_server,
+        &mut planned,
+    );
     let tiles = padded_tiles(&map);
     let load = LoadMap { map };
-    plan_surfaces(&load, &tiles, tile_defs, ground, &mut planned, meshes, materials);
+    plan_surfaces(
+        &load,
+        &tiles,
+        tile_defs,
+        ground,
+        &mut planned,
+        meshes,
+        materials,
+    );
     commands.entity(root).with_children(|parent| {
         for plan in planned.values() {
             for surface in &plan.surfaces {
@@ -534,7 +549,8 @@ pub fn stream_map_chunks(
         .map_or((View::EVERYTHING, Vec2::ZERO), |(camera, at)| {
             let under = at.translation().xz() / tile_defs.tile_width;
             let reach = View::around(under, MAX_VIEW_REACH);
-            let view = camera_view(camera, at, &tile_defs, &ground).map_or(reach, |v| v.clipped_to(reach));
+            let view =
+                camera_view(camera, at, &tile_defs, &ground).map_or(reach, |v| v.clipped_to(reach));
             (view, under)
         });
 
@@ -589,7 +605,16 @@ pub fn stream_map_chunks(
                 for (light, seed) in &plan.lights {
                     let (x, z) = (tw * light.tile.0 as f32, tw * light.tile.1 as f32);
                     let at = Vec3::new(x, tile_defs.floor_level + ground.height(x, z), z);
-                    spawn_light(parent, &mut materials, fixtures, lamps, light.kind, at, tw, *seed);
+                    spawn_light(
+                        parent,
+                        &mut materials,
+                        fixtures,
+                        lamps,
+                        light.kind,
+                        at,
+                        tw,
+                        *seed,
+                    );
                 }
                 for (id, bag) in plan.bags.iter().enumerate() {
                     let id = StreamedBag { chunk, id };

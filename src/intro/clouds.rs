@@ -137,13 +137,22 @@ pub fn cloud_light(preset: LightingPreset) -> (Vec3, f32, Vec3) {
     match preset {
         // Moonlit: cold silver tops, blue-black undersides.
         LightingPreset::Night => (Vec3::new(0.62, 0.7, 0.9), 1.1, Vec3::new(0.05, 0.07, 0.13)),
-        LightingPreset::Dark => (Vec3::new(0.45, 0.5, 0.65), 0.7, Vec3::new(0.02, 0.025, 0.05)),
+        LightingPreset::Dark => (
+            Vec3::new(0.45, 0.5, 0.65),
+            0.7,
+            Vec3::new(0.02, 0.025, 0.05),
+        ),
         LightingPreset::Day => (Vec3::new(1.0, 0.96, 0.9), 2.2, Vec3::new(0.45, 0.55, 0.7)),
     }
 }
 
 /// The cloud params for a deck spanning `min`..`max`, lit from `towards_light`.
-pub fn cloud_params(min: Vec3, max: Vec3, towards_light: Vec3, preset: LightingPreset) -> CloudParams {
+pub fn cloud_params(
+    min: Vec3,
+    max: Vec3,
+    towards_light: Vec3,
+    preset: LightingPreset,
+) -> CloudParams {
     let (color, strength, ambient) = cloud_light(preset);
     CloudParams {
         box_min: min.extend(0.0),
@@ -197,8 +206,7 @@ pub fn drift_clouds(
 // The noise (pure).
 
 fn hash(x: u32, y: u32, z: u32, seed: u32) -> u32 {
-    let mut h = x
-        .wrapping_mul(0x8da6_b343)
+    let mut h = x.wrapping_mul(0x8da6_b343)
         ^ y.wrapping_mul(0xd816_3841)
         ^ z.wrapping_mul(0xcb1a_b31f)
         ^ seed.wrapping_mul(0x1656_67b1);
@@ -246,7 +254,12 @@ fn value(p: Vec3, cells: u32, seed: u32) -> f32 {
     let s = f * f * (Vec3::splat(3.0) - 2.0 * f);
     let corner = |dx: i32, dy: i32, dz: i32| {
         let wrap = |v: f32, d: i32| (v as i32 + d).rem_euclid(c) as u32;
-        unit(hash(wrap(base.x, dx), wrap(base.y, dy), wrap(base.z, dz), seed))
+        unit(hash(
+            wrap(base.x, dx),
+            wrap(base.y, dy),
+            wrap(base.z, dz),
+            seed,
+        ))
     };
     let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
     let x00 = lerp(corner(0, 0, 0), corner(1, 0, 0), s.x);

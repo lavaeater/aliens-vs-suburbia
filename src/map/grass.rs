@@ -109,9 +109,12 @@ struct LawnStyle(Handle<GrassStyle>);
 /// Whether grass grows on a tile: grass, no other terrain over it, nothing blocking it.
 pub fn is_lawn(tile: u64) -> bool {
     let flags = BitFlags::<MapFeatures>::from_bits_truncate(tile);
-    let other_ground = MapFeatures::Water | MapFeatures::Mud | MapFeatures::Snow | MapFeatures::Rock;
+    let other_ground =
+        MapFeatures::Water | MapFeatures::Mud | MapFeatures::Snow | MapFeatures::Rock;
     let blocked = MapFeatures::ImpassableForPlayers | MapFeatures::ImpassableForEnemies;
-    flags.contains(MapFeatures::Grass) && !flags.intersects(other_ground) && !flags.intersects(blocked)
+    flags.contains(MapFeatures::Grass)
+        && !flags.intersects(other_ground)
+        && !flags.intersects(blocked)
 }
 
 /// Where the lawn is, over the padded grid, [`CELLS_PER_TILE`] cells a tile side. Tile
@@ -216,8 +219,14 @@ impl LawnMask {
             let first = ((v + self.tile() / 2.0) / cell).floor().max(0.0) as usize;
             first.min(n)
         };
-        let (x0, x1) = (span(lo.x, self.cols), (span(hi.x, self.cols) + 1).min(self.cols));
-        let (y0, y1) = (span(lo.y, self.rows), (span(hi.y, self.rows) + 1).min(self.rows));
+        let (x0, x1) = (
+            span(lo.x, self.cols),
+            (span(hi.x, self.cols) + 1).min(self.cols),
+        );
+        let (y0, y1) = (
+            span(lo.y, self.rows),
+            (span(hi.y, self.rows) + 1).min(self.rows),
+        );
         for y in y0..y1 {
             for x in x0..x1 {
                 if to_segment(self.centre(x, y), a, b) <= reach
@@ -260,7 +269,11 @@ impl LawnMask {
 
 /// How many bands a level with ground `range` gets: one when flat.
 pub fn band_count(range: (f32, f32)) -> usize {
-    if range.1 - range.0 > f32::EPSILON { BANDS } else { 1 }
+    if range.1 - range.0 > f32::EPSILON {
+        BANDS
+    } else {
+        1
+    }
 }
 
 /// The band of `height`, `0..bands`.
@@ -326,15 +339,21 @@ fn grass_camera(add: On<Add<GameCamera>>, mut commands: Commands) {
 }
 
 fn tread<T: Component>(add: On<Add<T>>, mut commands: Commands) {
-    commands.entity(add.event().entity).try_insert(GrassInteractor {
-        radius: FOOT_RADIUS,
-        strength: FOOT_STRENGTH,
-        ..default()
-    });
+    commands
+        .entity(add.event().entity)
+        .try_insert(GrassInteractor {
+            radius: FOOT_RADIUS,
+            strength: FOOT_STRENGTH,
+            ..default()
+        });
 }
 
 fn visibility(on: GrassOn) -> Visibility {
-    if on.0 { Visibility::Inherited } else { Visibility::Hidden }
+    if on.0 {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    }
 }
 
 /// Plant a level's grass when its map loads (the old fields go with the old map).
@@ -395,7 +414,9 @@ fn plant_grass(
             let field = field.with_density_from_fn(&mut images, cell, |p| {
                 let world = centre + p;
                 let here = ground.height(world.x, world.y);
-                f32::from(u8::from(mask.at(world) && band_of(here, range, bands) == band))
+                f32::from(u8::from(
+                    mask.at(world) && band_of(here, range, bands) == band,
+                ))
             });
             let tint = band_tint(band, range, bands);
             commands.spawn((
@@ -456,14 +477,20 @@ mod tests {
         assert!(!is_lawn(bits(MapFeatures::Floor)));
         assert!(!is_lawn(bits(MapFeatures::Grass | MapFeatures::Water)));
         assert!(!is_lawn(bits(MapFeatures::Grass | MapFeatures::Rock)));
-        assert!(!is_lawn(bits(MapFeatures::Grass | MapFeatures::ImpassableForPlayers)));
+        assert!(!is_lawn(bits(
+            MapFeatures::Grass | MapFeatures::ImpassableForPlayers
+        )));
         assert!(!is_lawn(bits(MapFeatures::Nothing)));
     }
 
     /// 10 x 6 of lawn, a wall at map (2, 2), a street along map row 4.
     fn mask() -> LawnMask {
         let grass = bits(MapFeatures::Grass);
-        let wall = bits(MapFeatures::Grass | MapFeatures::ImpassableForPlayers | MapFeatures::ImpassableForEnemies);
+        let wall = bits(
+            MapFeatures::Grass
+                | MapFeatures::ImpassableForPlayers
+                | MapFeatures::ImpassableForEnemies,
+        );
         let mut tiles = vec![vec![grass; 12]; 8];
         if let Some(t) = tiles.get_mut(3).and_then(|row| row.get_mut(3)) {
             *t = wall; // map (2, 2), padded (3, 3)

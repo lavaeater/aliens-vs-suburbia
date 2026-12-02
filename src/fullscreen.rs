@@ -6,8 +6,8 @@
 
 use bevy::prelude::*;
 use bevy::window::{
-    Monitor, MonitorSelection, OnMonitor, PrimaryWindow, VideoMode, VideoModeSelection,
-    WindowMode, WindowResolution,
+    Monitor, MonitorSelection, OnMonitor, PrimaryWindow, VideoMode, VideoModeSelection, WindowMode,
+    WindowResolution,
 };
 
 pub const SIZE: UVec2 = UVec2::new(1920, 1080);
@@ -36,7 +36,12 @@ pub fn mode_for(modes: &[VideoMode], exclusive: bool) -> WindowMode {
         .max_by_key(|mode| (mode.refresh_rate_millihertz, mode.bit_depth))
         .map_or(
             WindowMode::BorderlessFullscreen(MonitorSelection::Current),
-            |mode| WindowMode::Fullscreen(MonitorSelection::Current, VideoModeSelection::Specific(*mode)),
+            |mode| {
+                WindowMode::Fullscreen(
+                    MonitorSelection::Current,
+                    VideoModeSelection::Specific(*mode),
+                )
+            },
         )
 }
 
@@ -81,10 +86,17 @@ mod tests {
 
     #[test]
     fn the_fastest_1080p_mode_wins_and_without_one_it_is_borderless() {
-        let modes = [mode(2560, 1440, 144), mode(1920, 1080, 60), mode(1920, 1080, 120)];
+        let modes = [
+            mode(2560, 1440, 144),
+            mode(1920, 1080, 60),
+            mode(1920, 1080, 120),
+        ];
         assert_eq!(
             mode_for(&modes, true),
-            WindowMode::Fullscreen(MonitorSelection::Current, VideoModeSelection::Specific(modes[2]))
+            WindowMode::Fullscreen(
+                MonitorSelection::Current,
+                VideoModeSelection::Specific(modes[2])
+            )
         );
         assert_eq!(
             mode_for(&[mode(2560, 1440, 144)], true),

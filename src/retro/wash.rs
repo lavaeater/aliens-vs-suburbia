@@ -310,9 +310,7 @@ impl WashSetting {
             WashSetting::Colour => format!("{:.2}", w.colour),
             WashSetting::LampHue => off_or(w.lamp_hue, format!("{:.1}", w.lamp_hue)),
             WashSetting::Ink => w.ink.name().to_string(),
-            WashSetting::FlatGrass => {
-                if w.flat_grass { "two-tone" } else { "as lit" }.to_string()
-            }
+            WashSetting::FlatGrass => if w.flat_grass { "two-tone" } else { "as lit" }.to_string(),
         }
     }
 }
@@ -343,7 +341,11 @@ mod tests {
     #[test]
     fn the_shadow_tone_is_darker_and_leans_cool() {
         let p = WashLook::default().params();
-        assert!(p.shadow.x < 0.5 && p.shadow.z > p.shadow.x, "{:?}", p.shadow);
+        assert!(
+            p.shadow.x < 0.5 && p.shadow.z > p.shadow.x,
+            "{:?}",
+            p.shadow
+        );
         let neutral = WashLook {
             shadow_cool: 0.0,
             ..default()

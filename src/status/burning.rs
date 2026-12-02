@@ -101,7 +101,8 @@ pub fn tick_burning(
     for (entity, mut burning, position, health) in &mut burning {
         let amount = burning.advance(time.delta());
         if amount > 0 && health.health > 0 {
-            let mut hit = ApplyDamage::at(entity, amount, DamageKind::Fire, position.0 + Vec3::Y * 0.5);
+            let mut hit =
+                ApplyDamage::at(entity, amount, DamageKind::Fire, position.0 + Vec3::Y * 0.5);
             hit.source = burning.source;
             damage_mw.write(hit);
         }
@@ -113,8 +114,7 @@ pub fn tick_burning(
 
 /// Cheap deterministic noise in `[0, 1)` from two entities and a counter.
 fn roll(a: Entity, b: Entity, n: u32) -> f32 {
-    let mut x = (a.to_bits() as u32)
-        .wrapping_mul(0x9E37_79B9)
+    let mut x = (a.to_bits() as u32).wrapping_mul(0x9E37_79B9)
         ^ (b.to_bits() as u32).wrapping_mul(0x85EB_CA6B)
         ^ n.wrapping_mul(0xC2B2_AE35);
     x ^= x >> 16;
@@ -142,12 +142,8 @@ pub fn spread_burning(
             }
             if roll(from, to, *count) < SPREAD_CHANCE {
                 afflict_mw.write(
-                    Afflict::burning(
-                        to,
-                        fire.dps * SPREAD_KEEPS,
-                        fire.secs_left() * SPREAD_KEEPS,
-                    )
-                    .from(fire.source),
+                    Afflict::burning(to, fire.dps * SPREAD_KEEPS, fire.secs_left() * SPREAD_KEEPS)
+                        .from(fire.source),
                 );
             }
         }
@@ -229,9 +225,7 @@ mod tests {
     fn a_low_heat_still_adds_up() {
         // 2 dps is half a point per tick: nothing, then one, then nothing, then one.
         let mut b = Burning::new(2.0, 10.0, None);
-        let dealt: i32 = (0..8)
-            .map(|_| b.advance(Duration::from_millis(250)))
-            .sum();
+        let dealt: i32 = (0..8).map(|_| b.advance(Duration::from_millis(250))).sum();
         assert_eq!(dealt, 4, "two seconds at 2 dps");
     }
 

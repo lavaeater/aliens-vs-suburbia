@@ -149,9 +149,19 @@ mod tests {
             _ => (f32::NAN, f32::NAN),
         };
         let game = span(fog_for(FogLevel::Haze, LightingPreset::Night, 300.0));
-        let handed = span(aerial_fog(FogLevel::Haze, LightingPreset::Night, 300.0, 1.0));
+        let handed = span(aerial_fog(
+            FogLevel::Haze,
+            LightingPreset::Night,
+            300.0,
+            1.0,
+        ));
         assert!((game.0 - handed.0).abs() < 1e-3 && (game.1 - handed.1).abs() < 1e-3);
-        let flying = span(aerial_fog(FogLevel::Haze, LightingPreset::Night, 300.0, 0.0));
+        let flying = span(aerial_fog(
+            FogLevel::Haze,
+            LightingPreset::Night,
+            300.0,
+            0.0,
+        ));
         assert!(flying.0 > 330.0);
     }
 
@@ -163,4 +173,3 @@ mod tests {
         assert_eq!(FogLevel::Thick.next(), FogLevel::Off);
     }
 }
-

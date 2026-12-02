@@ -103,7 +103,13 @@ pub fn parse(text: &str) -> Result<OsmData, String> {
     let mut nodes: HashMap<i64, LatLon> = HashMap::new();
     for element in &export.elements {
         if let Element::Node { id, lat, lon, .. } = element {
-            nodes.insert(*id, LatLon { lat: *lat, lon: *lon });
+            nodes.insert(
+                *id,
+                LatLon {
+                    lat: *lat,
+                    lon: *lon,
+                },
+            );
         }
     }
     let resolve = |ids: &[i64], geometry: &Option<Vec<Option<LatLon>>>| -> Vec<LatLon> {
@@ -199,7 +205,12 @@ fn parse_xml(xml: &str) -> Result<Vec<Element>, String> {
             _ => continue,
         };
         let attrs = xml_attributes(start)?;
-        let get = |key: &str| attrs.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
+        let get = |key: &str| {
+            attrs
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.as_str())
+        };
         let id = get("id").and_then(|v| v.parse::<i64>().ok());
         let float = |key: &str| get(key).and_then(|v| v.parse::<f64>().ok());
         let element = match start.name().as_ref() {
@@ -236,17 +247,19 @@ fn parse_xml(xml: &str) -> Result<Vec<Element>, String> {
                 continue;
             }
             b"nd" => {
-                if let (Some(Element::Way { nodes, .. }), Some(node)) =
-                    (current.as_mut(), get("ref").and_then(|v| v.parse::<i64>().ok()))
-                {
+                if let (Some(Element::Way { nodes, .. }), Some(node)) = (
+                    current.as_mut(),
+                    get("ref").and_then(|v| v.parse::<i64>().ok()),
+                ) {
                     nodes.push(node);
                 }
                 continue;
             }
             b"member" => {
-                if let (Some(Element::Relation { members, .. }), Some(id)) =
-                    (current.as_mut(), get("ref").and_then(|v| v.parse::<i64>().ok()))
-                {
+                if let (Some(Element::Relation { members, .. }), Some(id)) = (
+                    current.as_mut(),
+                    get("ref").and_then(|v| v.parse::<i64>().ok()),
+                ) {
                     members.push(Member {
                         kind: get("type").unwrap_or_default().to_string(),
                         id,
@@ -299,11 +312,21 @@ pub fn is_area(tags: &Tags) -> bool {
     if tags.contains_key("highway") || tags.contains_key("barrier") {
         return false;
     }
-    if tags.get("natural").is_some_and(|v| v == "tree_row" || v == "coastline") {
+    if tags
+        .get("natural")
+        .is_some_and(|v| v == "tree_row" || v == "coastline")
+    {
         return false;
     }
     [
-        "building", "landuse", "natural", "leisure", "amenity", "place", "water", "landcover",
+        "building",
+        "landuse",
+        "natural",
+        "leisure",
+        "amenity",
+        "place",
+        "water",
+        "landcover",
     ]
     .iter()
     .any(|key| tags.contains_key(*key))
@@ -330,9 +353,9 @@ fn assemble_rings(mut pieces: Vec<Vec<LatLon>>) -> Vec<Vec<LatLon>> {
             let Some(end) = ring.last().copied() else {
                 break;
             };
-            let next = pieces.iter().position(|p| {
-                p.first() == Some(&end) || p.last() == Some(&end)
-            });
+            let next = pieces
+                .iter()
+                .position(|p| p.first() == Some(&end) || p.last() == Some(&end));
             let Some(index) = next else {
                 if let Some(first) = ring.first().copied() {
                     ring.push(first);
@@ -419,7 +442,10 @@ mod tests {
         let data = parse(xml).unwrap();
         assert_eq!(data.features.len(), 3, "{:?}", data.features);
         assert!(matches!(data.features[0].shape, Shape::Point(_)));
-        assert_eq!(data.features[1].tags.get("name").map(String::as_str), Some("Bageri & Kafé"));
+        assert_eq!(
+            data.features[1].tags.get("name").map(String::as_str),
+            Some("Bageri & Kafé")
+        );
         assert!(matches!(&data.features[1].shape, Shape::Area(r) if r[0].len() == 4));
         assert!(matches!(&data.features[2].shape, Shape::Area(_)));
     }

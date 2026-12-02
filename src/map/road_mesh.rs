@@ -223,9 +223,12 @@ impl Sink<'_> {
             })
             .collect();
         for i in 0..line.len().saturating_sub(1) {
-            let (Some(&a), Some(&b), Some(&oa), Some(&ob)) =
-                (line.get(i), line.get(i + 1), offsets.get(i), offsets.get(i + 1))
-            else {
+            let (Some(&a), Some(&b), Some(&oa), Some(&ob)) = (
+                line.get(i),
+                line.get(i + 1),
+                offsets.get(i),
+                offsets.get(i + 1),
+            ) else {
                 continue;
             };
             self.quad([a + oa, b + ob, b - ob, a - oa], layer);
@@ -259,7 +262,10 @@ impl Sink<'_> {
                 if to > from {
                     let (p, q) = (a + dir * from, a + dir * to);
                     if clear(p) && clear(q) {
-                        self.quad([p + normal, q + normal, q - normal, p - normal], RoadLayer::Marking);
+                        self.quad(
+                            [p + normal, q + normal, q - normal, p - normal],
+                            RoadLayer::Marking,
+                        );
                     }
                 }
                 start += period;
@@ -299,12 +305,19 @@ mod tests {
         assert!(triangles(&meshes, RoadLayer::Pavement) > 0);
         assert!(triangles(&meshes, RoadLayer::Asphalt) > 0);
         assert!(triangles(&meshes, RoadLayer::Gravel) > 0);
-        assert_eq!(triangles(&meshes, RoadLayer::Marking), 0, "streets have no centre line");
+        assert_eq!(
+            triangles(&meshes, RoadLayer::Marking),
+            0,
+            "streets have no centre line"
+        );
     }
 
     #[test]
     fn every_triangle_faces_up_and_the_asphalt_is_as_wide_as_the_road() {
-        let roads = [road(RoadKind::Service, &[[0.0, 0.0], [6.0, 3.0], [6.0, 9.0]])];
+        let roads = [road(
+            RoadKind::Service,
+            &[[0.0, 0.0], [6.0, 3.0], [6.0, 9.0]],
+        )];
         let meshes = build_roads(&roads, 2.0, 0.0, &GroundHeight::default());
         for mesh in meshes.values() {
             let (positions, indices) = mesh.parts();
@@ -312,16 +325,24 @@ mod tests {
                 let p = |i: u32| positions[i as usize];
                 let (a, b, c) = (p(tri[0]), p(tri[1]), p(tri[2]));
                 let (ab, ac) = ([b[0] - a[0], b[2] - a[2]], [c[0] - a[0], c[2] - a[2]]);
-                assert!(ab[1] * ac[0] - ab[0] * ac[1] >= -1e-4, "faces down: {tri:?}");
+                assert!(
+                    ab[1] * ac[0] - ab[0] * ac[1] >= -1e-4,
+                    "faces down: {tri:?}"
+                );
             }
             // Width 2 tiles of 2 world units: everything within 2 of the centreline.
-            let line = [Vec2::new(2.0, 2.0), Vec2::new(14.0, 8.0), Vec2::new(14.0, 20.0)];
+            let line = [
+                Vec2::new(2.0, 2.0),
+                Vec2::new(14.0, 8.0),
+                Vec2::new(14.0, 20.0),
+            ];
             for p in &positions {
                 let q = Vec2::new(p[0], p[2]);
                 let d = line
                     .windows(2)
                     .map(|s| {
-                        let t = ((q - s[0]).dot(s[1] - s[0]) / s[0].distance_squared(s[1])).clamp(0.0, 1.0);
+                        let t = ((q - s[0]).dot(s[1] - s[0]) / s[0].distance_squared(s[1]))
+                            .clamp(0.0, 1.0);
                         q.distance(s[0].lerp(s[1], t))
                     })
                     .fold(f32::MAX, f32::min);
@@ -346,7 +367,11 @@ mod tests {
         assert!(!marks.is_empty());
         // Map (20, 10) is world (21, 11); the road is 2 wide.
         let junction = Vec2::new(21.0, 11.0);
-        assert!(marks.iter().all(|p| Vec2::new(p[0], p[2]).distance(junction) > 2.0 - 1e-3));
+        assert!(
+            marks
+                .iter()
+                .all(|p| Vec2::new(p[0], p[2]).distance(junction) > 2.0 - 1e-3)
+        );
     }
 
     #[test]

@@ -36,7 +36,11 @@ mod tests {
 
     #[test]
     fn swedish_is_drawn_emoji_is_not() {
-        assert!("Är det här Salems öde? – Ja, så klart…".chars().all(drawable));
+        assert!(
+            "Är det här Salems öde? – Ja, så klart…"
+                .chars()
+                .all(drawable)
+        );
         assert!(!drawable('\u{1f47d}'));
         assert!(!drawable('\u{2192}'));
         assert!(!drawable('\n'));

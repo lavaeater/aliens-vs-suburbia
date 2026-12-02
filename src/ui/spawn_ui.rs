@@ -9,8 +9,7 @@ use crate::settings::resources::{GameSettings, ProjectionMode};
 use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
 use lava_ui_builder::{
-    ButtonTheme, LavaTheme, ProgressBar, TextStyle, TextTheme, UIBuilder,
-    progress_bar,
+    ButtonTheme, LavaTheme, ProgressBar, TextStyle, TextTheme, UIBuilder, progress_bar,
 };
 
 // ── Theme ────────────────────────────────────────────────────────────────────

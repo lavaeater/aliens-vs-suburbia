@@ -14,10 +14,10 @@ use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSett
 use super::rows::{LookChanged, LookParams, Row, SceneSetting};
 use super::shots::RetroShots;
 use super::wash::{WashLook, WashSetting};
-use crate::map::map_lights::LampStyle;
 use crate::character_editor::state::EditorSession;
 use crate::game_state::clear_game_entities_plugin::Persistent;
 use crate::general::systems::lights_systems::{LightingPreset, SkyLightSettings};
+use crate::map::map_lights::LampStyle;
 
 /// How long the flash stays up, in seconds (the last half second fades).
 const FLASH_SECS: f32 = 2.5;
@@ -326,7 +326,10 @@ mod tests {
             )
         };
         let before = count(&mut world);
-        assert!(before.0 == 1 && before.1 > 10 && before.3 == 1, "{before:?}");
+        assert!(
+            before.0 == 1 && before.1 > 10 && before.3 == 1,
+            "{before:?}"
+        );
         world
             .run_system_cached(crate::game_state::clear_game_entities_plugin::clear_game_entities)
             .unwrap();

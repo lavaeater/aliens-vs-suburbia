@@ -158,7 +158,10 @@ mod tests {
         let region = Region::new(40, 20, 80, 80);
         let offset = offset_of(region, 250, 1.0);
         // The level's tile (0, 0) is the base's (40, 20): base world x 41 is level world x 1.
-        assert_eq!(Vec3::new(41.0, 3.0, 21.0) + offset, Vec3::new(1.0, 0.5, 1.0));
+        assert_eq!(
+            Vec3::new(41.0, 3.0, 21.0) + offset,
+            Vec3::new(1.0, 0.5, 1.0)
+        );
     }
 
     #[test]

@@ -12,6 +12,7 @@ use crate::asset_browser::plugin::AssetBrowserPlugin;
 use crate::assets::assets_plugin::AssetsPlugin;
 use crate::building::build_mode_plugin::StatefulBuildModePlugin;
 use crate::camera::camera_plugin::StatefulCameraPlugin;
+use crate::campaign_editor::CampaignEditorPlugin;
 use crate::character_editor::plugin::CharacterEditorPlugin;
 use crate::control::control_plugin::StatefulControlPlugin;
 use crate::control::gamepad_input::GamepadPlugin;
@@ -27,13 +28,11 @@ use crate::general::systems::collision_handling_system::collision_handling_syste
 use crate::general::systems::death_effect_system::{spawn_death_effects, tick_death_effects};
 use crate::general::systems::health_monitor_system::health_monitor_system;
 use crate::general::systems::lights_systems::{
-    LightingPreset, animate_lights, apply_lighting_preset, restore_ambient,
-    spawn_lights,
+    LightingPreset, animate_lights, apply_lighting_preset, restore_ambient, spawn_lights,
 };
 use crate::general::systems::throwing_system::throwing;
 use crate::general::systems::touch_damage_system::touch_damage_system;
 use crate::gore::plugin::GorePlugin;
-use crate::campaign_editor::CampaignEditorPlugin;
 use crate::house_editor::plugin::HouseEditorPlugin;
 use crate::items::ItemsPlugin;
 use crate::loot::{LootPlugin, spawn_loot_on_death};
@@ -92,7 +91,6 @@ impl Plugin for GamePlugin {
                 PlayerSetupPlugin,
                 MapEditorPlugin,
                 HouseEditorPlugin,
-
                 CharacterEditorPlugin,
                 FactsPlugin,
                 FactsGameIntegrationPlugin,

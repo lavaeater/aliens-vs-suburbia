@@ -46,7 +46,12 @@ pub fn enclosed_voids(map: &MapFile) -> Vec<(usize, usize)> {
     let mut outside = HashSet::from([(0, 0)]);
     let mut todo = vec![(0usize, 0usize)];
     while let Some((x, y)) = todo.pop() {
-        let around = [(x + 1, y), (x.wrapping_sub(1), y), (x, y + 1), (x, y.wrapping_sub(1))];
+        let around = [
+            (x + 1, y),
+            (x.wrapping_sub(1), y),
+            (x, y + 1),
+            (x, y.wrapping_sub(1)),
+        ];
         for next in around {
             if is_void(next.0, next.1) && outside.insert(next) {
                 todo.push(next);

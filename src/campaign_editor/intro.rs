@@ -62,7 +62,11 @@ pub fn with_objective(story: &str, objective: &str) -> Option<String> {
     let start = story.find(OBJECTIVE)? + OBJECTIVE.len();
     let end = start + string_end(story.get(start..)?)?;
     let literal = ron::to_string(&objective.to_string()).ok()?;
-    Some(format!("{}{literal}{}", story.get(..start)?, story.get(end..)?))
+    Some(format!(
+        "{}{literal}{}",
+        story.get(..start)?,
+        story.get(end..)?
+    ))
 }
 
 /// A crawl as a file: a header, then the spec.

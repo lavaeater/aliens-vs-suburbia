@@ -6,8 +6,8 @@
 //! field. The stream itself is one looping particle effect per gun (`fx/flame_jet.ron`)
 //! with a flickering light, riding the muzzle while the trigger is held.
 
-use bevy::prelude::*;
 use bevy::platform::collections::HashMap;
+use bevy::prelude::*;
 use bevy_sprinkles::prelude::Particles3d;
 use serde::{Deserialize, Serialize};
 
@@ -134,7 +134,10 @@ pub fn burn_in_the_stream(
     spatial: SpatialQuery,
     targets: Query<
         (Entity, &Position),
-        (With<Health>, Or<(With<Alien>, With<Neighbour>, With<Player>)>),
+        (
+            With<Health>,
+            Or<(With<Alien>, With<Neighbour>, With<Player>)>,
+        ),
     >,
     mut damage_mw: MessageWriter<ApplyDamage>,
     mut afflict_mw: MessageWriter<Afflict>,
@@ -170,9 +173,14 @@ pub fn burn_in_the_stream(
                 continue;
             }
             damage_mw.write(
-                ApplyDamage::at(target, burst.damage, DamageKind::Fire, pos.0 + Vec3::Y * 0.4)
-                    .from(burst.source)
-                    .along(flat),
+                ApplyDamage::at(
+                    target,
+                    burst.damage,
+                    DamageKind::Fire,
+                    pos.0 + Vec3::Y * 0.4,
+                )
+                .from(burst.source)
+                .along(flat),
             );
             afflict_mw.write(
                 Afflict::burning(target, props.burn_dps, props.burn_secs).from(Some(burst.source)),
@@ -299,15 +307,30 @@ mod tests {
         let o = Vec3::ZERO;
         let x = Vec3::X;
         assert!(in_cone(o, x, 5.0, 12.0, Vec3::new(3.0, 0.5, 0.0)));
-        assert!(!in_cone(o, x, 5.0, 12.0, Vec3::new(6.0, 0.0, 0.0)), "too far");
-        assert!(!in_cone(o, x, 5.0, 12.0, Vec3::new(-1.0, 0.0, 0.0)), "behind");
-        assert!(!in_cone(o, x, 5.0, 12.0, Vec3::new(2.0, 0.0, 2.0)), "off to the side");
+        assert!(
+            !in_cone(o, x, 5.0, 12.0, Vec3::new(6.0, 0.0, 0.0)),
+            "too far"
+        );
+        assert!(
+            !in_cone(o, x, 5.0, 12.0, Vec3::new(-1.0, 0.0, 0.0)),
+            "behind"
+        );
+        assert!(
+            !in_cone(o, x, 5.0, 12.0, Vec3::new(2.0, 0.0, 2.0)),
+            "off to the side"
+        );
         // The edge of a body counts: 4 m out, tan 12 * 4 = 0.85, plus the body.
         assert!(in_cone(o, x, 5.0, 12.0, Vec3::new(4.0, 0.0, 1.1)));
     }
 
     #[test]
     fn a_stream_pointing_nowhere_burns_nothing() {
-        assert!(!in_cone(Vec3::ZERO, Vec3::Y, 5.0, 12.0, Vec3::new(1.0, 0.0, 0.0)));
+        assert!(!in_cone(
+            Vec3::ZERO,
+            Vec3::Y,
+            5.0,
+            12.0,
+            Vec3::new(1.0, 0.0, 0.0)
+        ));
     }
 }

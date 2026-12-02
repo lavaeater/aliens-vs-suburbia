@@ -206,7 +206,7 @@ pub fn spawn_blood_on_damage(
                 .with_rotation(
                     ground.lie(hit.position.x, hit.position.z) * Quat::from_rotation_y(yaw),
                 )
-                    .with_scale(Vec3::splat(size)),
+                .with_scale(Vec3::splat(size)),
             ))
             .id();
         if let Some(evicted) = budget.push_decal(decal) {

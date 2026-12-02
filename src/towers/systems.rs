@@ -4,10 +4,10 @@ use crate::general::components::map_components::CoolDown;
 use crate::general::components::{Ball, CollisionLayer, Health};
 use crate::general::damage::ApplyDamage;
 use crate::gore::components::DamageKind;
-use crate::towers::components::{Slowed, TowerArea, TowerSensor, TowerShooter, TowerSlow};
 use crate::physics::prelude::{
     Collider, CollidingEntities, CollisionLayers, LinearVelocity, Position, RigidBody,
 };
+use crate::towers::components::{Slowed, TowerArea, TowerSensor, TowerShooter, TowerSlow};
 use bevy::math::Vec3;
 use bevy::prelude::Name;
 use bevy::prelude::{Commands, Entity, MessageWriter, Query, Res, Transform, With};

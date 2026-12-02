@@ -621,7 +621,11 @@ mod tests {
             walls + 1,
             "a model on every wall and window tile, and the barrel inside"
         );
-        assert!(map.placements.iter().any(|p| (p.x, p.y, p.def_path.as_str()) == (3, 3, "barrel.ron")));
+        assert!(
+            map.placements
+                .iter()
+                .any(|p| (p.x, p.y, p.def_path.as_str()) == (3, 3, "barrel.ron"))
+        );
         let blocked = map
             .tiles
             .iter()

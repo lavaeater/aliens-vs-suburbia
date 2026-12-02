@@ -54,8 +54,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::general::components::map_components::{
-    BuildingKind, BuildingOutline, DecorationItem, HousePlacement, InfestationRules, LootSpread, MapFile, MapGenerator,
-    Marker, MarkerKind, Region, RoadKind, RoadLine, TilePlacement, WaveDef,
+    BuildingKind, BuildingOutline, DecorationItem, HousePlacement, InfestationRules, LootSpread,
+    MapFile, MapGenerator, Marker, MarkerKind, Region, RoadKind, RoadLine, TilePlacement, WaveDef,
 };
 use crate::map::{BitFlags, MapFeatures, house};
 
@@ -305,7 +305,9 @@ fn property(
         "region" => {
             let parts: Vec<&str> = value.split(',').map(str::trim).collect();
             let [x, y, width, height] = parts.as_slice() else {
-                return Err(format!("region: expected `x, y, width, height`, got `{value}`"));
+                return Err(format!(
+                    "region: expected `x, y, width, height`, got `{value}`"
+                ));
             };
             map.region = Some(Region::new(
                 number(key, x)?,
@@ -674,7 +676,10 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
         lines.push(format!("base: {}", map.base));
     }
     if let Some(r) = map.region {
-        lines.push(format!("region: {}, {}, {}, {}", r.x, r.y, r.width, r.height));
+        lines.push(format!(
+            "region: {}, {}, {}, {}",
+            r.x, r.y, r.width, r.height
+        ));
     }
 
     // A level on a base map has no tiles of its own.
@@ -783,7 +788,8 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
         lines.extend([
             String::new(),
             "[roads]".into(),
-            "# road: major | street | service | path | width: <tiles> | points: <x,y in tiles> ...".into(),
+            "# road: major | street | service | path | width: <tiles> | points: <x,y in tiles> ..."
+                .into(),
         ]);
     }
     for r in &map.roads {
@@ -909,7 +915,10 @@ pub fn load_level(path: impl AsRef<Path>) -> Result<(MapFile, PathBuf), String> 
     let mut map = read_map_file(&chosen)?;
     if !map.base.is_empty() {
         if map.generated {
-            return Err(format!("{}: a level on a base map cannot be generated", chosen.display()));
+            return Err(format!(
+                "{}: a level on a base map cannot be generated",
+                chosen.display()
+            ));
         }
         let base_path = crate::assets::paths::disk_path(&map.base);
         let base = read_map_file(&base_path)?;
@@ -1059,7 +1068,11 @@ count: 3
 
     #[test]
     fn a_bad_height_is_an_error() {
-        assert!(parse("[tiles]\nww\n[elevation]\n0 up\n").unwrap_err().contains("'up'"));
+        assert!(
+            parse("[tiles]\nww\n[elevation]\n0 up\n")
+                .unwrap_err()
+                .contains("'up'")
+        );
     }
 
     #[test]
@@ -1254,7 +1267,14 @@ count: 3
         assert_eq!(map.base, "campaigns/x/world/world.map");
         assert_eq!(map.region, Some(Region::new(4, 6, 30, 20)));
         assert_eq!(map.markers.len(), 3);
-        assert_eq!(map.markers[1], Marker { kind: MarkerKind::Goal, x: 12, y: 12 });
+        assert_eq!(
+            map.markers[1],
+            Marker {
+                kind: MarkerKind::Goal,
+                x: 12,
+                y: 12
+            }
+        );
         assert!(map.tiles.is_empty());
         let written = to_text(&map).unwrap();
         assert!(!written.contains("[tiles]"), "{written}");
@@ -1277,7 +1297,11 @@ count: 3
         assert_eq!(back.buildings, map.buildings);
         assert!(parse("[buildings]\nbuilding: castle | outline: 0,0 1,0 1,1\n").is_err());
         assert!(parse("[buildings]\nbuilding: terrace | outline: 0,0 1,0\n").is_err());
-        assert!(!to_text(&MapFile::default()).unwrap().contains("[buildings]"));
+        assert!(
+            !to_text(&MapFile::default())
+                .unwrap()
+                .contains("[buildings]")
+        );
     }
 
     #[test]

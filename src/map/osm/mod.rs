@@ -20,8 +20,8 @@ use crate::map::reach::{distances, edge_runs, enemy_passable, inward, perimeter,
 
 pub mod classify;
 pub mod data;
-pub mod geometry;
 mod elevation;
+pub mod geometry;
 mod land_cover;
 
 use std::path::{Path, PathBuf};
@@ -229,7 +229,11 @@ const fn tile_hash(col: usize, row: usize) -> usize {
 fn forest_kind(left: usize, top: usize, hash: usize) -> &'static [(&'static str, f32)] {
     let stand_is_leafy = tile_hash(left / STAND_SIZE, top / STAND_SIZE).is_multiple_of(2);
     let odd_one_out = (hash >> 28).is_multiple_of(4);
-    if stand_is_leafy == odd_one_out { CONIFERS } else { LEAFY }
+    if stand_is_leafy == odd_one_out {
+        CONIFERS
+    } else {
+        LEAFY
+    }
 }
 
 /// Scatter trees over the `forest` tiles: one to a square of [`FOREST_SPACING`], on open
@@ -376,10 +380,12 @@ pub fn import(
             .flat_map(|f| f.rings.iter().flatten())
             .map(|p| turned.to_tiles(*p))
             .collect();
-        let half = |axis: fn(&Point) -> f64| {
-            buildings.iter().map(|p| axis(p).abs()).fold(0.0, f64::max)
-        };
-        (2.0 * (half(|p| p.0) + MARGIN_M), 2.0 * (half(|p| p.1) + MARGIN_M))
+        let half =
+            |axis: fn(&Point) -> f64| buildings.iter().map(|p| axis(p).abs()).fold(0.0, f64::max);
+        (
+            2.0 * (half(|p| p.0) + MARGIN_M),
+            2.0 * (half(|p| p.1) + MARGIN_M),
+        )
     };
     // One extra tile each side for the wall around the level.
     let width = (width_m / spec.metres_per_tile).ceil().max(4.0) as usize + 2;
@@ -438,7 +444,11 @@ pub fn import(
 
     let tiles_wide = |metres: f64| metres / spec.metres_per_tile;
     for f in &projected {
-        if let Paint::Strip { ground: g, width: w } = f.paint {
+        if let Paint::Strip {
+            ground: g,
+            width: w,
+        } = f.paint
+        {
             for line in in_tiles(f) {
                 for (col, row) in geometry::stroke_line(&line, tiles_wide(w), width, height) {
                     ground[row][col] = g;
@@ -484,7 +494,8 @@ pub fn import(
         // Grid cells span [col, col + 1); map coordinates put the centre on col.
         let round = |v: f64| ((v - 0.5) * 100.0).round() as f32 / 100.0;
         if let (Some(kind), Some(ring)) = (f.drawn_as, rings.first()) {
-            let mut outline: Vec<[f32; 2]> = ring.iter().map(|&(x, y)| [round(x), round(y)]).collect();
+            let mut outline: Vec<[f32; 2]> =
+                ring.iter().map(|&(x, y)| [round(x), round(y)]).collect();
             if outline.len() > 1 && outline.first() == outline.last() {
                 outline.pop();
             }
@@ -669,7 +680,9 @@ pub fn import(
         .map(|(_, cell)| cell);
     match start {
         Some((col, row)) => tiles[row][col] = bits(MapFeatures::Floor | MapFeatures::PlayerSpawn),
-        None => report.push("no room for the player start next to the goal; add one by hand".into()),
+        None => {
+            report.push("no room for the player start next to the goal; add one by hand".into())
+        }
     }
 
     let name = if spec.name.is_empty() {
@@ -718,7 +731,12 @@ fn middle(points: impl Iterator<Item = LatLon>) -> Option<LatLon> {
     let mut bounds: Option<(f64, f64, f64, f64)> = None;
     for p in points {
         let b = bounds.get_or_insert((p.lat, p.lon, p.lat, p.lon));
-        *b = (b.0.min(p.lat), b.1.min(p.lon), b.2.max(p.lat), b.3.max(p.lon));
+        *b = (
+            b.0.min(p.lat),
+            b.1.min(p.lon),
+            b.2.max(p.lat),
+            b.3.max(p.lon),
+        );
     }
     bounds.map(|(s, w, n, e)| LatLon {
         lat: f64::midpoint(s, n),
@@ -737,13 +755,14 @@ pub fn run_import(input: &Path, force: bool) -> Result<PathBuf, String> {
     } else {
         OsmLevelSpec::for_source(input.to_string_lossy())
     };
-    let stem = input
-        .file_stem()
-        .map_or_else(|| "osm_level".to_string(), |s| s.to_string_lossy().into_owned());
-    let output = spec
-        .output
-        .clone()
-        .map_or_else(|| PathBuf::from(format!("assets/maps/{stem}.map")), PathBuf::from);
+    let stem = input.file_stem().map_or_else(
+        || "osm_level".to_string(),
+        |s| s.to_string_lossy().into_owned(),
+    );
+    let output = spec.output.clone().map_or_else(
+        || PathBuf::from(format!("assets/maps/{stem}.map")),
+        PathBuf::from,
+    );
     if output.exists() && !force {
         return Err(format!(
             "{} already exists; pass --force to overwrite it",
@@ -839,21 +858,36 @@ mod tests {
         assert_eq!(tallest, Some(2), "untagged houses guess two storeys");
         for (row, storeys) in imported.map.tiles.iter().zip(&imported.map.storeys) {
             for (&tile, &storeys) in row.iter().zip(storeys) {
-                assert!(storeys == 0 || tile == wall_bits(), "only walls have storeys");
+                assert!(
+                    storeys == 0 || tile == wall_bits(),
+                    "only walls have storeys"
+                );
             }
         }
 
         let tags = |pairs: &[(&str, &str)]| -> data::Tags {
-            pairs.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect()
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).into(), (*v).into()))
+                .collect()
         };
         let storeys = |pairs: &[(&str, &str)]| classify::storeys(&tags(pairs));
         assert_eq!(storeys(&[("building", "yes"), ("building:levels", "4")]), 4);
-        assert_eq!(storeys(&[("building", "shed"), ("building:levels", "2.5")]), 3);
+        assert_eq!(
+            storeys(&[("building", "shed"), ("building:levels", "2.5")]),
+            3
+        );
         assert_eq!(storeys(&[("building", "yes"), ("height", "9 m")]), 3);
-        assert_eq!(storeys(&[("building", "yes"), ("building:levels", "30")]), 9);
+        assert_eq!(
+            storeys(&[("building", "yes"), ("building:levels", "30")]),
+            9
+        );
         assert_eq!(storeys(&[("building", "garage")]), 1);
         assert_eq!(storeys(&[("building", "apartments")]), 4);
-        assert_eq!(storeys(&[("building", "yes"), ("building:levels", "many")]), 2);
+        assert_eq!(
+            storeys(&[("building", "yes"), ("building:levels", "many")]),
+            2
+        );
     }
 
     /// A forest mask, its layer and its ground, `size` tiles square.
@@ -915,7 +949,12 @@ mod tests {
         let first = plant_forest(&forest, &mut layer.clone(), &ground);
         let second = plant_forest(&forest, &mut layer, &ground);
         assert_eq!(first.len(), second.len());
-        assert!(first.iter().zip(&second).all(|(a, b)| (a.x, a.y) == (b.x, b.y)));
+        assert!(
+            first
+                .iter()
+                .zip(&second)
+                .all(|(a, b)| (a.x, a.y) == (b.x, b.y))
+        );
     }
 
     #[test]
@@ -933,20 +972,45 @@ mod tests {
         let road = &map.roads[0];
         assert!(road.points.len() >= 2 && road.width > 1.0);
         let (xs, ys): (Vec<f32>, Vec<f32>) = road.points.iter().map(|p| (p[0], p[1])).unzip();
-        assert!(xs.iter().all(|x| (-0.5..=81.5).contains(x)), "clipped to the map: {xs:?}");
-        assert!(ys.iter().all(|y| (29.0..=33.0).contains(y)), "along the middle row: {ys:?}");
-        assert_eq!(count(map, bits(MapFeatures::Floor | MapFeatures::EnemyExit)), 1);
-        assert_eq!(count(map, bits(MapFeatures::Floor | MapFeatures::PlayerSpawn)), 1);
+        assert!(
+            xs.iter().all(|x| (-0.5..=81.5).contains(x)),
+            "clipped to the map: {xs:?}"
+        );
+        assert!(
+            ys.iter().all(|y| (29.0..=33.0).contains(y)),
+            "along the middle row: {ys:?}"
+        );
+        assert_eq!(
+            count(map, bits(MapFeatures::Floor | MapFeatures::EnemyExit)),
+            1
+        );
+        assert_eq!(
+            count(map, bits(MapFeatures::Floor | MapFeatures::PlayerSpawn)),
+            1
+        );
         // The road leaves the level on both sides: two spawns, on the edge.
         let spawn = bits(MapFeatures::Floor | MapFeatures::EnemySpawn);
         assert_eq!(count(map, spawn), 2, "{:?}", imported.report);
-        assert!(map.tiles.iter().all(|row| row.first() != Some(&ground_bits(Ground::Floor))));
+        assert!(
+            map.tiles
+                .iter()
+                .all(|row| row.first() != Some(&ground_bits(Ground::Floor)))
+        );
         // The pond and the hedge (aliens can't pass, players can).
         assert!(count(map, ground_bits(Ground::Water)) > 50);
-        assert!(count(map, ground_bits(Ground::Grass) | bits(MapFeatures::ImpassableForEnemies)) > 10);
+        assert!(
+            count(
+                map,
+                ground_bits(Ground::Grass) | bits(MapFeatures::ImpassableForEnemies)
+            ) > 10
+        );
         // The road stays open through the hedge.
         let middle_row = &map.tiles[31];
-        assert!(middle_row[1..81].iter().all(|t| enemy_passable(*t) || *t == spawn));
+        assert!(
+            middle_row[1..81]
+                .iter()
+                .all(|t| enemy_passable(*t) || *t == spawn)
+        );
         assert_eq!(map.decorations.len(), 1);
     }
 
@@ -973,7 +1037,8 @@ mod tests {
         // ... but with fences blocking everyone and no road, the far side is cut off.
         let mut s = spec();
         s.goal = Some((58.9997, 17.9990));
-        let without_road: String = json.replace("\"highway\":\"residential\"", "\"highway\":\"proposed\"");
+        let without_road: String =
+            json.replace("\"highway\":\"residential\"", "\"highway\":\"proposed\"");
         let imported = import(&s, &data::parse(&without_road).unwrap(), None).unwrap();
         assert_eq!(count(&imported.map, spawn), 1, "{:?}", imported.report);
         assert!(imported.report.iter().any(|l| l.contains("farthest")));

@@ -42,7 +42,12 @@ pub fn slot_color(slot: usize) -> Color {
         (0.3, 0.95, 0.35),
         (1.0, 0.45, 0.85),
     ];
-    let (r, g, b) = COLORS.iter().cycle().nth(slot).copied().unwrap_or((1.0, 1.0, 1.0));
+    let (r, g, b) = COLORS
+        .iter()
+        .cycle()
+        .nth(slot)
+        .copied()
+        .unwrap_or((1.0, 1.0, 1.0));
     Color::srgb(r, g, b)
 }
 
@@ -70,14 +75,20 @@ pub fn ring_geometry() -> (Vec<[f32; 3]>, Vec<u32>) {
     for i in 0..SEGMENTS {
         let a0 = i as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
         let a1 = (i + 1) as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
-        quad(&mut points, [at(a0, INNER), at(a0, OUTER), at(a1, OUTER), at(a1, INNER)]);
+        quad(
+            &mut points,
+            [at(a0, INNER), at(a0, OUTER), at(a1, OUTER), at(a1, INNER)],
+        );
     }
     for quarter in 1..4 {
         let angle = quarter as f32 * std::f32::consts::FRAC_PI_2;
         let along = at(angle, 1.0);
         let across = Vec2::new(-along.y, along.x) * TICK_HALF_WIDTH;
         let (from, to) = (along * INNER, along * (INNER - TICK_LENGTH));
-        quad(&mut points, [from - across, from + across, to + across, to - across]);
+        quad(
+            &mut points,
+            [from - across, from + across, to + across, to - across],
+        );
     }
     let base = points.len() as u32;
     points.extend([
@@ -92,10 +103,13 @@ pub fn ring_geometry() -> (Vec<[f32; 3]>, Vec<u32>) {
 fn ring_mesh() -> Mesh {
     let (points, indices) = ring_geometry();
     let normals = vec![[0.0, 1.0, 0.0]; points.len()];
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_indices(Indices::U32(indices))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, points)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 #[allow(clippy::type_complexity)]
@@ -181,9 +195,17 @@ mod tests {
         assert_eq!(indices.len() % 3, 0);
         let tip = points
             .iter()
-            .max_by(|a, b| Vec2::new(a[0], a[2]).length().total_cmp(&Vec2::new(b[0], b[2]).length()))
+            .max_by(|a, b| {
+                Vec2::new(a[0], a[2])
+                    .length()
+                    .total_cmp(&Vec2::new(b[0], b[2]).length())
+            })
             .unwrap();
-        assert_eq!(*tip, [0.0, 0.0, -ARROW_TIP], "the farthest point is the arrow's tip, at -Z");
+        assert_eq!(
+            *tip,
+            [0.0, 0.0, -ARROW_TIP],
+            "the farthest point is the arrow's tip, at -Z"
+        );
     }
 
     #[test]

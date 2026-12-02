@@ -9,11 +9,11 @@ use bevy::diagnostic::{
     Diagnostic, DiagnosticPath, Diagnostics, EntityCountDiagnosticsPlugin,
     FrameTimeDiagnosticsPlugin, LogDiagnosticsPlugin, RegisterDiagnostic,
 };
+use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::render::diagnostic::RenderDiagnosticsPlugin;
 use bevy::window::PresentMode;
 use core::time::Duration;
-use bevy::platform::time::Instant;
 use lava_ui_builder::crawl::AdvanceCrawl;
 
 use crate::alien::components::general::Alien;
@@ -53,10 +53,7 @@ impl Plugin for PerfPlugin {
         .init_resource::<StepClock>()
         .add_systems(
             FixedPostUpdate,
-            (
-                start_step.before(PhysicsStep),
-                end_step.after(PhysicsStep),
-            ),
+            (start_step.before(PhysicsStep), end_step.after(PhysicsStep)),
         )
         .add_systems(Update, (present_uncapped, skip_crawls));
     }

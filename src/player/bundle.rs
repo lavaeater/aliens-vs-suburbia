@@ -5,11 +5,11 @@ use crate::game_state::score_keeper::Score;
 use crate::general::components::Health;
 use crate::general::components::map_components::CurrentTile;
 use crate::general::systems::coin_system::PickupRange;
-use crate::player::components::{AutoAim, Player};
-use crate::player::systems::abilities::{AbilityCooldown, SpecialAbility};
 use crate::physics::prelude::{
     AngularDamping, CollisionLayers, Friction, LayerMask, LinearDamping, LockedAxes, RigidBody,
 };
+use crate::player::components::{AutoAim, Player};
+use crate::player::systems::abilities::{AbilityCooldown, SpecialAbility};
 use bevy::math::Vec3;
 use bevy::prelude::{Bundle, Name};
 

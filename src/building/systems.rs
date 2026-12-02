@@ -6,13 +6,13 @@ use crate::general::resources::map_resources::MapGraph;
 use crate::general::systems::coin_system::TeamWallet;
 use crate::general::systems::map_systems::TileDefinitions;
 use crate::map::ground::GroundHeight;
+use crate::physics::prelude::{CollisionLayers, LockedAxes, Position, RigidBody, Rotation};
 use crate::player::components::{BuildingIndicator, IsBuildIndicator, IsBuilding, IsObstacle};
 use crate::player::events::building_events::{
     ChangeBuildIndicator, EnterBuildMode, ExecuteBuild, ExitBuildMode, RemoveTile,
 };
 use crate::towers::events::BuildTower;
 use crate::towers::systems::spawn_tower_sensor;
-use crate::physics::prelude::{CollisionLayers, LockedAxes, Position, RigidBody, Rotation};
 use bevy::asset::AssetServer;
 use bevy::log::info;
 use bevy::math::{Vec2, Vec3, Vec3Swizzles};
@@ -408,10 +408,10 @@ mod execute_build_tests {
     };
     use crate::general::resources::map_resources::MapGraph;
     use crate::general::systems::coin_system::TeamWallet;
+    use crate::physics::prelude::Position;
     use crate::player::components::{BuildingIndicator, IsBuildIndicator};
     use crate::player::events::building_events::{ExecuteBuild, RemoveTile};
     use crate::towers::events::BuildTower;
-    use crate::physics::prelude::Position;
     use bevy::prelude::*;
     use std::collections::{HashMap, HashSet};
 

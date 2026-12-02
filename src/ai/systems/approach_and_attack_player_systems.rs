@@ -6,8 +6,8 @@ use crate::control::components::{CharacterControl, ControlDirection, ControlRota
 use crate::general::components::{Attack, CollisionLayer, Health};
 use crate::general::damage::ApplyDamage;
 use crate::gore::components::DamageKind;
-use crate::player::components::Player;
 use crate::physics::prelude::{Position, Rotation, SpatialQuery, SpatialQueryFilter};
+use crate::player::components::Player;
 use bevy::math::Vec2;
 use bevy::prelude::*;
 

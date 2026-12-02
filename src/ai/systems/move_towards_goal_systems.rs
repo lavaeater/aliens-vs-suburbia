@@ -1,7 +1,7 @@
-use crate::ai::flow_field::Step;
 use crate::ai::components::move_towards_goal_components::{
     AgentCannotFindPath, AgentReachedGoal, MoveTowardsGoalData,
 };
+use crate::ai::flow_field::Step;
 use crate::alien::components::general::{Alien, AlienCounter};
 use crate::building::systems::ToWorldCoordinates;
 use crate::control::components::{CharacterControl, ControlDirection, ControlRotation};

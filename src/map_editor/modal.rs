@@ -666,9 +666,7 @@ mod tests {
             vec![def("cannon")],
             vec![def("medkit")],
             vec![def("golem")],
-            vec![PaletteItem::House {
-                name: "box".into(),
-            }],
+            vec![PaletteItem::House { name: "box".into() }],
             s.catalog[PaletteTab::Special.index()].clone(),
         ];
         s.house_library = [(
@@ -878,7 +876,10 @@ mod tests {
         press(&mut s, &[Space]);
         assert_eq!(s.houses.len(), 1);
         assert_eq!(s.house_cells(&s.houses[0]).len(), 6, "3 x 2");
-        assert_eq!(s.tiles[1][1], TILE_SPECIAL_FLOOR, "the tiles stay as painted");
+        assert_eq!(
+            s.tiles[1][1], TILE_SPECIAL_FLOOR,
+            "the tiles stay as painted"
+        );
 
         // Overlapping the first replaces it: a drag moves the house along.
         s.cursor = (2, 1);
@@ -892,7 +893,10 @@ mod tests {
         s.cursor = (6, 3);
         press(&mut s, &[Space]);
         assert_eq!(s.houses.len(), 2, "no overlap, both stay");
-        assert!(s.house_cells(&s.houses[1]).contains(&(7, 5)), "2 wide, 3 deep");
+        assert!(
+            s.house_cells(&s.houses[1]).contains(&(7, 5)),
+            "2 wide, 3 deep"
+        );
 
         // Erasing any tile of a house removes all of it; undo brings it back.
         s.cursor = (4, 2);

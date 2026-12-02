@@ -93,15 +93,9 @@ pub enum Drag {
     /// Drawing a new region from this tile.
     Draw((i32, i32)),
     /// Moving the selected level's region, grabbed at this tile, from where it was.
-    Move {
-        grab: (i32, i32),
-        from: Region,
-    },
+    Move { grab: (i32, i32), from: Region },
     /// Moving some edges of the selected level's region.
-    Resize {
-        edges: Edges,
-        from: Region,
-    },
+    Resize { edges: Edges, from: Region },
     /// Moving the selected level's marker on this tile.
     Marker((i32, i32)),
 }
@@ -229,9 +223,9 @@ pub fn spawn_world(
 ) {
     let panel = panel_px(&ui_scale);
     let (w, h) = doc.base_size();
-    let window = windows
-        .single()
-        .map_or(Vec2::new(1280.0, 720.0), |w| Vec2::new(w.width(), w.height()));
+    let window = windows.single().map_or(Vec2::new(1280.0, 720.0), |w| {
+        Vec2::new(w.width(), w.height())
+    });
     let view = (window - Vec2::new(panel, 0.0)).max(Vec2::splat(100.0));
     let world = Vec2::new(w.max(1) as f32, h.max(1) as f32) * TILE;
     let scale = (world / view).max_element().clamp(ZOOM_MIN, ZOOM_MAX) * 1.05;
@@ -468,9 +462,9 @@ pub fn use_tool(
         && let (Some(tile), Some(world)) = (hover.tile, hover.world)
     {
         focus.0 = None;
-        let marker_here = doc.selected_level().is_some_and(|l| {
-            l.map.markers.iter().any(|m| (m.x, m.y) == tile)
-        });
+        let marker_here = doc
+            .selected_level()
+            .is_some_and(|l| l.map.markers.iter().any(|m| (m.x, m.y) == tile));
         *drag = match *tool {
             Tool::Marker(_) if marker_here => Drag::Marker(tile),
             Tool::Marker(kind) => {
@@ -483,7 +477,8 @@ pub fn use_tool(
             Tool::Select | Tool::Place(_) if shift => Drag::Draw(tile),
             Tool::Select | Tool::Place(_) => {
                 let selected = doc.selected.and_then(|i| doc.region_of(i).map(|r| (i, r)));
-                let edges = selected.map(|(_, r)| edges_at(r, world, (6.0 * scale).max(TILE * 0.6)));
+                let edges =
+                    selected.map(|(_, r)| edges_at(r, world, (6.0 * scale).max(TILE * 0.6)));
                 match (selected, edges) {
                     (Some((_, r)), Some(edges)) if edges.any() => Drag::Resize { edges, from: r },
                     _ => match level_at(&doc, tile) {
@@ -499,7 +494,10 @@ pub fn use_tool(
                 }
             }
         };
-        if matches!(*drag, Drag::Move { .. } | Drag::Resize { .. } | Drag::Marker(_)) {
+        if matches!(
+            *drag,
+            Drag::Move { .. } | Drag::Resize { .. } | Drag::Marker(_)
+        ) {
             doc.hold_history(true);
         }
     }
@@ -515,7 +513,10 @@ pub fn use_tool(
         Drag::Move { grab, from } => {
             if let Some(i) = doc.selected {
                 let (dx, dy) = (tile.0 - grab.0, tile.1 - grab.1);
-                doc.set_region(i, Region::new(from.x + dx, from.y + dy, from.width, from.height));
+                doc.set_region(
+                    i,
+                    Region::new(from.x + dx, from.y + dy, from.width, from.height),
+                );
             }
         }
         Drag::Resize { edges, from } => {
@@ -560,7 +561,10 @@ pub fn use_tool(
 
 /// The button is up: a drag that edited becomes one undo step.
 fn end_drag(doc: &mut CampaignDoc, drag: &mut Drag) {
-    if matches!(*drag, Drag::Move { .. } | Drag::Resize { .. } | Drag::Marker(_)) {
+    if matches!(
+        *drag,
+        Drag::Move { .. } | Drag::Resize { .. } | Drag::Marker(_)
+    ) {
         doc.hold_history(false);
     }
     *drag = Drag::None;
@@ -650,7 +654,11 @@ pub fn draw(
             let r = (TILE * 0.9).max(5.0 * scale);
             match m.kind {
                 MarkerKind::Goal => {
-                    gizmos.rect_2d(Isometry2d::from_translation(at), Vec2::splat(r * 2.0), color);
+                    gizmos.rect_2d(
+                        Isometry2d::from_translation(at),
+                        Vec2::splat(r * 2.0),
+                        color,
+                    );
                     gizmos.circle_2d(at, r * 0.6, color);
                 }
                 MarkerKind::Spawn => {
@@ -674,9 +682,19 @@ pub fn draw(
         }
         // The goal's path to each spawn that reaches it would be busy; a line from the
         // goal to every spawn shows which ones the check is about.
-        if let Some(goal) = level.map.markers.iter().find(|m| m.kind == MarkerKind::Goal) {
+        if let Some(goal) = level
+            .map
+            .markers
+            .iter()
+            .find(|m| m.kind == MarkerKind::Goal)
+        {
             let g = tile_to_world(goal.x as f32 + 0.5, goal.y as f32 + 0.5);
-            for s in level.map.markers.iter().filter(|m| m.kind == MarkerKind::Spawn) {
+            for s in level
+                .map
+                .markers
+                .iter()
+                .filter(|m| m.kind == MarkerKind::Spawn)
+            {
                 let at = tile_to_world(s.x as f32 + 0.5, s.y as f32 + 0.5);
                 let color = if analysis.bad.contains(&(s.x, s.y)) {
                     BAD

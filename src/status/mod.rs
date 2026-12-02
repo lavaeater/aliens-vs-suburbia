@@ -149,8 +149,16 @@ pub fn apply_afflictions(
     factions: Query<&Faction>,
 ) {
     for msg in msgs.read() {
-        let Ok((health, faction, resistances, reactions, burning, panicking, indestructible, player)) =
-            targets.get_mut(msg.target)
+        let Ok((
+            health,
+            faction,
+            resistances,
+            reactions,
+            burning,
+            panicking,
+            indestructible,
+            player,
+        )) = targets.get_mut(msg.target)
         else {
             continue;
         };
@@ -250,7 +258,8 @@ mod tests {
     fn a_monster_set_alight_burns_and_panics() {
         let mut app = app();
         let alien = creature(&mut app);
-        app.world_mut().write_message(Afflict::burning(alien, 8.0, 3.0));
+        app.world_mut()
+            .write_message(Afflict::burning(alien, 8.0, 3.0));
         app.update();
         assert!(app.world().get::<Burning>(alien).is_some());
         assert!(app.world().get::<Panicking>(alien).is_some());
@@ -263,7 +272,8 @@ mod tests {
         let mut res = DamageResistances::default();
         res.0.insert(DamageKind::Fire, 0.0);
         app.world_mut().entity_mut(golem).insert(res);
-        app.world_mut().write_message(Afflict::burning(golem, 8.0, 3.0));
+        app.world_mut()
+            .write_message(Afflict::burning(golem, 8.0, 3.0));
         app.update();
         assert!(app.world().get::<Burning>(golem).is_none());
     }
@@ -272,11 +282,14 @@ mod tests {
     fn a_monster_that_ignores_fire_burns_without_panicking() {
         let mut app = app();
         let demon = creature(&mut app);
-        app.world_mut().entity_mut(demon).insert(Reactions(HashMap::from([(
-            StatusKind::Burning,
-            Reaction::Ignore,
-        )])));
-        app.world_mut().write_message(Afflict::burning(demon, 8.0, 3.0));
+        app.world_mut()
+            .entity_mut(demon)
+            .insert(Reactions(HashMap::from([(
+                StatusKind::Burning,
+                Reaction::Ignore,
+            )])));
+        app.world_mut()
+            .write_message(Afflict::burning(demon, 8.0, 3.0));
         app.update();
         assert!(app.world().get::<Burning>(demon).is_some());
         assert!(app.world().get::<Panicking>(demon).is_none());
@@ -289,7 +302,8 @@ mod tests {
             .world_mut()
             .spawn((Player, Faction::Player, Health::full(100)))
             .id();
-        app.world_mut().write_message(Afflict::burning(player, 8.0, 3.0));
+        app.world_mut()
+            .write_message(Afflict::burning(player, 8.0, 3.0));
         app.update();
         assert!(app.world().get::<Burning>(player).is_some());
         assert!(app.world().get::<Panicking>(player).is_none());

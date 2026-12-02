@@ -10,8 +10,8 @@ use bevy::ui_widgets::Activate;
 use lava_ui_builder::{LavaTheme, UIBuilder};
 
 use super::analysis::Analysis;
-use super::doc::CampaignDoc;
 use super::catalog::DefKind;
+use super::doc::CampaignDoc;
 use super::view::{CampaignCamera, TILE, Tool, tile_to_world};
 use crate::character_editor::text_field::edit_value;
 use crate::character_editor::ui::row;
@@ -136,7 +136,13 @@ fn strip<'a>(parent: &'a mut ChildSpawnerCommands) -> EntityCommands<'a> {
 }
 
 /// A field row: its label and its value, which takes the keyboard when clicked.
-fn field(parent: &mut ChildSpawnerCommands, label: &str, value: &str, which: Field, focus: TextFocus) {
+fn field(
+    parent: &mut ChildSpawnerCommands,
+    label: &str,
+    value: &str,
+    which: Field,
+    focus: TextFocus,
+) {
     let typing = focus.0 == Some(which);
     strip(parent).with_children(|line| {
         text(line, format!("{label}:"), 11.0, LABEL);
@@ -224,7 +230,10 @@ fn waves(
         } else {
             std::path::Path::new(&wave.enemy_def)
                 .file_stem()
-                .map_or_else(|| wave.enemy_def.clone(), |s| s.to_string_lossy().into_owned())
+                .map_or_else(
+                    || wave.enemy_def.clone(),
+                    |s| s.to_string_lossy().into_owned(),
+                )
         };
         let options = enemies.to_vec();
         strip(parent).with_children(|line| {
@@ -239,12 +248,18 @@ fn waves(
                     }
                 });
             });
-            for (label, count, rate) in [("-", -2i32, 0i32), ("+", 2, 0), ("slower", 0, -2), ("faster", 0, 2)] {
+            for (label, count, rate) in [
+                ("-", -2i32, 0i32),
+                ("+", 2, 0),
+                ("slower", 0, -2),
+                ("faster", 0, 2),
+            ] {
                 button(line, label, false, move |doc, _, _| {
                     doc.edit_map(index, |map| {
                         if let Some(w) = map.waves.get_mut(n) {
                             w.count = w.count.saturating_add_signed(count).max(1);
-                            w.spawn_rate_per_minute = (w.spawn_rate_per_minute + rate as f32).max(1.0);
+                            w.spawn_rate_per_minute =
+                                (w.spawn_rate_per_minute + rate as f32).max(1.0);
                         }
                     });
                 });
@@ -292,7 +307,8 @@ fn mode(
         });
         button(line, "Infestation", rules.is_some(), move |doc, _, _| {
             doc.edit_map(index, |map| {
-                map.infestation.get_or_insert_with(InfestationRules::default);
+                map.infestation
+                    .get_or_insert_with(InfestationRules::default);
             });
         });
     });
@@ -309,8 +325,16 @@ fn mode(
                 button(line, glyph, false, move |doc, _, _| {
                     doc.edit_map(index, |map| {
                         if let Some(r) = map.infestation.as_mut() {
-                            let n = if field == 0 { &mut r.spawners } else { &mut r.waves };
-                            *n = if up { n.saturating_add(1) } else { n.saturating_sub(1).max(1) };
+                            let n = if field == 0 {
+                                &mut r.spawners
+                            } else {
+                                &mut r.waves
+                            };
+                            *n = if up {
+                                n.saturating_add(1)
+                            } else {
+                                n.saturating_sub(1).max(1)
+                            };
                         }
                     });
                 });
@@ -351,7 +375,15 @@ fn loot(
         let Some(spread) = loot else {
             return;
         };
-        text(line, format!("{}-{} per {} tiles", spread.min, spread.max, spread.per_tiles), 11.0, VALUE);
+        text(
+            line,
+            format!(
+                "{}-{} per {} tiles",
+                spread.min, spread.max, spread.per_tiles
+            ),
+            11.0,
+            VALUE,
+        );
         for (label, delta) in [("fewer", 10i32), ("more", -10)] {
             button(line, label, false, move |doc, _, _| {
                 doc.edit_map(index, |map| {
@@ -362,15 +394,20 @@ fn loot(
             });
         }
         let options = tables.to_vec();
-        button(line, &format!("table: {}", spread.table), false, move |doc, _, _| {
-            doc.edit_map(index, |map| {
-                if let Some(l) = map.loot.as_mut()
-                    && let Some(next) = super::catalog::next_of(&options, &l.table)
-                {
-                    l.table.clone_from(next);
-                }
-            });
-        });
+        button(
+            line,
+            &format!("table: {}", spread.table),
+            false,
+            move |doc, _, _| {
+                doc.edit_map(index, |map| {
+                    if let Some(l) = map.loot.as_mut()
+                        && let Some(next) = super::catalog::next_of(&options, &l.table)
+                    {
+                        l.table.clone_from(next);
+                    }
+                });
+            },
+        );
     });
 }
 
@@ -430,7 +467,12 @@ pub fn rebuild_panel(
             LABEL,
         );
         if doc.base.is_some() {
-            text(p, format!("base {} ({bw} x {bh})", doc.base_ref), 10.0, HELP);
+            text(
+                p,
+                format!("base {} ({bw} x {bh})", doc.base_ref),
+                10.0,
+                HELP,
+            );
         }
         if !doc.status.is_empty() {
             text(p, doc.status.clone(), 11.0, VALUE);
@@ -439,9 +481,10 @@ pub fn rebuild_panel(
         heading(p, "LEVELS");
         for (i, level) in doc.file.levels.iter().enumerate() {
             let doc_level = doc.levels.get(i);
-            let size = doc
-                .region_of(i)
-                .map_or_else(|| "not on the base".into(), |r| format!("{} x {}", r.width, r.height));
+            let size = doc.region_of(i).map_or_else(
+                || "not on the base".into(),
+                |r| format!("{} x {}", r.width, r.height),
+            );
             let dirty = doc_level.is_some_and(super::doc::LevelDoc::is_dirty);
             let label = format!(
                 "{}. {}  [{size}]{}",
@@ -463,8 +506,20 @@ pub fn rebuild_panel(
         if let (Some(i), Some(level)) = (doc.selected, doc.selected_level()) {
             heading(p, "SELECTED LEVEL");
             let entry = doc.file.levels.get(i);
-            field(p, "Title", entry.map_or("", |l| l.title.as_str()), Field::Title(i), focus);
-            field(p, "Tagline", entry.map_or("", |l| l.tagline.as_str()), Field::Tagline(i), focus);
+            field(
+                p,
+                "Title",
+                entry.map_or("", |l| l.title.as_str()),
+                Field::Title(i),
+                focus,
+            );
+            field(
+                p,
+                "Tagline",
+                entry.map_or("", |l| l.tagline.as_str()),
+                Field::Tagline(i),
+                focus,
+            );
             field(p, "Map name", &level.map.name, Field::Name(i), focus);
             text(
                 p,
@@ -508,20 +563,35 @@ pub fn rebuild_panel(
                     },
                 );
                 button(line, "Up", false, move |doc, _, _| doc.move_level(i, true));
-                button(line, "Down", false, move |doc, _, _| doc.move_level(i, false));
+                button(line, "Down", false, move |doc, _, _| {
+                    doc.move_level(i, false)
+                });
                 button(line, "Frame", false, move |doc, _, frame| {
                     frame.0 = doc.region_of(i);
                 });
                 let removing = confirm.remove == Some(i);
-                row(line, if removing { "Remove? Del again".into() } else { "Remove".into() }, removing, PROBLEM)
-                    .observe(move |_: On<Activate>, mut confirm: ResMut<Confirm>, mut doc: ResMut<CampaignDoc>| {
+                row(
+                    line,
+                    if removing {
+                        "Remove? Del again".into()
+                    } else {
+                        "Remove".into()
+                    },
+                    removing,
+                    PROBLEM,
+                )
+                .observe(
+                    move |_: On<Activate>,
+                          mut confirm: ResMut<Confirm>,
+                          mut doc: ResMut<CampaignDoc>| {
                         if confirm.remove == Some(i) {
                             doc.remove_level(i);
                             confirm.remove = None;
                         } else {
                             confirm.remove = Some(i);
                         }
-                    });
+                    },
+                );
             });
 
             heading(p, &format!("TOOLS (now: {})", tool.name()));
@@ -536,17 +606,32 @@ pub fn rebuild_panel(
                 }
             });
             strip(p).with_children(|line| {
-                button(line, "A: auto markers (goal, start, spawns)", false, move |doc, _, _| {
-                    doc.auto_markers(i);
-                });
+                button(
+                    line,
+                    "A: auto markers (goal, start, spawns)",
+                    false,
+                    move |doc, _, _| {
+                        doc.auto_markers(i);
+                    },
+                );
             });
             if !analysis.suggested_spawns.is_empty() {
                 let spawns = analysis.suggested_spawns.clone();
                 strip(p).with_children(|line| {
-                    button(line, "S: spawns where roads leave", false, move |doc, _, _| {
-                        doc.set_spawns(i, &spawns);
-                    });
-                    text(line, format!("({})", analysis.suggested_spawns.len()), 11.0, HELP);
+                    button(
+                        line,
+                        "S: spawns where roads leave",
+                        false,
+                        move |doc, _, _| {
+                            doc.set_spawns(i, &spawns);
+                        },
+                    );
+                    text(
+                        line,
+                        format!("({})", analysis.suggested_spawns.len()),
+                        11.0,
+                        HELP,
+                    );
                 });
             }
 
@@ -565,7 +650,10 @@ pub fn rebuild_panel(
             if analysis.cut_off > 0 {
                 text(
                     p,
-                    format!("{} open tiles can't reach the goal (fine if fenced off)", analysis.cut_off),
+                    format!(
+                        "{} open tiles can't reach the goal (fine if fenced off)",
+                        analysis.cut_off
+                    ),
                     10.0,
                     HELP,
                 );
@@ -582,7 +670,15 @@ pub fn rebuild_panel(
                 |m, v| m.escape_limit = v,
                 level.map.escape_limit,
             );
-            stepper(p, "Coins", i, 50, |m| m.coins, |m, v| m.coins = v, level.map.coins);
+            stepper(
+                p,
+                "Coins",
+                i,
+                50,
+                |m| m.coins,
+                |m, v| m.coins = v,
+                level.map.coins,
+            );
             stepper(
                 p,
                 "Townsfolk",
@@ -608,7 +704,8 @@ pub fn rebuild_panel(
                     button(line, &def.name, carried, move |doc, _, _| {
                         doc.edit_map(i, |map| {
                             let before = map.weapons.len();
-                            map.weapons.retain(|w| !crate::assets::paths::same(w, &path));
+                            map.weapons
+                                .retain(|w| !crate::assets::paths::same(w, &path));
                             if map.weapons.len() == before {
                                 map.weapons.push(path.clone());
                             }
@@ -620,14 +717,25 @@ pub fn rebuild_panel(
             heading(p, "LOOT BAGS");
             loot(p, i, level.map.loot.as_ref(), &catalog.loot_tables);
 
-            heading(p, &format!("PLACE (R turns: {} deg, right click removes)", u32::from(turn.0) * 45));
+            heading(
+                p,
+                &format!(
+                    "PLACE (R turns: {} deg, right click removes)",
+                    u32::from(turn.0) * 45
+                ),
+            );
             text(
                 p,
                 format!("{} placed in this level", level.map.placements.len()),
                 10.0,
                 HELP,
             );
-            for kind in [DefKind::Item, DefKind::Terrain, DefKind::Tower, DefKind::Person] {
+            for kind in [
+                DefKind::Item,
+                DefKind::Terrain,
+                DefKind::Tower,
+                DefKind::Person,
+            ] {
                 if catalog.of_kind(kind).next().is_none() {
                     continue;
                 }
@@ -643,11 +751,16 @@ pub fn rebuild_panel(
             heading(p, "STORY");
             if level.map.stories.is_empty() {
                 strip(p).with_children(|line| {
-                    button(line, "Create story + intro crawl", false, move |doc, _, _| {
-                        if let Err(e) = doc.create_story(i) {
-                            doc.status = format!("No story: {e}");
-                        }
-                    });
+                    button(
+                        line,
+                        "Create story + intro crawl",
+                        false,
+                        move |doc, _, _| {
+                            if let Err(e) = doc.create_story(i) {
+                                doc.status = format!("No story: {e}");
+                            }
+                        },
+                    );
                 });
             } else {
                 text(p, level.map.stories.clone(), 10.0, HELP);
@@ -656,7 +769,13 @@ pub fn rebuild_panel(
         }
 
         heading(p, "CAMPAIGN");
-        field(p, "Victory title", &doc.file.victory_title, Field::VictoryTitle, focus);
+        field(
+            p,
+            "Victory title",
+            &doc.file.victory_title,
+            Field::VictoryTitle,
+            focus,
+        );
         strip(p).with_children(|line| {
             if doc.can_undo() {
                 button(line, "Undo (Ctrl+Z)", false, |doc, _, _| {
@@ -686,7 +805,9 @@ fn field_value(doc: &CampaignDoc, field: Field) -> String {
     let intro = |i: usize| doc.levels.get(i).and_then(|l| l.intro.as_ref());
     match field {
         Field::Objective(i) => intro(i).and_then(|x| x.objective.clone()),
-        Field::CrawlTitle(i) => intro(i).and_then(|x| x.crawl.as_ref()).map(|c| c.title.clone()),
+        Field::CrawlTitle(i) => intro(i)
+            .and_then(|x| x.crawl.as_ref())
+            .map(|c| c.title.clone()),
         Field::CrawlLine(i, n) => intro(i)
             .and_then(|x| x.crawl.as_ref())
             .and_then(|c| c.lines.get(n).cloned()),
@@ -730,16 +851,39 @@ fn story(
         return;
     };
     match &intro.objective {
-        Some(objective) => field(parent, "Objective", objective, Field::Objective(index), focus),
+        Some(objective) => field(
+            parent,
+            "Objective",
+            objective,
+            Field::Objective(index),
+            focus,
+        ),
         None => text(parent, "The story sets no ObjectiveText.", 10.0, HELP),
     }
     let Some(crawl) = &intro.crawl else {
-        text(parent, "No intro crawl (<level>_crawl_intro.ron).", 10.0, HELP);
+        text(
+            parent,
+            "No intro crawl (<level>_crawl_intro.ron).",
+            10.0,
+            HELP,
+        );
         return;
     };
-    field(parent, "Intro title", &crawl.title, Field::CrawlTitle(index), focus);
+    field(
+        parent,
+        "Intro title",
+        &crawl.title,
+        Field::CrawlTitle(index),
+        focus,
+    );
     for (n, line) in crawl.lines.iter().enumerate() {
-        field(parent, &format!("{:>2}", n + 1), line, Field::CrawlLine(index, n), focus);
+        field(
+            parent,
+            &format!("{:>2}", n + 1),
+            line,
+            Field::CrawlLine(index, n),
+            focus,
+        );
     }
     strip(parent).with_children(|line| {
         button(line, "Add line", false, move |doc, _, _| {
@@ -759,7 +903,12 @@ fn story(
             });
         }
     });
-    text(parent, "Ctrl+S writes the crawl and the objective too.", 10.0, HELP);
+    text(
+        parent,
+        "Ctrl+S writes the crawl and the objective too.",
+        10.0,
+        HELP,
+    );
 }
 
 /// Typing into a field, or the editor's keys.
@@ -863,7 +1012,8 @@ pub fn handle_keys(
                     doc.select(None);
                 } else if doc.is_dirty() && !confirm.leave {
                     confirm.leave = true;
-                    doc.status = "Unsaved changes: Esc again to leave without saving, Ctrl+S to save".into();
+                    doc.status =
+                        "Unsaved changes: Esc again to leave without saving, Ctrl+S to save".into();
                     doc.revision = doc.revision.wrapping_add(1);
                 } else {
                     next.set(GameState::Menu);
@@ -884,7 +1034,8 @@ pub fn frame_region(
     let Some(region) = frame.0.take() else {
         return;
     };
-    let (Ok(window), Ok((mut transform, mut projection))) = (windows.single(), cameras.single_mut())
+    let (Ok(window), Ok((mut transform, mut projection))) =
+        (windows.single(), cameras.single_mut())
     else {
         return;
     };

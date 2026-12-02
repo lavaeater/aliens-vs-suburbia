@@ -73,9 +73,9 @@ impl LookMode {
 
     /// `plain`, `retro`, `toon`, `toon-retro` or `psx` (`--look <name>`).
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|m| {
-            m.name().to_lowercase().replace(" + ", "-") == name.to_lowercase()
-        })
+        Self::ALL
+            .into_iter()
+            .find(|m| m.name().to_lowercase().replace(" + ", "-") == name.to_lowercase())
     }
 
     pub fn shading(self) -> Shading {
@@ -468,7 +468,12 @@ impl OutlineLook {
     }
 
     pub fn walls_value(&self) -> String {
-        if self.hidden_by_walls { "hidden" } else { "shown" }.to_string()
+        if self.hidden_by_walls {
+            "hidden"
+        } else {
+            "shown"
+        }
+        .to_string()
     }
 
     pub fn step(&mut self, dir: i32) {

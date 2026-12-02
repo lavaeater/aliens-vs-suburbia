@@ -5,8 +5,8 @@ use std::time::Duration;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 
-use super::*;
 use super::world::JoltBody;
+use super::*;
 
 #[derive(Default, Clone, Copy)]
 enum Layer {
@@ -93,7 +93,11 @@ fn layers_that_dont_agree_pass_through_each_other() {
     // The floor filters on balls, but this ball doesn't filter on the floor.
     let ghost = ball(&mut app, Vec3::new(0.0, 3.0, 0.0), [Layer::Alien]);
     run(&mut app, 30);
-    assert!(position(&app, ghost).y < -1.0, "fell through: {}", position(&app, ghost));
+    assert!(
+        position(&app, ghost).y < -1.0,
+        "fell through: {}",
+        position(&app, ghost)
+    );
 }
 
 #[test]
@@ -114,8 +118,14 @@ fn a_layer_combination_seen_late_rebuilds_without_losing_bodies() {
         ))
         .id();
     run(&mut app, 40);
-    assert!((position(&app, first) - resting).length() < 0.02, "the first ball stayed put");
-    assert!((position(&app, second).y - 0.5).abs() < 0.05, "the second landed");
+    assert!(
+        (position(&app, first) - resting).length() < 0.02,
+        "the first ball stayed put"
+    );
+    assert!(
+        (position(&app, second).y - 0.5).abs() < 0.05,
+        "the second landed"
+    );
 }
 
 #[test]
@@ -125,37 +135,59 @@ fn a_ray_hits_the_first_collider_its_mask_sees() {
     let near = ball(&mut app, Vec3::new(0.0, 0.5, 3.0), [Layer::Floor]);
     let far = ball(&mut app, Vec3::new(0.0, 0.5, 6.0), [Layer::Floor]);
     run(&mut app, 2);
-    let mut hits = app.world_mut().run_system_cached(|spatial: SpatialQuery| {
-        let origin = Vec3::new(0.0, 0.5, 0.0);
-        let balls = SpatialQueryFilter::from_mask([Layer::Ball]);
-        [
-            spatial.cast_ray(origin, Dir3::Z, 20.0, true, &balls),
-            spatial.cast_ray(origin, Dir3::Z, 20.0, true, &balls.clone().with_excluded_entities([])),
-            spatial.cast_ray(origin, Dir3::Z, 2.0, true, &balls),
-            spatial.cast_ray(origin, Dir3::Z, 20.0, true, &SpatialQueryFilter::from_mask([Layer::Sensor])),
-        ]
-    })
-    .expect("the system runs")
-    .into_iter();
+    let mut hits = app
+        .world_mut()
+        .run_system_cached(|spatial: SpatialQuery| {
+            let origin = Vec3::new(0.0, 0.5, 0.0);
+            let balls = SpatialQueryFilter::from_mask([Layer::Ball]);
+            [
+                spatial.cast_ray(origin, Dir3::Z, 20.0, true, &balls),
+                spatial.cast_ray(
+                    origin,
+                    Dir3::Z,
+                    20.0,
+                    true,
+                    &balls.clone().with_excluded_entities([]),
+                ),
+                spatial.cast_ray(origin, Dir3::Z, 2.0, true, &balls),
+                spatial.cast_ray(
+                    origin,
+                    Dir3::Z,
+                    20.0,
+                    true,
+                    &SpatialQueryFilter::from_mask([Layer::Sensor]),
+                ),
+            ]
+        })
+        .expect("the system runs")
+        .into_iter();
     let hit = hits.next().flatten().expect("hits the near ball");
     assert_eq!(hit.entity, near);
     assert!((hit.distance - 2.5).abs() < 0.01, "{}", hit.distance);
     assert!((hit.normal - Vec3::NEG_Z).length() < 0.01, "{}", hit.normal);
     assert_eq!(hits.next().flatten().map(|h| h.entity), Some(near));
     assert!(hits.next().flatten().is_none(), "out of range");
-    assert!(hits.next().flatten().is_none(), "a mask that sees nothing hits nothing");
+    assert!(
+        hits.next().flatten().is_none(),
+        "a mask that sees nothing hits nothing"
+    );
 
     let skipped = app
         .world_mut()
         .run_system_cached_with(
             |near: In<Entity>, spatial: SpatialQuery| {
-                let filter = SpatialQueryFilter::from_mask([Layer::Ball]).with_excluded_entities([*near]);
+                let filter =
+                    SpatialQueryFilter::from_mask([Layer::Ball]).with_excluded_entities([*near]);
                 spatial.cast_ray(Vec3::new(0.0, 0.5, 0.0), Dir3::Z, 20.0, true, &filter)
             },
             near,
         )
         .expect("the system runs");
-    assert_eq!(skipped.map(|h| h.entity), Some(far), "an excluded entity is passed over");
+    assert_eq!(
+        skipped.map(|h| h.entity),
+        Some(far),
+        "an excluded entity is passed over"
+    );
 }
 
 #[test]
@@ -172,7 +204,10 @@ fn a_shape_cast_finds_what_it_would_sweep_into() {
                 Vec3::new(0.0, 0.5, 0.0),
                 Quat::IDENTITY,
                 Dir3::X,
-                &ShapeCastConfig { max_distance: 10.0, ..default() },
+                &ShapeCastConfig {
+                    max_distance: 10.0,
+                    ..default()
+                },
                 &SpatialQueryFilter::from_mask([Layer::Ball]),
             )
         })
@@ -195,17 +230,36 @@ fn contacts_fill_colliding_entities_and_send_collision_start_once() {
     app.init_resource::<Starts>().add_systems(FixedLast, record);
     let floor = floor(&mut app);
     let ball = ball(&mut app, Vec3::new(0.0, 1.0, 0.0), [Layer::Floor]);
-    app.world_mut().entity_mut(ball).insert((CollisionEventsEnabled, CollidingEntities::default()));
+    app.world_mut()
+        .entity_mut(ball)
+        .insert((CollisionEventsEnabled, CollidingEntities::default()));
     run(&mut app, 30);
     let starts = &app.world().resource::<Starts>().0;
-    assert_eq!(starts.len(), 1, "one start for a ball that lands and stays: {starts:?}");
+    assert_eq!(
+        starts.len(),
+        1,
+        "one start for a ball that lands and stays: {starts:?}"
+    );
     let s = starts[0];
-    assert!([s.collider1, s.collider2].contains(&ball) && [s.collider1, s.collider2].contains(&floor));
-    assert!(app.world().get::<CollidingEntities>(ball).expect("kept").contains(&floor));
+    assert!(
+        [s.collider1, s.collider2].contains(&ball) && [s.collider1, s.collider2].contains(&floor)
+    );
+    assert!(
+        app.world()
+            .get::<CollidingEntities>(ball)
+            .expect("kept")
+            .contains(&floor)
+    );
 
     app.world_mut().despawn(floor);
     run(&mut app, 2);
-    assert!(app.world().get::<CollidingEntities>(ball).expect("kept").is_empty(), "a despawned collider is forgotten");
+    assert!(
+        app.world()
+            .get::<CollidingEntities>(ball)
+            .expect("kept")
+            .is_empty(),
+        "a despawned collider is forgotten"
+    );
 }
 
 #[test]
@@ -232,8 +286,16 @@ fn a_sensor_sees_without_pushing() {
         ))
         .id();
     run(&mut app, 60);
-    assert!(app.world().get::<CollidingEntities>(sensor).expect("kept").contains(&alien));
-    assert!(position(&app, alien).y < 1.0, "fell through the sensor onto the floor");
+    assert!(
+        app.world()
+            .get::<CollidingEntities>(sensor)
+            .expect("kept")
+            .contains(&alien)
+    );
+    assert!(
+        position(&app, alien).y < 1.0,
+        "fell through the sensor onto the floor"
+    );
 }
 
 #[test]
@@ -252,7 +314,10 @@ fn a_written_velocity_moves_the_body_and_locked_axes_keep_it_upright() {
         .id();
     run(&mut app, 2);
     for _ in 0..20 {
-        app.world_mut().get_mut::<LinearVelocity>(alien).expect("a velocity").0 = Vec3::new(3.0, 0.0, 0.0);
+        app.world_mut()
+            .get_mut::<LinearVelocity>(alien)
+            .expect("a velocity")
+            .0 = Vec3::new(3.0, 0.0, 0.0);
         run(&mut app, 1);
     }
     let p = position(&app, alien);
@@ -267,9 +332,16 @@ fn a_written_position_teleports_the_body() {
     floor(&mut app);
     let ball = ball(&mut app, Vec3::new(0.0, 0.5, 0.0), [Layer::Floor]);
     run(&mut app, 4);
-    app.world_mut().get_mut::<Position>(ball).expect("a position").0 = Vec3::new(10.0, 0.5, 0.0);
+    app.world_mut()
+        .get_mut::<Position>(ball)
+        .expect("a position")
+        .0 = Vec3::new(10.0, 0.5, 0.0);
     run(&mut app, 2);
-    assert!((position(&app, ball).x - 10.0).abs() < 0.01, "{}", position(&app, ball));
+    assert!(
+        (position(&app, ball).x - 10.0).abs() < 0.01,
+        "{}",
+        position(&app, ball)
+    );
 }
 
 #[test]
@@ -299,7 +371,11 @@ fn editing_a_fresh_position_keeps_the_spawn_transform() {
             CollisionLayers::new([Layer::Alien], [Layer::Floor]),
         ))
         .id();
-    app.world_mut().get_mut::<Position>(walker).expect("required").0.y = 3.0;
+    app.world_mut()
+        .get_mut::<Position>(walker)
+        .expect("required")
+        .0
+        .y = 3.0;
     run(&mut app, 1);
     let p = position(&app, walker);
     assert!((p - Vec3::new(12.0, 3.0, -7.0)).length() < 0.01, "{p}");
@@ -334,13 +410,22 @@ fn a_transforms_scale_applies_to_its_collider() {
         ))
         .id();
     run(&mut app, 2);
-    assert!(app.world().get::<JoltBody>(tall).is_some(), "Jolt took the tall body");
+    assert!(
+        app.world().get::<JoltBody>(tall).is_some(),
+        "Jolt took the tall body"
+    );
     let tops = app
         .world_mut()
         .run_system_cached(|spatial: SpatialQuery| {
             [Vec3::new(0.0, 50.0, 5.0), Vec3::new(20.0, 50.0, 0.0)].map(|origin| {
                 spatial
-                    .cast_ray(origin, Dir3::NEG_Y, 100.0, true, &SpatialQueryFilter::default())
+                    .cast_ray(
+                        origin,
+                        Dir3::NEG_Y,
+                        100.0,
+                        true,
+                        &SpatialQueryFilter::default(),
+                    )
                     .map(|hit| (hit.entity, 50.0 - hit.distance))
             })
         })
@@ -371,7 +456,10 @@ fn a_body_too_light_for_jolt_is_made_anyway() {
         ))
         .id();
     run(&mut app, 40);
-    assert!(app.world().get::<JoltBody>(speck).is_some(), "Jolt took the body");
+    assert!(
+        app.world().get::<JoltBody>(speck).is_some(),
+        "Jolt took the body"
+    );
     let y = position(&app, speck).y;
     assert!(y < 1.0, "it fell: {y}");
 }

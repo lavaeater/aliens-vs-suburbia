@@ -58,9 +58,10 @@ impl LampStyle {
     /// something, so they keep their colours.
     pub fn restyle(self, kind: LightKind) -> LightKind {
         match (self, kind) {
-            (LampStyle::White, LightKind::Lantern | LightKind::Floodlight { .. } | LightKind::Neon { .. }) => {
-                LightKind::StreetLamp
-            }
+            (
+                LampStyle::White,
+                LightKind::Lantern | LightKind::Floodlight { .. } | LightKind::Neon { .. },
+            ) => LightKind::StreetLamp,
             _ => kind,
         }
     }
@@ -260,7 +261,10 @@ pub fn budget_lamp_shadows(
     let Ok(camera) = cameras.single() else {
         return;
     };
-    let at: Vec<Vec2> = lamps.iter().map(|(_, lamp)| lamp.translation().xz()).collect();
+    let at: Vec<Vec2> = lamps
+        .iter()
+        .map(|(_, lamp)| lamp.translation().xz())
+        .collect();
     let chosen = shadow_budget(&at, camera.translation().xz(), SHADOW_LAMPS);
     for ((mut lamp, _), shadow) in lamps.iter_mut().zip(chosen) {
         // Reading through `Mut` doesn't mark it changed; only a real change should.
@@ -506,7 +510,11 @@ mod tests {
             assert_eq!(white.restyle(kind), LightKind::StreetLamp);
             assert_eq!(LampStyle::Mixed.restyle(kind), kind);
         }
-        for kind in [LightKind::AlienSpawn, LightKind::Goal, LightKind::PlayerSpawn] {
+        for kind in [
+            LightKind::AlienSpawn,
+            LightKind::Goal,
+            LightKind::PlayerSpawn,
+        ] {
             assert_eq!(white.restyle(kind), kind);
         }
         assert_eq!(white.step().step(), white);
