@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Palettes;
 use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
+use super::crt::CrtLook;
 use super::wash::{WashLook, WashSetting};
 use crate::general::systems::lights_systems::{LightingPreset, SkyLightSettings};
 use crate::map::map_lights::LampStyle;
@@ -292,6 +293,7 @@ pub struct LookSnapshot {
     pub toon: ToonLook,
     pub psx: PsxLook,
     pub wash: WashLook,
+    pub crt: CrtLook,
     pub outline: OutlineLook,
     pub light: LightingPreset,
     pub sky: SkyLightSettings,
@@ -322,6 +324,8 @@ pub struct RetroFile {
     pub psx: PsxLook,
     /// The Wash look (`wash.rs`).
     pub wash: WashLook,
+    /// The CRT monitor over the picture (`crt.rs`).
+    pub crt: CrtLook,
     /// Outline width in pixels, 0 off (every look; Wash inks it in `wash.ink`).
     pub outline: f32,
     /// Walls and houses hide the outlines behind them.
@@ -366,6 +370,7 @@ impl RetroFile {
             toon: snap.toon,
             psx: snap.psx.clone(),
             wash: snap.wash,
+            crt: snap.crt,
             outline: snap.outline.width,
             outline_hidden_by_walls: snap.outline.hidden_by_walls,
             light: snap.light,
@@ -401,6 +406,7 @@ impl RetroFile {
             toon: self.toon,
             psx,
             wash: self.wash,
+            crt: self.crt,
             outline: OutlineLook {
                 width: self.outline.clamp(0.0, 8.0),
                 hidden_by_walls: self.outline_hidden_by_walls,

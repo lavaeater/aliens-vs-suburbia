@@ -17,12 +17,13 @@
 //! sky; any change flashes on screen and is saved to `retro-settings.ron` (`look.rs`).
 //! Hotkeys (`look_keys`, Shift steps back): **Ctrl+K** next look, **Ctrl+J** palette,
 //! **Ctrl+H** dither, **Ctrl+U / Ctrl+I** smaller / bigger pixels (PSX's in PSX),
-//! **Ctrl+L** sky, **Ctrl+O** fog, **Ctrl+Y** grass. Starts as the file says
+//! **Ctrl+L** sky, **Ctrl+O** fog, **Ctrl+Y** grass, **Ctrl+N** the CRT (`crt.rs`). Starts as the file says
 //! ([`DEFAULT_PALETTE`] without one); `--no-retro` / `--plain` start Plain and `--psx` PSX
 //! for the run, `--palette <name>` picks another palette, `--retro-shots <dir>` saves a
 //! screenshot per palette and quits.
 //! Off in the character editor (its camera is clipped to a pane).
 
+pub mod crt;
 pub mod look;
 pub mod mode;
 pub mod palette;
@@ -201,6 +202,7 @@ impl Plugin for RetroPlugin {
             .insert_resource(snap.toon)
             .insert_resource(snap.psx)
             .insert_resource(snap.wash)
+            .insert_resource(snap.crt)
             .insert_resource(snap.lamps)
             .insert_resource(snap.outline);
         let mut look = snap.look;
@@ -220,7 +222,7 @@ impl Plugin for RetroPlugin {
             .init_resource::<RetroView>()
             .init_resource::<RetroRig>()
             .add_systems(Update, (look_keys, sync_retro_rig).chain())
-            .add_plugins((panel::plugin, shading::plugin))
+            .add_plugins((panel::plugin, shading::plugin, crt::plugin))
             .add_systems(
                 PostUpdate,
                 snap_retro_camera
@@ -258,6 +260,7 @@ fn look_keys(
         (KeyCode::KeyL, Row::Light(look::LightSetting::Preset), back),
         (KeyCode::KeyO, Row::Scene(SceneSetting::Fog), back),
         (KeyCode::KeyY, Row::Scene(SceneSetting::Grass), 1),
+        (KeyCode::KeyN, Row::Crt(crt::CrtSetting::On), 1),
     ] {
         if keys.just_pressed(key) {
             row.step(&mut p, dir);

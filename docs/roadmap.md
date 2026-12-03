@@ -529,8 +529,8 @@ completion returns to the menu.
 
 1. Wire `spawn_pixelated_camera` behind `GameSettings.pixelate: bool` and make the
    `PixelCanvas` sprite follow window resizes (the `resize_canvas` system exists).
-2. CRT: a post-process `Material2d` on the canvas sprite with scanlines, slight barrel
-   distortion and vignette (WGSL shader in `assets/shaders/crt.wgsl`). Toggle with `F8`.
+2. CRT: done 2026-12-03 as a post-process on the game camera (`src/retro/crt.rs`,
+   `assets/shaders/crt.wesl`, F12 CRT section, Ctrl+N), in the looks without the canvas.
 3. Note for *Split screen*: pixelation renders each viewport camera to the same texture -
    the canvas approach still works because viewports are set on the 3D cameras.
 4. Keep both off by default until the art direction is decided; they are cheap to toggle.

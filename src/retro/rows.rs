@@ -10,6 +10,7 @@ use super::look::{LightSetting, RetroLook, Setting};
 use super::mode::{
     Canvas, LookMode, OutlineLook, PsxLook, PsxSetting, Shading, ToonLook, ToonSetting,
 };
+use super::crt::{self, CrtLook, CrtSetting};
 use super::wash::{WashLook, WashSetting};
 use crate::camera::fog::FogLevel;
 use crate::general::systems::lights_systems::{LightingPreset, SkyLightSettings};
@@ -58,6 +59,7 @@ pub enum Row {
     Toon(ToonSetting),
     Psx(PsxSetting),
     Wash(WashSetting),
+    Crt(CrtSetting),
     Scene(SceneSetting),
     Light(LightSetting),
 }
@@ -73,6 +75,7 @@ pub struct LookParams<'w> {
     pub toon: ResMut<'w, ToonLook>,
     pub psx: ResMut<'w, PsxLook>,
     pub wash: ResMut<'w, WashLook>,
+    pub crt: ResMut<'w, CrtLook>,
     pub lamps: ResMut<'w, LampStyle>,
     pub outline: ResMut<'w, OutlineLook>,
     pub fog: Option<ResMut<'w, FogLevel>>,
@@ -91,6 +94,7 @@ impl Row {
             Row::Toon(s) => s.name(),
             Row::Psx(s) => s.name(),
             Row::Wash(s) => s.name(),
+            Row::Crt(s) => s.name(),
             Row::Scene(s) => s.name(),
             Row::Light(s) => s.name(),
         }
@@ -103,6 +107,7 @@ impl Row {
             Row::Toon(_) => mode.shading() == Shading::Toon,
             Row::Psx(_) => mode == LookMode::Psx,
             Row::Wash(_) => mode.shading() == Shading::Wash,
+            Row::Crt(_) => crt::shows_in(mode),
             Row::Mode | Row::Scene(_) | Row::Light(_) => true,
         }
     }
@@ -114,6 +119,7 @@ impl Row {
             Row::Toon(s) => s.step(&mut p.toon, dir),
             Row::Psx(s) => s.step(&mut p.psx, &p.palettes, dir),
             Row::Wash(s) => s.step(&mut p.wash, dir),
+            Row::Crt(s) => s.step(&mut p.crt, dir),
             Row::Light(s) => s.step(&mut p.preset, &mut p.sky, dir),
             Row::Scene(SceneSetting::Outline) => p.outline.step(dir),
             Row::Scene(SceneSetting::OutlineWalls) => {
@@ -150,6 +156,7 @@ impl Row {
             Row::Toon(s) => s.value(&p.toon),
             Row::Psx(s) => s.value(&p.psx),
             Row::Wash(s) => s.value(&p.wash),
+            Row::Crt(s) => s.value(&p.crt),
             Row::Light(s) => s.value(*p.preset, &p.sky),
             Row::Scene(SceneSetting::Outline) => p.outline.value(),
             Row::Scene(SceneSetting::OutlineWalls) => p.outline.walls_value(),

@@ -13,6 +13,7 @@ use super::look::{ForcedMode, LightSetting, LookSnapshot, RetroFile, RetroLook, 
 use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
 use super::rows::{LookChanged, LookParams, Row, SceneSetting};
 use super::shots::RetroShots;
+use super::crt::{CrtLook, CrtSetting};
 use super::wash::{WashLook, WashSetting};
 use crate::character_editor::state::EditorSession;
 use crate::game_state::clear_game_entities_plugin::Persistent;
@@ -56,6 +57,7 @@ pub fn plugin(app: &mut App) {
                         .or_else(resource_changed::<ToonLook>)
                         .or_else(resource_changed::<PsxLook>)
                         .or_else(resource_changed::<WashLook>)
+                        .or_else(resource_changed::<CrtLook>)
                         .or_else(resource_changed::<LampStyle>)
                         .or_else(resource_changed::<OutlineLook>)
                         .or_else(resource_changed::<LightingPreset>)
@@ -87,7 +89,7 @@ fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
     let heading = Color::srgb(0.6, 0.55, 0.75);
     ui.themed_header("Look  [F12]");
 
-    let sections: [(&str, Vec<Row>); 7] = [
+    let sections: [(&str, Vec<Row>); 8] = [
         ("", vec![Row::Mode]),
         ("-- Retro canvas --", Setting::ALL.map(Row::Retro).to_vec()),
         (
@@ -96,6 +98,7 @@ fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
         ),
         ("-- PSX --", PsxSetting::ALL.map(Row::Psx).to_vec()),
         ("-- Wash --", WashSetting::ALL.map(Row::Wash).to_vec()),
+        ("-- CRT --", CrtSetting::ALL.map(Row::Crt).to_vec()),
         ("-- Scene --", SceneSetting::ALL.map(Row::Scene).to_vec()),
         ("-- Light --", LightSetting::ALL.map(Row::Light).to_vec()),
     ];
@@ -250,6 +253,7 @@ fn snapshot(p: &LookParams) -> LookSnapshot {
         toon: *p.toon,
         psx: p.psx.clone(),
         wash: *p.wash,
+        crt: *p.crt,
         outline: *p.outline,
         light: *p.preset,
         sky: *p.sky,
@@ -305,6 +309,8 @@ mod tests {
         assert!(wash.shown_in(LookMode::Wash) && !wash.shown_in(LookMode::Toon));
         assert!(outline.shown_in(LookMode::Wash) && outline.shown_in(LookMode::Toon));
         assert!(!retro.shown_in(LookMode::Wash));
+        let crt = Row::Crt(CrtSetting::On);
+        assert!(crt.shown_in(LookMode::Wash) && !crt.shown_in(LookMode::Retro));
         for mode in LookMode::ALL {
             assert!(Row::Mode.shown_in(mode) && Row::Scene(SceneSetting::Fog).shown_in(mode));
         }
