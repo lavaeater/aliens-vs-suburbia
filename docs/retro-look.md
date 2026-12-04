@@ -55,15 +55,13 @@ inserting a new `MeshMaterial3d<StandardMaterial>`.
   ink (`ink`: black / sepia / indigo), and the lawn in two greens
   (`flat_grass`: `bevy_grass` toon bands, no sheen; unlit blades at night go black). The
   shader is an asset, so it hot-reloads.
-- **CRT** (`crt.rs` + `assets/shaders/crt.wesl`; Plain, Toon and Wash, not under the retro
-  canvas or in the character editor): a CRT monitor over the picture, a post-process pass on
-  the game camera after tonemapping (Bevy's `FullscreenMaterial`, `CrtSettings` on the
-  camera while it is on), so the HUD stays sharp. Bulging glass with rounded corners
-  (`curvature`), red/blue apart towards the edges (`aberration`, px), glow round bright
-  parts (`glow`), scanlines that thin where it is bright (`scanlines`, every `scan_size`
-  px), an RGB aperture grille (`mask`, `mask_size` px per stripe), `vignette`, a faint
-  flicker with a rolling band (`flicker`), static (`noise`) and `brightness` to make up for
-  what the lines take. Saved under `crt`; **Ctrl+N** on/off. The shader hot-reloads.
+- **Scanlines** (`crt.rs` + `assets/shaders/crt.wesl`; Plain, Toon and Wash, not under the
+  retro canvas or in the character editor): a post-process pass on the game camera after
+  tonemapping (Bevy's `FullscreenMaterial`, `CrtSettings` on the camera while on), one
+  sample per pixel darkened in bands every `scan_size` screen pixels, `scanlines` deep. The
+  HUD stays sharp. Saved under `crt`; **Ctrl+N** on/off. A first, full CRT (curvature,
+  grille, glow, flicker) was slow and pulsed to black, likely from writing its uniform
+  every frame: keep this pass's uniform still unless a setting changes.
 - **Scene** rows in every look: outline width (0 off), behind walls (hidden:
   solid walls and terraced houses carry an `OccludesOutlines` stencil in the outline pass,
   which has its own depth buffer, so a player's outline doesn't show through a building),
