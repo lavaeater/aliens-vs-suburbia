@@ -25,18 +25,18 @@ use crate::player::systems::death_revive::RespawnQueue;
 
 use turbofacts::facts_resource::Facts;
 use turbofacts::keys;
-use turbofacts::messages::StoryEffect;
-use turbofacts::persistence::load_stories;
+use turbofacts::messages::{StoryAct, StoryEffect, StoryFired};
 use turbofacts::stories;
-use turbofacts::story::StoryStore;
+use super::{GameStoryStore as StoryStore, StoryAction, load_game_stories};
 use turbofacts::systems::check_stories;
+
 
 /// Registers story activation, the derived-fact systems, and effect logging.
 pub struct FactsGameIntegrationPlugin;
 
 impl Plugin for FactsGameIntegrationPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(super::StoryPanelPlugin)
+        app.add_plugins((super::StoryPanelPlugin, super::StoryActionsPlugin))
             .init_resource::<LevelClock>()
             .add_systems(OnEnter(GameState::InGame), activate_stories)
             .add_systems(OnExit(GameState::InGame), deactivate_stories)
@@ -45,8 +45,8 @@ impl Plugin for FactsGameIntegrationPlugin {
                 (
                     // Before the first check, so a map story sees the level start like
                     // the base ones do.
-                    load_map_stories.before(check_stories),
-                    tick_level_clock.before(check_stories),
+                    load_map_stories.before(check_stories::<StoryAction>),
+                    tick_level_clock.before(check_stories::<StoryAction>),
                     derive_world_facts,
                     story_item_facts,
                     log_story_effects,
@@ -67,7 +67,7 @@ fn activate_stories(
     *facts = Facts::default();
     *clock = LevelClock::default();
     store.stories.clear();
-    store.add_all(stories::base_stories());
+    store.add_all(stories::base_stories::<StoryAction>());
     store.activate(&mut facts);
 }
 
@@ -114,7 +114,7 @@ fn load_map_stories(
         if map.stories.is_empty() {
             continue;
         }
-        match load_stories(crate::assets::paths::disk_path(&map.stories)) {
+        match load_game_stories(crate::assets::paths::disk_path(&map.stories)) {
             Ok(level_stories) if level_stories.is_empty() => {
                 bevy::log::warn!("map stories '{}' are missing or empty", map.stories);
             }
@@ -252,10 +252,20 @@ fn set_bool_if_changed(facts: &mut Facts, key: &str, value: bool) {
     }
 }
 
-/// Logs story effects so the signal path is observable until gameplay handlers are added.
-fn log_story_effects(mut reader: MessageReader<StoryEffect>) {
+/// Logs what the stories do: each one fired, its effects and its actions.
+fn log_story_effects(
+    mut fired: MessageReader<StoryFired>,
+    mut reader: MessageReader<StoryEffect>,
+    mut acts: MessageReader<StoryAct<StoryAction>>,
+) {
+    for story in fired.read() {
+        bevy::log::info!("story fired: {}", story.story);
+    }
     for effect in reader.read() {
         bevy::log::info!("story effect: {}", effect.effect);
+    }
+    for act in acts.read() {
+        bevy::log::info!("story action ({}): {:?}", act.story, act.action);
     }
 }
 

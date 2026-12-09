@@ -182,7 +182,7 @@ mod tests {
         assert_eq!(objective_in(&new).as_deref(), Some("Keep them out"));
         assert!(new.starts_with("// a comment that has to survive"));
         assert_eq!(new.lines().count(), STORY.lines().count());
-        assert!(turbofacts::persistence::stories_from_ron(&new).is_ok());
+        assert!(turbofacts::persistence::stories_from_ron::<crate::facts::StoryAction>(&new).is_ok());
         assert!(objective_in("[]").is_none());
         assert!(with_objective("[]", "x").is_none());
     }

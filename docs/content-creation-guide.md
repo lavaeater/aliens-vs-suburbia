@@ -149,6 +149,7 @@ What you can hook into:
 | Infestation | `SpawnersTotal/Destroyed/Left`, `NeighboursTotal/Alive/Lost` |
 | Townsfolk (every level) | `TownsfolkTotal/Alive/Lost/Indoors` |
 | Effects the game acts on | `crawl:<id>`, `level_starting`, `level_complete`, `level_failed` |
+| Actions (`Act(..)`) | see *Story actions* below |
 
 **Objectives:** `init_facts` an `Objective.<name>` bool (false) per objective and set it
 true when it's done. The level is only won once every `Objective.*` is true
@@ -161,6 +162,39 @@ true fires it once, not every frame ("every time a player goes down"). Compariso
 are `Lt`, `Gt`, `Eq`, `Le`, `Ge`, `Ne`. **Time:** `LevelSeconds` counts whole seconds of
 play since the level started (not the intro flight, the pause menu or modal crawls):
 `IntCmp(key: "LevelSeconds", op: Ge, value: 30)`.
+
+**Story actions:** a consequence can also be `Act(<action>)`, something the game does
+(`src/facts/actions.rs`, every argument checked by `--validate`):
+
+```ron
+consequences: [
+    Act(SpawnEnemies(def: "defs/Alien.ron", count: 4, at: Players)),
+    Act(Bark("Here they come!")),
+    Act(Music(Dread)),
+],
+```
+
+| Action | Does |
+|---|---|
+| `SpawnEnemies(def, count, at, hunt)` | enemies on top of the waves (`def` empty = the built-in alien, `count` 1, `at` Spawn); they must die for the level to clear. `hunt: true` sends them after people instead of the goal |
+| `DropItem(def, at)` | an Item def on the ground (`at` Players). Dropping a `Key` item makes its `ItemFound.<id>` reachable for the validator |
+| `DropLoot(table, at)` | a loot table rolled and spilled |
+| `GiveWeapon(def)`, `GiveAmmo(kind, rounds)` | to every living player, at their feet |
+| `GiveCoins(n)`, `Heal(hp)` | team wallet; every living player |
+| `NextWave` | the countdown to the next wave ends now (not a `wait:`) |
+| `Lighting(Night \| Dark \| Day)` | the sky |
+| `Music(Calm \| Tense \| Dread \| Bright \| Game)` | the band holds that mood; `Game` hands it back |
+| `Sting(Fanfare \| Alarm \| Chime)` | one musical hit on the beat |
+| `Shake(0-1)`, `Bark("line")` | screen shake; a line in the bark caption |
+| `Win`, `Lose` | end the level on the spot |
+
+Places (`at`): `Spawn` (a random alien spawn point), `Goal`, `Players` (enemies 6-9 m
+away on open ground, things at arm's length), `Tile(x, y)` (map coordinates, checked to
+lie on the level).
+
+**Waves that wait:** a `[waves]` line can end in `| wait: <bool fact>`; that wave's
+countdown doesn't run until the fact is true (`wait: ItemFound.generator`,
+`wait: CrawlFinished.level_02_crawl_intro`). The HUD says `Wave 2 / 4 waits`.
 
 **Debugging:** **F11** in a match shows every fact, every story (`[fired]` or `[wait]`,
 with each criterion of a waiting one marked `ok` / `no`) and the stories fired so far

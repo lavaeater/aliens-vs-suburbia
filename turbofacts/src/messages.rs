@@ -27,6 +27,14 @@ pub struct StoryEffect {
     pub effect: String,
 }
 
+/// An action a story asked for (`Consequence::Act`), for the game to carry out.
+#[derive(Message, Clone, Debug)]
+pub struct StoryAct<A: Send + Sync + 'static> {
+    /// The story that fired it, for logs.
+    pub story: String,
+    pub action: A,
+}
+
 /// Emitted when a story's rules pass and its consequences are applied. Useful for telemetry
 /// and observers.
 #[derive(Message, Clone, Debug)]

@@ -50,6 +50,7 @@ pub fn alien_spawner_system(
                 enemy_def: enemy_def.clone(),
                 position: position.0,
                 hunts: false,
+                for_wave: true,
             });
         }
     }
@@ -131,7 +132,9 @@ pub fn spawn_aliens(
                 crate::infestation::make_hunter(&mut commands.entity(id), loaded);
             }
             game_tracking_mw.write(GameTrackingEvent::AlienSpawned);
-            if let Some(ref mut wm) = wave_manager {
+            if let Some(ref mut wm) = wave_manager
+                && spawn_alien.for_wave
+            {
                 wm.spawned_this_wave = wm.spawned_this_wave.saturating_add(1);
             }
             continue;
@@ -197,7 +200,9 @@ pub fn spawn_aliens(
 
         game_tracking_mw.write(GameTrackingEvent::AlienSpawned);
 
-        if let Some(ref mut wm) = wave_manager {
+        if let Some(ref mut wm) = wave_manager
+            && spawn_alien.for_wave
+        {
             wm.spawned_this_wave = wm.spawned_this_wave.saturating_add(1);
         }
     }

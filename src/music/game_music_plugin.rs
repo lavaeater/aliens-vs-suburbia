@@ -16,6 +16,8 @@ use rusty_music::synth::{
 use crate::alien::components::general::AlienCounter;
 use crate::alien::wave_manager::WaveManager;
 use crate::camera::components::CameraFocus;
+use crate::facts::actions::{StingKind, StoryMood, StoryMusic};
+use crate::facts::{StoryAction, StoryAct};
 use crate::game_state::GameState;
 use crate::game_state::clear_game_entities_plugin::Persistent;
 use crate::game_state::score_keeper::{GameTrackingEvent, LevelState, LevelTracker};
@@ -276,6 +278,7 @@ fn describe_game(
     waves: Res<WaveManager>,
     tracker: Res<LevelTracker>,
     players: Query<&Health, With<Player>>,
+    story: Res<StoryMusic>,
 ) {
     let alien_pressure = (aliens.count as f32 / 10.0).min(1.0);
     let wave_ramp = if waves.waves.len() > 1 {
@@ -331,7 +334,25 @@ fn describe_game(
             mood.tension = danger.max(0.4 * anticipation).max(0.3 * alien_pressure);
             mood.valence = (0.55 - 0.45 * danger - 0.15 * alien_pressure).clamp(0.0, 1.0);
             mood.energy = (0.2 + 0.6 * combat + 0.2 * anticipation).min(1.0);
+            // A story's mood (`StoryAction::Music`) holds until it hands the music back.
+            if let Some([intensity, tension, valence, energy]) = story_mood(story.0) {
+                mood.intensity = intensity;
+                mood.tension = tension;
+                mood.valence = valence;
+                mood.energy = energy;
+            }
         }
+    }
+}
+
+/// Intensity, tension, valence and energy for a story's mood; `None` = the game decides.
+const fn story_mood(mood: StoryMood) -> Option<[f32; 4]> {
+    match mood {
+        StoryMood::Game => None,
+        StoryMood::Calm => Some([0.2, 0.05, 0.7, 0.15]),
+        StoryMood::Tense => Some([0.5, 0.75, 0.35, 0.45]),
+        StoryMood::Dread => Some([0.35, 0.9, 0.05, 0.2]),
+        StoryMood::Bright => Some([0.6, 0.1, 0.95, 0.7]),
     }
 }
 
@@ -369,6 +390,8 @@ fn game_stingers(
     mut last_kill: Local<f32>,
     mut was_spawning: Local<bool>,
     mut last_level_state: Local<Option<LevelState>>,
+    mut acts: MessageReader<StoryAct<StoryAction>>,
+    mut story_music: ResMut<StoryMusic>,
 ) {
     let mut sting = |musician: Entity, gesture: Gesture, quantize: Quantize| {
         stingers.write(Stinger {
@@ -377,6 +400,22 @@ fn game_stingers(
             quantize,
         });
     };
+
+    for act in acts.read() {
+        match act.action {
+            StoryAction::Music(mood) => story_music.0 = mood,
+            StoryAction::Sting(StingKind::Fanfare) => {
+                sting(band.fanfare, Gesture::chord_stab(10.0, 1.0), Quantize::Bar);
+            }
+            StoryAction::Sting(StingKind::Alarm) => {
+                sting(band.alarm, Gesture::dissonant_hit(4.0), Quantize::Step);
+            }
+            StoryAction::Sting(StingKind::Chime) => {
+                sting(band.chime, Gesture::arpeggio_up(4, 1.0, 0.8), Quantize::Step);
+            }
+            _ => {}
+        }
+    }
 
     let now = time.elapsed_secs();
     for event in tracking.read() {

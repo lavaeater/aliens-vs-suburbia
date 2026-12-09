@@ -57,7 +57,7 @@ pub fn check_all(report: &mut Report, defs: &Defs, tables: &Tables) {
                 &path,
                 "no map names this story file (`stories:`), so it never runs",
             );
-            stories::check_unused_file(report, &path);
+            stories::check_unused_file(report, &path, defs, tables);
         }
     }
 
@@ -288,7 +288,7 @@ fn check_map(report: &mut Report, file: &str, map: &MapFile, defs: &Defs, tables
     }
     if !map.stories.is_empty() {
         keys_placed.extend(defs::keys_in_loot(tables));
-        stories::check_level(report, file, &map.stories, &keys_placed);
+        stories::check_level(report, file, map, &keys_placed, defs, tables);
     }
 }
 

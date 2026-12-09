@@ -2,6 +2,7 @@ use crate::alien::components::general::AlienCounter;
 use crate::game_state::score_keeper::{LevelState, LevelTracker};
 use crate::general::components::map_components::AlienSpawnPoint;
 use bevy::prelude::*;
+use turbofacts::facts_resource::Facts;
 
 /// Definition for one wave of alien spawns.
 #[derive(Clone)]
@@ -12,6 +13,8 @@ pub struct WaveDef {
     pub delay_before: f32,
     /// Enemy def path for this wave. Empty = the built-in alien.
     pub enemy_def: String,
+    /// A bool fact this wave's countdown waits for (`MapFile` `wait:`). Empty = none.
+    pub wait_for: String,
 }
 
 impl WaveDef {
@@ -30,6 +33,8 @@ pub struct WaveManager {
     pub spawning: bool,
     /// How many aliens from the current wave have been spawned so far.
     pub spawned_this_wave: i32,
+    /// The next wave's countdown is held by its `wait_for` fact.
+    pub held: bool,
 }
 
 impl Default for WaveManager {
@@ -41,24 +46,28 @@ impl Default for WaveManager {
                     spawn_rate_per_minute: 6.0,
                     delay_before: 60.0,
                     enemy_def: String::new(),
+                    wait_for: String::new(),
                 },
                 WaveDef {
                     alien_count: 15,
                     spawn_rate_per_minute: 9.0,
                     delay_before: 30.0,
                     enemy_def: String::new(),
+                    wait_for: String::new(),
                 },
                 WaveDef {
                     alien_count: 20,
                     spawn_rate_per_minute: 12.0,
                     delay_before: 20.0,
                     enemy_def: String::new(),
+                    wait_for: String::new(),
                 },
             ],
             current_wave: 0,
             wave_timer: 60.0, // initial countdown before wave 1
             spawning: false,
             spawned_this_wave: 0,
+            held: false,
         }
     }
 }
@@ -78,12 +87,14 @@ impl WaveManager {
                     spawn_rate_per_minute: w.spawn_rate_per_minute,
                     delay_before: if i == 0 { FIRST_DELAY } else { BETWEEN },
                     enemy_def: w.enemy_def.clone(),
+                    wait_for: w.wait_for.clone(),
                 })
                 .collect(),
             current_wave: 0,
             wave_timer: FIRST_DELAY,
             spawning: false,
             spawned_this_wave: 0,
+            held: false,
         }
     }
 
@@ -95,6 +106,16 @@ impl WaveManager {
         self.current_wave < self.waves.len()
     }
 
+    /// The fact the next wave still waits for, if it waits (and the fact isn't true yet).
+    pub fn waiting_for<'a>(&'a self, facts: Option<&Facts>) -> Option<&'a str> {
+        if self.spawning {
+            return None;
+        }
+        let wave = self.waves.get(self.current_wave)?;
+        let ready = wave.wait_for.is_empty() || facts.is_some_and(|f| f.bool(&wave.wait_for));
+        (!ready).then_some(wave.wait_for.as_str())
+    }
+
     pub fn label(&self) -> String {
         if !self.waves_remaining() {
             return "All waves done".to_string();
@@ -102,6 +123,12 @@ impl WaveManager {
         if self.spawning {
             format!(
                 "Wave {} / {}",
+                self.current_wave.saturating_add(1),
+                self.waves.len()
+            )
+        } else if self.held {
+            format!(
+                "Wave {} / {} waits",
                 self.current_wave.saturating_add(1),
                 self.waves.len()
             )
@@ -123,6 +150,7 @@ pub fn wave_system(
     mut tracker: ResMut<LevelTracker>,
     mut spawn_points: Query<&mut AlienSpawnPoint>,
     alien_counter: Res<AlienCounter>,
+    facts: Option<Res<Facts>>,
 ) {
     if !matches!(tracker.level_state, LevelState::InProgress) {
         return;
@@ -156,6 +184,14 @@ pub fn wave_system(
             }
         }
     } else {
+        // A wave that waits for a fact holds its countdown until the fact is true.
+        let held = manager.waiting_for(facts.as_deref()).is_some();
+        if manager.held != held {
+            manager.held = held;
+        }
+        if held {
+            return;
+        }
         manager.wave_timer -= dt;
         if manager.wave_timer <= 0.0 {
             let Some(wave) = manager.waves.get(manager.current_wave) else {
@@ -166,7 +202,7 @@ pub fn wave_system(
                 sp.spawn_rate_per_minute = rate;
                 sp.spawn_cool_down = 0.0;
             }
-            tracker.aliens_to_spawn = manager.total_aliens();
+            tracker.aliens_to_spawn = manager.total_aliens() + tracker.story_aliens;
             tracker.aliens_left_to_spawn = manager.total_aliens() - tracker.aliens_killed;
             manager.spawning = true;
         }
@@ -290,5 +326,54 @@ mod wave_system_tests {
             0,
             "wave not cleared yet"
         );
+    }
+}
+
+#[cfg(test)]
+mod waiting_tests {
+    use super::{WaveManager, wave_system};
+    use crate::alien::components::general::AlienCounter;
+    use crate::game_state::score_keeper::{LevelState, LevelTracker};
+    use bevy::prelude::*;
+    use std::time::Duration;
+    use turbofacts::facts_resource::Facts;
+
+    #[test]
+    fn a_wave_that_waits_for_a_fact_holds_its_countdown_until_it_is_true() {
+        let mut manager = WaveManager {
+            wave_timer: 0.5,
+            ..Default::default()
+        };
+        manager.waves[0].wait_for = "ItemFound.generator".into();
+        let mut app = App::new();
+        app.init_resource::<Time>()
+            .init_resource::<Facts>()
+            .insert_resource(LevelTracker {
+                level_state: LevelState::InProgress,
+                ..Default::default()
+            })
+            .insert_resource(manager)
+            .insert_resource(AlienCounter {
+                count: 0,
+                max_count: 100,
+            })
+            .add_systems(Update, wave_system);
+        let step = |app: &mut App| {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(Duration::from_secs(1));
+            app.update();
+        };
+
+        step(&mut app);
+        let waves = app.world().resource::<WaveManager>();
+        assert!(!waves.spawning && waves.held, "held by the fact");
+        assert_eq!(waves.label(), "Wave 1 / 3 waits");
+
+        app.world_mut()
+            .resource_mut::<Facts>()
+            .set_bool("ItemFound.generator", true);
+        step(&mut app);
+        assert!(app.world().resource::<WaveManager>().spawning);
     }
 }

@@ -249,7 +249,7 @@ mod tests {
     fn every_story_crawl_effect_names_a_shipped_crawl() {
         let library = CrawlLibrary::load();
         for path in content::story_files() {
-            let stories = crate::facts::persistence::load_stories(&path)
+            let stories = crate::facts::load_game_stories(&path)
                 .unwrap_or_else(|e| panic!("{} does not parse: {e}", path.display()));
             for story in &stories {
                 for consequence in &story.consequences {

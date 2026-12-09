@@ -134,7 +134,7 @@ mod tests {
 
     fn test_app() -> bevy::app::App {
         let mut app = bevy::app::App::new();
-        app.add_plugins(FactsPlugin);
+        app.add_plugins(FactsPlugin::<NoAction>::default());
         app
     }
 
@@ -394,7 +394,7 @@ mod tests {
     fn story_fires_once_and_applies_consequence() {
         let mut facts = Facts::default();
         facts.set_bool("ready", true);
-        let mut story = Story::new(
+        let mut story = Story::<NoAction>::new(
             "win",
             vec![rule(vec![Criterion::BoolIs {
                 key: "ready".into(),
@@ -407,16 +407,16 @@ mod tests {
         );
 
         let mut effects = Vec::new();
-        assert!(story.check_and_apply(&mut facts, &mut effects));
+        assert!(story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(facts.bool("done"));
         // latched: does not fire again even though rules still pass
-        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        assert!(!story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
     }
 
     #[test]
     fn a_repeating_story_fires_again_each_time_its_rules_pass_anew() {
         let mut facts = Facts::default();
-        let mut story = Story::new(
+        let mut story = Story::<NoAction>::new(
             "player down",
             vec![rule(vec![Criterion::IntCmp {
                 key: "down".into(),
@@ -432,23 +432,23 @@ mod tests {
         let mut effects = Vec::new();
 
         facts.set_int("down", 1);
-        assert!(story.check_and_apply(&mut facts, &mut effects));
+        assert!(story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         // Still passing: no second fire.
-        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        assert!(!story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         // Rules stop passing: re-armed, but nothing fires.
         facts.set_int("down", 0);
-        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        assert!(!story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(!story.is_finished());
         // And again.
         facts.set_int("down", 2);
-        assert!(story.check_and_apply(&mut facts, &mut effects));
+        assert!(story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert_eq!(facts.int("times"), 2);
     }
 
     #[test]
     fn a_story_fires_once_by_default_even_when_its_rules_flicker() {
         let mut facts = Facts::default();
-        let mut story = Story::new(
+        let mut story = Story::<NoAction>::new(
             "once",
             vec![rule(vec![Criterion::BoolIs {
                 key: "b".into(),
@@ -458,11 +458,11 @@ mod tests {
         );
         let mut effects = Vec::new();
         facts.set_bool("b", true);
-        assert!(story.check_and_apply(&mut facts, &mut effects));
+        assert!(story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         facts.set_bool("b", false);
-        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        assert!(!story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         facts.set_bool("b", true);
-        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        assert!(!story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         // RON without `repeat` agrees.
         let parsed: Vec<Story> = ron::from_str(r#"[(name: "s", rules: [])]"#).unwrap();
         assert!(!parsed[0].repeat);
@@ -489,7 +489,7 @@ mod tests {
     #[test]
     fn story_does_not_fire_until_rules_pass() {
         let mut facts = Facts::default();
-        let mut story = Story::new(
+        let mut story = Story::<NoAction>::new(
             "win",
             vec![rule(vec![Criterion::IntCmp {
                 key: "kills".into(),
@@ -501,15 +501,15 @@ mod tests {
             }],
         );
         let mut effects = Vec::new();
-        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        assert!(!story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         facts.set_int("kills", 5);
-        assert!(story.check_and_apply(&mut facts, &mut effects));
+        assert!(story.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert_eq!(effects, vec!["victory".to_string()]);
     }
 
     #[test]
     fn store_sorts_by_specificity_desc() {
-        let mut store = StoryStore::default();
+        let mut store = StoryStore::<NoAction>::default();
         store.add(Story::new(
             "one",
             vec![rule(vec![Criterion::BoolIs {
@@ -543,8 +543,8 @@ mod tests {
     #[test]
     fn activate_seeds_init_facts_silently() {
         let mut facts = Facts::default();
-        let mut story_store = StoryStore::default();
-        let mut story = Story::new(
+        let mut story_store = StoryStore::<NoAction>::default();
+        let mut story = Story::<NoAction>::new(
             "s",
             vec![rule(vec![Criterion::BoolIs {
                 key: "x".into(),
@@ -631,6 +631,36 @@ mod tests {
     }
 
     #[test]
+    fn a_story_act_reaches_the_game_as_a_message() {
+        // A game's action type: anything Clone + Send + Sync + Deserialize.
+        #[derive(Clone, Debug, PartialEq, serde::Deserialize)]
+        enum Act {
+            Boom(u32),
+        }
+        let mut app = bevy::app::App::new();
+        app.add_plugins(FactsPlugin::<Act>::default());
+        let stories: Vec<Story<Act>> = persistence::stories_from_ron(
+            r#"[(name: "kaboom", rules: [(criteria: [BoolIs(key: "go", expected: true)])],
+                consequences: [Act(Boom(3))])]"#,
+        )
+        .unwrap();
+        {
+            let world = app.world_mut();
+            world.resource_scope(|world, mut store: bevy::prelude::Mut<StoryStore<Act>>| {
+                store.add_all(stories);
+                store.activate(&mut world.resource_mut::<Facts>());
+            });
+            world.resource_mut::<Facts>().set_bool("go", true);
+        }
+        app.update();
+        let messages = app.world().resource::<bevy::ecs::message::Messages<StoryAct<Act>>>();
+        let acts: Vec<_> = messages.iter_current_update_messages().cloned().collect();
+        assert_eq!(acts.len(), 1);
+        assert_eq!(acts[0].action, Act::Boom(3));
+        assert_eq!(acts[0].story, "kaboom");
+    }
+
+    #[test]
     fn builder_constructs_expected_story() {
         let s = builder::story("Level Complete")
             .exclusive(true)
@@ -654,9 +684,9 @@ mod tests {
         let mut facts = Facts::default();
         facts.set_bool(keys::LEVEL_STARTED, true);
         facts.set_bool(keys::LEVEL_COMPLETE, true);
-        let mut s = stories::level_complete_story();
+        let mut s = stories::level_complete_story::<NoAction>();
         let mut effects = Vec::new();
-        assert!(s.check_and_apply(&mut facts, &mut effects));
+        assert!(s.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(facts.bool(keys::GOTO_NEXT_LEVEL));
         assert_eq!(effects, vec!["level_complete".to_string()]);
     }
@@ -664,23 +694,23 @@ mod tests {
     #[test]
     fn aliens_cleared_story_wins_when_all_dead() {
         let mut facts = Facts::default();
-        let mut s = stories::aliens_cleared_story();
+        let mut s = stories::aliens_cleared_story::<NoAction>();
         let mut effects = Vec::new();
 
         // Started but aliens still around -> no win.
         facts.set_bool(keys::LEVEL_STARTED, true);
         facts.set_bool(keys::ALL_ALIENS_DEAD, false);
-        assert!(!s.check_and_apply(&mut facts, &mut effects));
+        assert!(!s.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
 
         facts.set_bool(keys::ALL_ALIENS_DEAD, true);
         facts.set_bool(keys::OBJECTIVES_DONE, false);
         assert!(
-            !s.check_and_apply(&mut facts, &mut effects),
+            !s.check_and_apply(&mut facts, &mut effects, &mut Vec::new()),
             "objectives left -> no win"
         );
 
         facts.set_bool(keys::OBJECTIVES_DONE, true);
-        assert!(s.check_and_apply(&mut facts, &mut effects));
+        assert!(s.check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(facts.bool(keys::LEVEL_COMPLETE));
     }
 
@@ -691,7 +721,7 @@ mod tests {
         facts.set_bool(keys::LEVEL_STARTED, true);
         facts.set_bool(keys::ALL_PLAYERS_DEAD, true);
         let mut effects = Vec::new();
-        assert!(stories::level_failed_story().check_and_apply(&mut facts, &mut effects));
+        assert!(stories::level_failed_story::<NoAction>().check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(facts.bool(keys::LEVEL_FAILED));
         assert!(effects.contains(&"level_failed".to_string()));
 
@@ -700,7 +730,7 @@ mod tests {
         facts.set_bool(keys::LEVEL_STARTED, true);
         facts.set_bool(keys::TOO_MANY_ALIENS_ESCAPED, true);
         let mut effects = Vec::new();
-        assert!(stories::level_failed_escaped_story().check_and_apply(&mut facts, &mut effects));
+        assert!(stories::level_failed_escaped_story::<NoAction>().check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(facts.bool(keys::LEVEL_FAILED));
     }
 
@@ -708,14 +738,14 @@ mod tests {
     fn base_stories_cascade_start_to_win() {
         // Drives the live base-stories set through a full level-flow: start -> clear -> goto.
         let mut facts = Facts::default();
-        let mut store = StoryStore::default();
-        store.add_all(stories::base_stories());
+        let mut store = StoryStore::<NoAction>::default();
+        store.add_all(stories::base_stories::<NoAction>());
         store.activate(&mut facts); // seeds LevelStarted=false etc, arms a check
 
         // First check: Level Start fires, flipping LevelStarted and emitting level_starting.
         let mut effects = Vec::new();
         for s in &mut store.stories {
-            s.check_and_apply(&mut facts, &mut effects);
+            s.check_and_apply(&mut facts, &mut effects, &mut Vec::new());
         }
         assert!(facts.bool(keys::LEVEL_STARTED));
         assert!(effects.contains(&"level_starting".to_string()));
@@ -725,7 +755,7 @@ mod tests {
         facts.set_bool(keys::ALL_ALIENS_DEAD, true);
         let mut effects = Vec::new();
         for s in &mut store.stories {
-            s.check_and_apply(&mut facts, &mut effects);
+            s.check_and_apply(&mut facts, &mut effects, &mut Vec::new());
         }
         assert!(facts.bool(keys::LEVEL_COMPLETE));
         assert!(facts.bool(keys::GOTO_NEXT_LEVEL));
@@ -735,24 +765,24 @@ mod tests {
     #[test]
     fn ported_kill_count_story_uses_int_vs_int() {
         let mut facts = Facts::default();
-        let mut store = StoryStore::default();
-        store.add(stories::enemy_kill_count_story());
+        let mut store = StoryStore::<NoAction>::default();
+        store.add(stories::enemy_kill_count_story::<NoAction>());
         store.activate(&mut facts); // seeds kill=0, target=3
         facts.set_bool(keys::LEVEL_STARTED, true);
 
         let mut effects = Vec::new();
         // not enough kills yet
-        assert!(!store.stories[0].check_and_apply(&mut facts, &mut effects));
+        assert!(!store.stories[0].check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         facts.set_int(keys::ENEMY_KILL_COUNT, 5);
-        assert!(store.stories[0].check_and_apply(&mut facts, &mut effects));
+        assert!(store.stories[0].check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(facts.bool(keys::LEVEL_COMPLETE));
     }
 
     #[test]
     fn ported_boss_story_seeds_init_facts() {
         let mut facts = Facts::default();
-        let mut store = StoryStore::default();
-        store.add(stories::boss_and_objectives_story());
+        let mut store = StoryStore::<NoAction>::default();
+        store.add(stories::boss_and_objectives_story::<NoAction>());
         store.activate(&mut facts);
         assert!(!facts.bool(keys::BOSS_IS_DEAD));
         assert!(facts.contains(keys::ALL_OBJECTIVES_TOUCHED));
@@ -793,7 +823,7 @@ mod tests {
                 consequences: [ SetFact(key: "won", value: Bool(true)) ],
             ),
         ]"#;
-        let mut stories = persistence::stories_from_ron(ron_str).unwrap();
+        let mut stories = persistence::stories_from_ron::<NoAction>(ron_str).unwrap();
         assert_eq!(stories.len(), 1);
         assert_eq!(stories[0].name, "Test Win");
         assert!(stories[0].exclusive);
@@ -801,14 +831,14 @@ mod tests {
         let mut facts = Facts::default();
         facts.set_int("kills", 4);
         let mut effects = Vec::new();
-        assert!(stories[0].check_and_apply(&mut facts, &mut effects));
+        assert!(stories[0].check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
         assert!(facts.bool("won"));
     }
 
     #[test]
     fn example_asset_parses() {
         // guards the designer-facing template against format drift
-        let stories = persistence::load_stories("assets/stories/example.ron").unwrap();
+        let stories = persistence::load_stories::<NoAction>("assets/stories/example.ron").unwrap();
         assert_eq!(stories.len(), 1);
         assert_eq!(stories[0].name, "Reach the Kill Count");
         assert_eq!(stories[0].init_facts.len(), 2);
@@ -816,10 +846,10 @@ mod tests {
 
     #[test]
     fn stories_round_trip_through_ron() {
-        let original = vec![stories::enemy_kill_count_story()];
+        let original = vec![stories::enemy_kill_count_story::<NoAction>()];
         let ron_str =
             ron::ser::to_string_pretty(&original, ron::ser::PrettyConfig::default()).unwrap();
-        let parsed = persistence::stories_from_ron(&ron_str).unwrap();
+        let parsed = persistence::stories_from_ron::<NoAction>(&ron_str).unwrap();
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].name, original[0].name);
         assert_eq!(parsed[0].specificity(), original[0].specificity());

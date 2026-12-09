@@ -817,7 +817,7 @@ mod tests {
     #[test]
     fn the_story_templates_parse() {
         let (story, crawl) = story_templates("gis_09", "The \"Mall\"");
-        let stories = turbofacts::persistence::stories_from_ron(&story).expect("story parses");
+        let stories = turbofacts::persistence::stories_from_ron::<crate::facts::StoryAction>(&story).expect("story parses");
         assert_eq!(stories.len(), 1);
         assert!(story.contains("crawl:gis_09_crawl_intro"));
         let crawl: lava_ui_builder::crawl::CrawlSpec = ron::from_str(&crawl).expect("crawl parses");

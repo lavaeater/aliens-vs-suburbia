@@ -24,4 +24,7 @@ pub struct SpawnAlien {
     /// Hunts the nearest neighbour or player instead of walking to the goal
     /// (`infestation::Hunter`).
     pub hunts: bool,
+    /// Counts towards the current wave (`WaveManager::spawned_this_wave`). A story's
+    /// extra enemies don't, or they would cut the wave short.
+    pub for_wave: bool,
 }

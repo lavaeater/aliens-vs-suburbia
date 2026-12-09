@@ -12,10 +12,10 @@ use bevy::prelude::*;
 use turbofacts::facts_resource::Facts;
 use turbofacts::fact_value::FactValue;
 use turbofacts::messages::StoryFired;
-use turbofacts::story::StoryStore;
 use turbofacts::systems::check_stories;
 
 use super::game_integration::LevelClock;
+use super::{GameStoryStore as StoryStore, StoryAction};
 use crate::character_editor::state::EditorSession;
 use crate::game_state::GameState;
 use crate::game_state::clear_game_entities_plugin::Persistent;
@@ -36,7 +36,7 @@ impl Plugin for StoryPanelPlugin {
             .add_systems(
                 Update,
                 (
-                    log_fired.after(check_stories),
+                    log_fired.after(check_stories::<StoryAction>),
                     toggle_panel,
                     refresh_panel.after(log_fired),
                 ),
@@ -239,7 +239,6 @@ pub fn stories_report(store: &StoryStore, facts: &Facts, log: &StoryLog, now: i6
 #[cfg(test)]
 mod tests {
     use super::*;
-    use turbofacts::builder::story;
 
     #[test]
     fn the_report_marks_what_a_waiting_story_still_waits_on() {
@@ -248,7 +247,7 @@ mod tests {
         facts.set_int("CurrentWave", 1);
         let mut store = StoryStore::default();
         store.add(
-            story("Halfway")
+            turbofacts::builder::StoryBuilder::new("Halfway")
                 .rule("third wave", |r| {
                     r.is_true("LevelStarted").int_equals("CurrentWave", 2);
                 })

@@ -36,7 +36,7 @@ levels, no choices, and no way to see what the engine is doing.
 - Cleanup: the unused `Criterion::to_token` (half of the Kotlin text format) and a stray
   tracked `game_integration.rs.tmp.*` file.
 
-## Step 2: stories act on the world
+## Step 2: stories act on the world (done)
 
 A typed, game-side action list, so `turbofacts` stays generic and `--validate` can check
 every argument (enemy defs exist, markers exist, ...).
@@ -51,7 +51,15 @@ every argument (enemy defs exist, markers exist, ...).
   next wave comes once `ItemFound.generator`" or "after the intro crawl" is data. The
   Kotlin game's `AcceleratingSpawns` (a fact the spawner read) is the same idea.
 - `MapStartMessage` / `MapSuccessMessage` / `MapFailMessage`: either wire them to the
-  intermission card or drop the keys.
+  intermission card or drop the keys (still open).
+
+As built: `Consequence::Act(A)` in `turbofacts` (generic over the game's action type,
+`NoAction` by default, delivered as `StoryAct<A>` messages), `StoryAction` + `Place` in
+`src/facts/actions.rs`, music in `music::game_music_plugin` (`StoryMusic`), barks through
+`gore::barks::Say`, `wait:` on a `[waves]` line (`WaveDef::wait_for`, `WaveManager::held`).
+Story enemies are counted in `LevelTracker::story_aliens` and don't eat into a wave
+(`SpawnAlien::for_wave`). `OpenTiles` / `CloseTiles` moved to step 3: a barricade is a
+placement, so it wants named placements first (`Destroy(id)`).
 
 ## Step 3: places and named things
 

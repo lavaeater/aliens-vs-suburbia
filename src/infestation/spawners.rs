@@ -284,6 +284,7 @@ pub fn run_spawners(
                 enemy_def,
                 position: position.0 + offset + Vec3::Y * 0.6,
                 hunts: true,
+                for_wave: false,
             });
         }
     }

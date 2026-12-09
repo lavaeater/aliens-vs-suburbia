@@ -6,17 +6,32 @@
 //! story item placed on the map (`ItemFound.<id>`) or a crawl the stories show
 //! (`CrawlFinished.<id>`). A fact nothing sets is almost always a typo, and the story
 //! simply never fires.
+//!
+//! A story's actions (`Act(..)`, `facts::actions`) are checked like a map's references:
+//! the defs exist and are the right kind, loot tables exist, tiles lie on the level.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::defs::{self, Defs, Kind, Tables};
 use super::{Report, did_you_mean, display};
 use crate::assets::content;
 use crate::assets::paths::{content_ref, disk_path};
 use crate::crawl::parse_crawl;
 use crate::facts::keys;
-use crate::facts::persistence::load_stories;
+use crate::facts::load_game_stories as load_stories;
 use crate::facts::stories::base_stories;
-use crate::facts::{Consequence, Criterion, Story};
+use crate::assets::asset_definition::{ItemKind, ModelType};
+use crate::facts::actions::Place;
+use crate::facts::{Consequence, Criterion, GameStory as Story, StoryAction};
+use crate::general::components::map_components::MapFile;
+
+/// What a story file's actions are checked against.
+struct Content<'a> {
+    defs: &'a Defs,
+    tables: &'a Tables,
+    /// The level the stories run on, for its tiles; `None` for a file no map uses.
+    map: Option<(&'a str, &'a MapFile)>,
+}
 
 /// Effects the game acts on, besides `crawl:<id>` (`score_keeper::level_state_system`).
 const GAME_EFFECTS: &[&str] = &["level_starting", "level_complete", "level_failed"];
@@ -121,7 +136,15 @@ fn crawls_shown(story: &Story) -> Vec<String> {
 
 /// A level's story file, with the base stories it runs beside and the story items
 /// (`keys_placed`) the level can hand out.
-pub fn check_level(report: &mut Report, map_file: &str, path: &str, keys_placed: &[String]) {
+pub fn check_level(
+    report: &mut Report,
+    map_file: &str,
+    map: &MapFile,
+    keys_placed: &[String],
+    defs: &Defs,
+    tables: &Tables,
+) {
+    let path = map.stories.as_str();
     let stories = match load_stories(disk_path(path)) {
         Ok(stories) if stories.is_empty() => {
             report.error(map_file, format!("stories: '{path}' is missing or empty"));
@@ -144,13 +167,23 @@ pub fn check_level(report: &mut Report, map_file: &str, path: &str, keys_placed:
         }
     };
     let file = disk_path(path).to_string_lossy().into_owned();
-    check_stories(report, &file, &stories, keys_placed, Some(map_file));
+    let content = Content {
+        defs,
+        tables,
+        map: Some((map_file, map)),
+    };
+    check_stories(report, &file, &stories, keys_placed, &content);
 }
 
 /// A story file no map uses: still check it parses and holds together on its own.
-pub fn check_unused_file(report: &mut Report, path: &str) {
+pub fn check_unused_file(report: &mut Report, path: &str, defs: &Defs, tables: &Tables) {
+    let content = Content {
+        defs,
+        tables,
+        map: None,
+    };
     match load_stories(path) {
-        Ok(stories) => check_stories(report, path, &stories, &[], None),
+        Ok(stories) => check_stories(report, path, &stories, &[], &content),
         Err(e) => report.error(path, format!("does not parse: {e}")),
     }
 }
@@ -160,10 +193,11 @@ fn check_stories(
     path: &str,
     stories: &[Story],
     keys_placed: &[String],
-    map_file: Option<&str>,
+    content: &Content,
 ) {
+    let map_file = content.map.map(|(file, _)| file);
     let crawls = crawl_ids();
-    let base = base_stories();
+    let base = base_stories::<StoryAction>();
     let everything: Vec<&Story> = base.iter().chain(stories).collect();
 
     let mut set: BTreeSet<String> = GAME_FACTS
@@ -184,13 +218,40 @@ fn check_stories(
                         set.insert(keys::crawl_finished(id));
                     }
                 }
+                // A story item a story drops can be found.
+                Consequence::Act(StoryAction::DropItem { def, .. }) => {
+                    if let Some(id) = key_item(def, content.defs) {
+                        set.insert(keys::item_found(&id));
+                    }
+                }
+                Consequence::Act(_) => {}
             }
         }
     }
     set.extend(keys_placed.iter().map(|id| keys::item_found(id)));
 
+    // The level's waves may wait on a fact too.
+    if let Some((map_file, map)) = content.map {
+        for (i, wave) in map.waves.iter().enumerate() {
+            if !wave.wait_for.is_empty() && !set.contains(&wave.wait_for) {
+                report.error(
+                    map_file,
+                    format!(
+                        "wave {} waits for fact '{}', which is never set{}",
+                        i + 1,
+                        wave.wait_for,
+                        did_you_mean(&wave.wait_for, set.iter().map(String::as_str))
+                    ),
+                );
+            }
+        }
+    }
+
     for story in stories {
         for consequence in &story.consequences {
+            if let Consequence::Act(action) = consequence {
+                check_action(report, path, &story.name, action, content);
+            }
             let Consequence::Emit { effect } = consequence else {
                 continue;
             };
@@ -248,6 +309,78 @@ fn check_stories(
     }
 }
 
+/// The id of the story item (`ItemKind::Key`) an Item def is, if it is one.
+fn key_item(def: &str, defs: &Defs) -> Option<String> {
+    match &defs.get(&content_ref(def))?.model_type {
+        ModelType::Item(props) => match &props.kind {
+            ItemKind::Key { id } => Some(id.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// One `Act(..)`: what it names exists and is the right kind, and its place is on the level.
+fn check_action(
+    report: &mut Report,
+    path: &str,
+    story: &str,
+    action: &StoryAction,
+    content: &Content,
+) {
+    let what = |thing: &str| format!("story '{story}': {thing}");
+    let (defs, tables) = (content.defs, content.tables);
+    match action {
+        StoryAction::SpawnEnemies { def, count, at, .. } => {
+            if !def.is_empty() {
+                defs::check_ref(report, path, &what("SpawnEnemies"), def, Kind::Enemy, defs);
+            }
+            if *count == 0 {
+                report.warn(path, what("SpawnEnemies spawns nobody (count 0)"));
+            }
+            check_place(report, path, &what("SpawnEnemies"), *at, content);
+        }
+        StoryAction::DropItem { def, at } => {
+            defs::check_ref(report, path, &what("DropItem"), def, Kind::Item, defs);
+            check_place(report, path, &what("DropItem"), *at, content);
+        }
+        StoryAction::DropLoot { table, at } => {
+            defs::check_table(report, path, &what("DropLoot"), table, tables);
+            check_place(report, path, &what("DropLoot"), *at, content);
+        }
+        StoryAction::GiveWeapon { def } => {
+            defs::check_ref(report, path, &what("GiveWeapon"), def, Kind::Weapon, defs);
+        }
+        StoryAction::GiveAmmo { rounds: 0, .. } => {
+            report.warn(path, what("GiveAmmo gives 0 rounds"));
+        }
+        StoryAction::Shake(amount) if !(0.0..=1.0).contains(amount) => {
+            report.warn(path, what(&format!("Shake({amount}) is outside 0-1")));
+        }
+        StoryAction::Bark(line) if !line.chars().all(crate::ui::font::drawable) => {
+            report.warn(path, what(&format!("Bark \"{line}\" has letters the font can't draw")));
+        }
+        _ => {}
+    }
+}
+
+/// A `Tile` lies on the level the stories run on.
+fn check_place(report: &mut Report, path: &str, what: &str, place: Place, content: &Content) {
+    let (Place::Tile(x, y), Some((_, map))) = (place, content.map) else {
+        return;
+    };
+    let rows = map.tiles.len();
+    let cols = map.tiles.iter().map(Vec::len).max().unwrap_or(0);
+    let on_map = usize::try_from(x).is_ok_and(|x| x < cols)
+        && usize::try_from(y).is_ok_and(|y| y < rows);
+    if !on_map {
+        report.error(
+            path,
+            format!("{what}: Tile({x}, {y}) is off the level ({cols} x {rows})"),
+        );
+    }
+}
+
 /// The single fact keys a criterion reads (patterns are left alone).
 fn read_keys(criterion: &Criterion) -> Vec<&str> {
     match criterion {
@@ -267,5 +400,61 @@ fn read_keys(criterion: &Criterion) -> Vec<&str> {
         | Criterion::AllIntCmp { .. }
         | Criterion::AnyTextEq { .. }
         | Criterion::AllTextEq { .. } => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn errors_for(actions: &str, map: Option<&MapFile>) -> Vec<String> {
+        let mut scratch = Report::default();
+        let defs = defs::check_all(&mut scratch);
+        let tables = defs::check_loot(&mut scratch, &defs);
+        let stories: Vec<Story> = turbofacts::persistence::stories_from_ron(&format!(
+            "[(name: \"s\", rules: [], consequences: [{actions}])]"
+        ))
+        .unwrap();
+        let content = Content {
+            defs: &defs,
+            tables: &tables,
+            map: map.map(|m| ("level.map", m)),
+        };
+        let mut report = Report::default();
+        check_stories(&mut report, "story.ron", &stories, &[], &content);
+        report.files.into_values().flatten().map(|p| p.message).collect()
+    }
+
+    #[test]
+    fn good_actions_pass() {
+        let errors = errors_for(
+            r#"Act(SpawnEnemies(def: "defs/Alien.ron", count: 2, at: Players)),
+               Act(DropItem(def: "defs/story_letter.ron")),
+               Act(DropLoot(table: "crate")),
+               Act(GiveWeapon(def: "defs/Shotgun.ron")),
+               Act(Bark("Here they come"))"#,
+            None,
+        );
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    #[test]
+    fn wrong_defs_tables_and_tiles_are_reported() {
+        let map = MapFile {
+            tiles: vec![vec![0; 10]; 8],
+            ..MapFile::default()
+        };
+        let errors = errors_for(
+            r#"Act(SpawnEnemies(def: "defs/Shotgun.ron")),
+               Act(GiveWeapon(def: "defs/Shotgn.ron")),
+               Act(DropLoot(table: "crates")),
+               Act(DropItem(def: "defs/story_letter.ron", at: Tile(10, 2)))"#,
+            Some(&map),
+        );
+        let all = errors.join("\n");
+        assert!(all.contains("is a Weapon def, not a enemy def"), "{all}");
+        assert!(all.contains("no weapon def at 'defs/Shotgn.ron'"), "{all}");
+        assert!(all.contains("no loot table 'crates'"), "{all}");
+        assert!(all.contains("Tile(10, 2) is off the level (10 x 8)"), "{all}");
     }
 }

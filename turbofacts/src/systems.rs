@@ -1,7 +1,7 @@
 use bevy::prelude::{MessageReader, MessageWriter, ResMut};
 
 use super::facts_resource::Facts;
-use super::messages::{FactChanged, SetFact, StoryEffect, StoryFired};
+use super::messages::{FactChanged, SetFact, StoryAct, StoryEffect, StoryFired};
 use super::story::StoryStore;
 
 /// Applies queued [`SetFact`] requests into the [`Facts`] resource. Runs before
@@ -44,7 +44,10 @@ pub fn emit_fact_changes(mut facts: ResMut<Facts>, mut writer: MessageWriter<Fac
 
 /// Arms a story re-check when any fact changed this frame. The dirty-flag gate that keeps
 /// `check_stories` from re-evaluating every frame (analog of `TurboStoryManager.needsChecking`).
-pub fn arm_story_check(mut reader: MessageReader<FactChanged>, mut store: ResMut<StoryStore>) {
+pub fn arm_story_check<A: Clone + Send + Sync + 'static>(
+    mut reader: MessageReader<FactChanged>,
+    mut store: ResMut<StoryStore<A>>,
+) {
     if !reader.is_empty() {
         store.needs_checking = true;
     }
@@ -58,11 +61,12 @@ pub fn arm_story_check(mut reader: MessageReader<FactChanged>, mut store: ResMut
 /// Consequence fact writes re-dirty [`Facts`], so the
 /// change cascades to the next frame.
 /// Mirrors `TurboStoryManager.checkIfNeeded`.
-pub fn check_stories(
-    mut store: ResMut<StoryStore>,
+pub fn check_stories<A: Clone + Send + Sync + 'static>(
+    mut store: ResMut<StoryStore<A>>,
     mut facts: ResMut<Facts>,
     mut fired_writer: MessageWriter<StoryFired>,
     mut effect_writer: MessageWriter<StoryEffect>,
+    mut act_writer: MessageWriter<StoryAct<A>>,
 ) {
     if !store.active || !store.needs_checking {
         return;
@@ -71,9 +75,14 @@ pub fn check_stories(
 
     let mut fired_stories: Vec<String> = Vec::new();
     let mut effects: Vec<String> = Vec::new();
+    let mut acts: Vec<A> = Vec::new();
     for story in &mut store.stories {
-        if story.check_and_apply(&mut facts, &mut effects) {
+        if story.check_and_apply(&mut facts, &mut effects, &mut acts) {
             fired_stories.push(story.name.clone());
+            act_writer.write_batch(acts.drain(..).map(|action| StoryAct {
+                story: story.name.clone(),
+                action,
+            }));
             if story.exclusive {
                 break;
             }

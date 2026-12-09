@@ -37,6 +37,10 @@ pub struct WaveDef {
     pub enemy_def: String,
     pub count: u32,
     pub spawn_rate_per_minute: f32,
+    /// A bool fact the wave waits for before its countdown runs (`ItemFound.generator`,
+    /// `CrawlFinished.level_02_crawl_intro`). Empty = no wait.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub wait_for: String,
 }
 
 impl Default for WaveDef {
@@ -45,6 +49,7 @@ impl Default for WaveDef {
             enemy_def: String::new(),
             count: 10,
             spawn_rate_per_minute: 20.0,
+            wait_for: String::new(),
         }
     }
 }

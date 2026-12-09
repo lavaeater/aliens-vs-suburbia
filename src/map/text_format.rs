@@ -41,6 +41,7 @@
 //!
 //! [waves]
 //! enemy: defs/Alien.ron | count: 5 | rate: 10
+//! count: 8 | rate: 12 | wait: ItemFound.generator
 //! ```
 //!
 //! The width and height are never written: they are the longest row and the number of
@@ -588,6 +589,7 @@ fn wave(line: &str) -> Result<WaveDef, String> {
         spawn_rate_per_minute: fields
             .take("rate")
             .map_or(Ok(defaults.spawn_rate_per_minute), |v| number("rate", v))?,
+        wait_for: fields.take("wait").unwrap_or_default().to_string(),
     };
     fields.finish()?;
     Ok(wave)
@@ -822,11 +824,14 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
     lines.extend([
         String::new(),
         "[waves]".into(),
-        "# enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute>"
+        "# enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute> | wait: <bool fact, optional>"
             .into(),
     ]);
     for w in &map.waves {
-        let rest = format!("count: {} | rate: {}", w.count, w.spawn_rate_per_minute);
+        let mut rest = format!("count: {} | rate: {}", w.count, w.spawn_rate_per_minute);
+        if !w.wait_for.is_empty() {
+            rest = format!("{rest} | wait: {}", field_value(&w.wait_for)?);
+        }
         lines.push(if w.enemy_def.is_empty() {
             rest
         } else {
@@ -1097,6 +1102,17 @@ count: 3
     fn an_unknown_tile_names_its_line_and_column() {
         let err = parse("[properties]\nname: x\n[tiles]\nwwz\n").unwrap_err();
         assert!(err.contains("line 4") && err.contains("column 3"), "{err}");
+    }
+
+    #[test]
+    fn a_wave_that_waits_round_trips() {
+        let map = parse("[waves]\ncount: 8 | rate: 12 | wait: ItemFound.generator\ncount: 3\n")
+            .unwrap();
+        assert_eq!(map.waves[0].wait_for, "ItemFound.generator");
+        assert_eq!(map.waves[1].wait_for, "");
+        let again = parse(&to_text(&map).unwrap()).unwrap();
+        assert_eq!(again.waves[0].wait_for, "ItemFound.generator");
+        assert_eq!(again.waves[1].wait_for, "");
     }
 
     #[test]

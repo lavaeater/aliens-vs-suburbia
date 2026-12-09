@@ -278,6 +278,7 @@ fn waves(
                 let next = map.waves.last().cloned().unwrap_or_default();
                 map.waves.push(WaveDef {
                     count: next.count.saturating_add(4),
+                    wait_for: String::new(),
                     ..next
                 });
             });

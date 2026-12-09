@@ -10,7 +10,7 @@ use super::facts_resource::Facts;
 /// systems (cutscenes, UI, state transitions) are surfaced as a named [`StoryEffect`] that
 /// the relevant plugin handles, keeping the facts module dependency-free.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub enum Consequence {
+pub enum Consequence<A = NoAction> {
     SetFact {
         key: String,
         value: FactValue,
@@ -23,12 +23,22 @@ pub enum Consequence {
     Emit {
         effect: String,
     },
+    /// A typed action for the game to carry out (`A` is the game's own action type),
+    /// surfaced as a [`StoryAct`](super::StoryAct) message. Typed, unlike `Emit`, so the
+    /// game can check every argument when the story loads.
+    Act(A),
 }
 
-impl Consequence {
+/// The action type of a story store that has none: no value exists, so `Act` can't be
+/// written. The default `A` for [`Consequence`] and [`Story`](super::Story).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoAction {}
+
+impl<A: Clone> Consequence<A> {
     /// Applies the consequence. Fact writes mutate `facts`; `Emit` pushes a named effect
-    /// onto `effects` for the caller to dispatch as messages.
-    pub fn apply(&self, facts: &mut Facts, effects: &mut Vec<String>) {
+    /// onto `effects` and `Act` its action onto `acts`, for the caller to dispatch as
+    /// messages.
+    pub fn apply(&self, facts: &mut Facts, effects: &mut Vec<String>, acts: &mut Vec<A>) {
         match self {
             Self::SetFact { key, value } => match value {
                 FactValue::Bool(b) => facts.set_bool(key, *b),
@@ -43,6 +53,7 @@ impl Consequence {
                 facts.add_to_int(key, *delta);
             }
             Self::Emit { effect } => effects.push(effect.clone()),
+            Self::Act(action) => acts.push(action.clone()),
         }
     }
 }

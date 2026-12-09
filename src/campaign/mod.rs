@@ -595,7 +595,7 @@ mod tests {
                 level.map
             );
             if !map.stories.is_empty() {
-                let stories = turbofacts::persistence::load_stories(disk_path(&map.stories))
+                let stories = crate::facts::load_game_stories(disk_path(&map.stories))
                     .unwrap_or_else(|e| panic!("{}: {e}", map.stories));
                 assert!(!stories.is_empty(), "{}: no stories", map.stories);
             }

@@ -48,6 +48,9 @@ pub struct LevelTracker {
     pub level_name: String,
     pub aliens_to_spawn: i32,
     pub aliens_left_to_spawn: i32,
+    /// Enemies a story spawned (`StoryAction::SpawnEnemies`), part of `aliens_to_spawn`
+    /// on top of the waves' own.
+    pub story_aliens: i32,
     pub aliens_killed: i32,
     pub spawn_rate_per_minute: f32,
     pub level_state: LevelState,
@@ -64,6 +67,7 @@ impl Default for LevelTracker {
             level_name: "Level 1".to_string(),
             aliens_to_spawn: 30,
             aliens_left_to_spawn: 30,
+            story_aliens: 0,
             aliens_killed: 0,
             spawn_rate_per_minute: 10.0,
             level_state: LevelState::NotStarted,
@@ -86,6 +90,7 @@ impl LevelTracker {
             level_name,
             aliens_to_spawn,
             aliens_left_to_spawn: aliens_to_spawn,
+            story_aliens: 0,
             aliens_killed: 0,
             spawn_rate_per_minute,
             level_state: LevelState::NotStarted,

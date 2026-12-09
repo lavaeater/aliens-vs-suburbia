@@ -1,7 +1,7 @@
 use bevy::prelude::Resource;
 use serde::{Deserialize, Serialize};
 
-use super::consequence::Consequence;
+use super::consequence::{Consequence, NoAction};
 use super::criterion::Criterion;
 use super::fact_value::FactValue;
 use super::facts_resource::Facts;
@@ -31,7 +31,8 @@ impl Rule {
 /// facts, and the fire-once latch (`finished`/`needs_init`).
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Story {
+#[serde(bound(serialize = "A: Serialize", deserialize = "A: Deserialize<'de>"))]
+pub struct Story<A = NoAction> {
     pub name: String,
     #[serde(default)]
     pub description: String,
@@ -44,7 +45,7 @@ pub struct Story {
     pub exclusive: bool,
     pub rules: Vec<Rule>,
     #[serde(default)]
-    pub consequences: Vec<Consequence>,
+    pub consequences: Vec<Consequence<A>>,
     /// Facts seeded silently when the story is (re)initialized. The analog of the Kotlin
     /// `initializer` block's `silent { setFact... }` calls.
     #[serde(default)]
@@ -60,10 +61,14 @@ const fn default_true() -> bool {
     true
 }
 
-impl Story {
+impl<A: Clone> Story<A> {
     /// Builds a story with default flags (repeat=false, exclusive=false, no init facts).
     /// The [`crate::facts::builder`] DSL is the ergonomic front end for this.
-    pub fn new(name: impl Into<String>, rules: Vec<Rule>, consequences: Vec<Consequence>) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        rules: Vec<Rule>,
+        consequences: Vec<Consequence<A>>,
+    ) -> Self {
         Self {
             name: name.into(),
             description: String::new(),
@@ -112,7 +117,12 @@ impl Story {
     /// Checks the rules and, if they pass, applies consequences. Returns whether it fired.
     /// A fired story latches `finished`; a repeating one is re-armed by the first check
     /// whose rules no longer pass, and fires again when they next do.
-    pub fn check_and_apply(&mut self, facts: &mut Facts, effects: &mut Vec<String>) -> bool {
+    pub fn check_and_apply(
+        &mut self,
+        facts: &mut Facts,
+        effects: &mut Vec<String>,
+        acts: &mut Vec<A>,
+    ) -> bool {
         if self.finished {
             if self.repeat && !self.passes(facts) {
                 self.finished = false;
@@ -125,7 +135,7 @@ impl Story {
         self.finished = true;
         self.needs_init = true;
         for consequence in &self.consequences {
-            consequence.apply(facts, effects);
+            consequence.apply(facts, effects, acts);
         }
         true
     }
@@ -133,21 +143,31 @@ impl Story {
 
 /// Holds all stories (kept sorted most-specific-first), plus the active flag and the
 /// dirty `needs_checking` gate. The Rust analog of `TurboStoryManager`.
-#[derive(Resource, Default)]
-pub struct StoryStore {
-    pub stories: Vec<Story>,
+#[derive(Resource)]
+pub struct StoryStore<A: Send + Sync + 'static = NoAction> {
+    pub stories: Vec<Story<A>>,
     pub active: bool,
     pub needs_checking: bool,
 }
 
-impl StoryStore {
-    pub fn add(&mut self, story: Story) {
+impl<A: Send + Sync + 'static> Default for StoryStore<A> {
+    fn default() -> Self {
+        Self {
+            stories: Vec::new(),
+            active: false,
+            needs_checking: false,
+        }
+    }
+}
+
+impl<A: Clone + Send + Sync + 'static> StoryStore<A> {
+    pub fn add(&mut self, story: Story<A>) {
         self.stories.push(story);
         self.stories
             .sort_by_key(|a| std::cmp::Reverse(a.specificity()));
     }
 
-    pub fn add_all(&mut self, stories: impl IntoIterator<Item = Story>) {
+    pub fn add_all(&mut self, stories: impl IntoIterator<Item = Story<A>>) {
         for story in stories {
             self.add(story);
         }
