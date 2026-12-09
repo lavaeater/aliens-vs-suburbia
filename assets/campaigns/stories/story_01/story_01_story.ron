@@ -1,0 +1,62 @@
+// Mrs Berg's Gate: every part of the story engine in one small level.
+// - zones: `gate` (in front of the barricade) and `yard` (map [zones])
+// - a named placement: `barricade`, taken away by Remove; `mrs_berg`, watched by Destroyed
+// - a choice in a crawl (story_01_crawl_gate.ron) setting Campaign.* facts for level 2
+// - a wave that waits (wave 2 waits for Objective.berg), kills per kind (Killed.Bunny)
+[
+    (
+        name: "Intro",
+        init_facts: [
+            ("ObjectiveText", Text("Get to Mrs Berg's gate, at the top of the street")),
+            ("Objective.berg", Bool(false)),
+        ],
+        rules: [(name: "started", criteria: [BoolIs(key: "LevelStarted", expected: true)])],
+        consequences: [Emit(effect: "crawl:story_01_crawl_intro")],
+    ),
+    (
+        name: "At the gate",
+        rules: [(name: "someone there", criteria: [BoolIs(key: "Entered.gate", expected: true)])],
+        consequences: [Emit(effect: "crawl:story_01_crawl_gate")],
+    ),
+    (
+        name: "Pull it down",
+        rules: [(name: "chosen", criteria: [BoolIs(key: "Campaign.BergSaved", expected: true)])],
+        consequences: [
+            Act(Remove("barricade")),
+            Act(Shake(0.3)),
+            Act(Bark("Mrs Berg: Oh, bless you!")),
+            Act(SpawnEnemies(def: "defs/Bunny.ron", count: 3, at: Zone("yard"))),
+            SetFact(key: "Objective.berg", value: Bool(true)),
+            SetFact(key: "ObjectiveText", value: Text("Keep Mrs Berg alive and hold the street")),
+        ],
+    ),
+    (
+        name: "Leave her",
+        rules: [(name: "chosen", criteria: [BoolIs(key: "Campaign.BergLeft", expected: true)])],
+        consequences: [
+            Act(Bark("Stay inside, Mrs Berg. Lock the door!")),
+            Act(GiveAmmo(kind: Shells, rounds: 12)),
+            SetFact(key: "Objective.berg", value: Bool(true)),
+            SetFact(key: "ObjectiveText", value: Text("Hold the street")),
+        ],
+    ),
+    (
+        name: "Mrs Berg is lost",
+        rules: [(name: "gone", criteria: [BoolIs(key: "Destroyed.mrs_berg", expected: true)])],
+        consequences: [
+            Act(Bark("Mrs Berg! No!")),
+            Act(Music(Dread)),
+            SetFact(key: "Campaign.BergLost", value: Bool(true)),
+        ],
+    ),
+    (
+        name: "Bunny hunter",
+        rules: [(name: "six down", criteria: [IntCmp(key: "Killed.Bunny", op: Ge, value: 6)])],
+        consequences: [Act(Bark("That's the bunnies thinned out.")), Act(GiveCoins(40))],
+    ),
+    (
+        name: "Supplies",
+        rules: [(name: "two minutes", criteria: [IntCmp(key: "LevelSeconds", op: Ge, value: 120)])],
+        consequences: [Act(DropLoot(table: "crate", at: Players)), Act(Bark("Supplies!"))],
+    ),
+]

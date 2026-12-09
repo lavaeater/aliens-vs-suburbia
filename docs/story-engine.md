@@ -106,6 +106,15 @@ As built: `CrawlSpec::choices` (`CrawlChoice { text, sets }`), shown under the l
 game forwards up / down and sets the fact (`src/crawl/mod.rs`); `--validate` checks the
 crawl and counts the facts as settable.
 
+## The sample
+
+`assets/campaigns/stories/` (pick it on the player setup screen, or
+`--play --campaign stories`): **Mrs Berg's Gate** has a `gate` and a `yard` zone, a
+`barricade` a choice removes, `mrs_berg` watched by `Destroyed`, a wave that waits for
+`Objective.berg`, `Killed.Bunny` and `LevelSeconds` rewards; **The Square** starts
+differently for `Campaign.BergSaved` / `BergLeft` / `BergLost` and `CampaignContinued`,
+and ambushes on `Entered.square`.
+
 ## Later, if wanted
 
 - A story editor in the campaign editor (today it edits only the intro crawl and the

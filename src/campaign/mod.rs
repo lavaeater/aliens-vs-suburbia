@@ -44,6 +44,21 @@ pub fn campaign_file(name: &str) -> String {
     format!("{}/{name}/campaign.ron", crate::assets::content::CAMPAIGNS)
 }
 
+/// Every campaign there is: the folders under `assets/campaigns/` with a `campaign.ron`,
+/// sorted.
+pub fn campaign_names() -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(crate::assets::content::CAMPAIGNS) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|e| e.path().join("campaign.ron").is_file())
+        .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+        .collect();
+    names.sort();
+    names
+}
+
 /// Which campaign is played (`--campaign <name>`; [`DEFAULT_CAMPAIGN`]).
 #[derive(Resource, Debug, Clone)]
 pub struct CampaignChoice(pub String);
@@ -250,7 +265,7 @@ fn load_campaign(choice: Res<CampaignChoice>, mut campaign: ResMut<Campaign>) {
 /// A new game starts at the first level, with an empty wallet; Continue at the saved
 /// level, with the saved coins and memory. The campaign file is read again, so edits show
 /// up without a restart.
-fn restart_campaign(
+pub fn restart_campaign(
     mut commands: Commands,
     choice: Res<CampaignChoice>,
     continuing: Option<Res<memory::ContinueRun>>,

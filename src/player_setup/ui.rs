@@ -1,5 +1,8 @@
 use crate::game_state::GameState;
-use crate::player_setup::state::{MAX_PLAYERS, PlayerRoster, PlayerSetupState, SlotState};
+use crate::campaign::{Campaign, CampaignChoice, campaign_names};
+use crate::player_setup::state::{
+    LevelPick, MAX_PLAYERS, PlayerRoster, PlayerSetupState, SetupRow, SlotState,
+};
 use crate::ui::spawn_ui::StateMarker;
 use bevy::input::ButtonState;
 use bevy::input::gamepad::Gamepad;
@@ -10,13 +13,37 @@ use lava_ui_builder::{LavaTheme, TextTheme, UIBuilder};
 #[derive(Component)]
 pub struct SlotLabel(pub usize);
 
+/// The campaign or level line, by the row it shows.
+#[derive(Component)]
+pub struct PickLabel(pub SetupRow);
+
+/// A campaign's level titles.
+fn level_titles(name: &str) -> Vec<String> {
+    Campaign::load(name)
+        .file
+        .levels
+        .iter()
+        .map(|l| l.title.clone())
+        .collect()
+}
+
+/// Runs after `campaign::restart_campaign`, so the pick starts where the campaign does
+/// (level 1, or the saved level on Continue).
 pub fn spawn_player_setup_ui(
     commands: Commands,
     theme: Res<LavaTheme>,
     mut state: ResMut<PlayerSetupState>,
+    choice: Res<CampaignChoice>,
+    campaign: Res<Campaign>,
 ) {
     // Reset state on each entry.
     *state = PlayerSetupState::default();
+    state.pick = LevelPick::new(
+        campaign_names(),
+        &choice.0,
+        campaign.current,
+        campaign.file.levels.iter().map(|l| l.title.clone()).collect(),
+    );
     state.dirty = true;
 
     let mut ui = UIBuilder::new(commands, Some(theme.clone()));
@@ -41,10 +68,30 @@ pub fn spawn_player_setup_ui(
     });
     ui.with_child(|c| {
         c.insert_bundle(lava_ui_builder::label(
-            "Arrow keys <> to pick model  |  Enter to join/confirm",
+            "Up/Down: campaign, level or player row  |  Left/Right: change it  |  Enter: join/confirm  |  Pad L1/R1: level",
             &dim,
         ));
     });
+
+    for row in [SetupRow::Campaign, SetupRow::Level] {
+        ui.with_child(|line| {
+            line.modify_node(|mut n| {
+                n.width = Val::Percent(60.0);
+                n.padding = UiRect::axes(Val::Px(12.0), Val::Px(6.0));
+            });
+            line.with_child(|c| {
+                c.insert_bundle(lava_ui_builder::label(
+                    "",
+                    &TextTheme {
+                        label_size: 16.0,
+                        label_color: Color::srgb(0.95, 0.9, 0.6),
+                        ..t.clone()
+                    },
+                ))
+                .insert(PickLabel(row));
+            });
+        });
+    }
 
     for slot in 0..MAX_PLAYERS {
         ui.with_child(|row| {
@@ -81,16 +128,64 @@ pub fn spawn_player_setup_ui(
 
 pub fn rebuild_slot_labels(
     mut state: ResMut<PlayerSetupState>,
-    mut labels: Query<(&SlotLabel, &mut Text)>,
+    mut labels: Query<(&SlotLabel, &mut Text), Without<PickLabel>>,
+    mut picks: Query<(&PickLabel, &mut Text), Without<SlotLabel>>,
 ) {
     if !state.dirty {
         return;
     }
     state.dirty = false;
 
+    let marker = |row: SetupRow| if state.row == row { ">" } else { " " };
     for (label, mut text) in labels.iter_mut() {
-        **text = state.display_name(label.0);
+        let name = state.display_name(label.0);
+        **text = if label.0 == 0 {
+            format!("{} {name}", marker(SetupRow::Players))
+        } else {
+            format!("  {name}")
+        };
     }
+    for (PickLabel(row), mut text) in &mut picks {
+        let line = match row {
+            SetupRow::Campaign => format!("Campaign  <  {}  >", state.pick.campaign_line()),
+            SetupRow::Level => format!("Level  <  {}  >", state.pick.level_line()),
+            SetupRow::Players => String::new(),
+        };
+        **text = format!("{} {line}", marker(*row));
+    }
+}
+
+/// The picked campaign and level become the ones played: another campaign is loaded
+/// fresh, the same one keeps what `restart_campaign` set up (a continued run's memory).
+fn start_at_pick(
+    pick: &LevelPick,
+    choice: &mut CampaignChoice,
+    campaign: &mut Campaign,
+    wallet: &mut crate::general::systems::coin_system::TeamWallet,
+) {
+    let name = pick.campaign_name();
+    if !name.is_empty() && choice.0 != name {
+        name.clone_into(&mut choice.0);
+        *campaign = Campaign::load(name);
+        wallet.coins = 0;
+    }
+    campaign.go_to(pick.level.saturating_add(1));
+}
+
+/// Left / right on the keyboard: the row the cursor is on.
+fn step_row(state: &mut PlayerSetupState, by: i32) {
+    match state.row {
+        SetupRow::Campaign => state.pick.cycle_campaign(by, level_titles),
+        SetupRow::Level => state.pick.cycle_level(by),
+        SetupRow::Players => {
+            if by < 0 {
+                state.cycle_prev(0);
+            } else {
+                state.cycle_next(0);
+            }
+        }
+    }
+    state.dirty = true;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -103,7 +198,11 @@ pub fn handle_setup_input(
     mut prev_gamepad_south: Local<[bool; MAX_PLAYERS]>,
     mut prev_gamepad_left: Local<[bool; MAX_PLAYERS]>,
     mut prev_gamepad_right: Local<[bool; MAX_PLAYERS]>,
+    mut choice: ResMut<CampaignChoice>,
+    mut campaign: ResMut<Campaign>,
+    mut wallet: ResMut<crate::general::systems::coin_system::TeamWallet>,
 ) {
+    let mut start = false;
     // ── Keyboard: slot 0 ────────────────────────────────────────────────────
     for event in keyboard.read() {
         if event.state != ButtonState::Pressed {
@@ -113,16 +212,18 @@ pub fn handle_setup_input(
             Key::Enter => match state.slots[0] {
                 SlotState::Empty => state.join(0),
                 SlotState::Selecting { .. } => state.confirm(0),
-                SlotState::Confirmed { .. } => {
-                    if state.any_confirmed() {
-                        roster.def_paths = state.confirmed_paths();
-                        roster.devices = state.confirmed_devices();
-                        next_state.set(GameState::InGame);
-                    }
-                }
+                SlotState::Confirmed { .. } => start |= state.any_confirmed(),
             },
-            Key::ArrowRight => state.cycle_next(0),
-            Key::ArrowLeft => state.cycle_prev(0),
+            Key::ArrowRight => step_row(&mut state, 1),
+            Key::ArrowLeft => step_row(&mut state, -1),
+            Key::ArrowUp => {
+                state.row = state.row.step(-1);
+                state.dirty = true;
+            }
+            Key::ArrowDown => {
+                state.row = state.row.step(1);
+                state.dirty = true;
+            }
             Key::Escape => next_state.set(GameState::Menu),
             _ => {}
         }
@@ -148,13 +249,18 @@ pub fn handle_setup_input(
             match state.slots.get(slot) {
                 Some(SlotState::Empty) => state.join(slot),
                 Some(SlotState::Selecting { .. }) => state.confirm(slot),
-                Some(SlotState::Confirmed { .. }) if state.any_confirmed() => {
-                    roster.def_paths = state.confirmed_paths();
-                    roster.devices = state.confirmed_devices();
-                    next_state.set(GameState::InGame);
-                }
+                Some(SlotState::Confirmed { .. }) if state.any_confirmed() => start = true,
                 _ => {}
             }
+        }
+        // L1 / R1: the level, for any pad.
+        if gamepad.just_pressed(GamepadButton::LeftTrigger) {
+            state.pick.cycle_level(-1);
+            state.dirty = true;
+        }
+        if gamepad.just_pressed(GamepadButton::RightTrigger) {
+            state.pick.cycle_level(1);
+            state.dirty = true;
         }
         if left && !was_left {
             state.cycle_prev(slot);
@@ -172,5 +278,12 @@ pub fn handle_setup_input(
         if let Some(v) = prev_gamepad_right.get_mut(slot) {
             *v = right;
         }
+    }
+
+    if start {
+        roster.def_paths = state.confirmed_paths();
+        roster.devices = state.confirmed_devices();
+        start_at_pick(&state.pick, &mut choice, &mut campaign, &mut wallet);
+        next_state.set(GameState::InGame);
     }
 }

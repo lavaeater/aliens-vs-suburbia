@@ -214,6 +214,9 @@ Facts are reset at the start of every match, so nothing leaks between levels or 
 What is planned next for stories (actions, zones, campaign memory, choices):
 `docs/story-engine.md`.
 
+A worked example of all of this is the `stories` campaign (`assets/campaigns/stories/`,
+`docs/story-engine.md`, The sample).
+
 ### Campaign memory
 
 Facts are fresh on every level, except those named `Campaign.<something>`: a level that

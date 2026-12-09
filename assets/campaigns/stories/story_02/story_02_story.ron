@@ -1,0 +1,62 @@
+// The Square: starts differently depending on what was chosen at Mrs Berg's gate
+// (Campaign.* facts carried from level 1, docs/content-creation-guide.md "Campaign memory").
+[
+    (
+        name: "Intro",
+        init_facts: [("ObjectiveText", Text("Hold the square"))],
+        rules: [(name: "started", criteria: [BoolIs(key: "LevelStarted", expected: true)])],
+        consequences: [Act(Bark("Morning. Coffee would be nice."))],
+    ),
+    (
+        name: "Welcome back",
+        rules: [(name: "continued", criteria: [
+            BoolIs(key: "LevelStarted", expected: true),
+            BoolIs(key: "CampaignContinued", expected: true),
+        ])],
+        consequences: [Act(Bark("Where were we?"))],
+    ),
+    (
+        name: "Berg's coffee",
+        rules: [(name: "saved", criteria: [
+            BoolIs(key: "LevelStarted", expected: true),
+            BoolIs(key: "Campaign.BergSaved", expected: true),
+            BoolIs(key: "Campaign.BergLost", expected: false),
+        ])],
+        consequences: [
+            Act(Bark("Mrs Berg left coffee and a shotgun on the porch.")),
+            Act(GiveWeapon(def: "defs/Shotgun.ron")),
+            Act(Heal(50)),
+            Act(Lighting(Day)),
+        ],
+    ),
+    (
+        name: "Empty yard",
+        rules: [(name: "left", criteria: [
+            BoolIs(key: "LevelStarted", expected: true),
+            BoolIs(key: "Campaign.BergLeft", expected: true),
+        ])],
+        consequences: [
+            Act(Bark("Her door was open this morning. The yard was empty.")),
+            Act(Lighting(Dark)),
+            Act(Music(Dread)),
+            Act(SpawnEnemies(def: "defs/Spider.ron", count: 3, at: Players)),
+        ],
+    ),
+    (
+        name: "Lost",
+        rules: [(name: "lost", criteria: [
+            BoolIs(key: "LevelStarted", expected: true),
+            BoolIs(key: "Campaign.BergLost", expected: true),
+        ])],
+        consequences: [Act(Bark("Nobody talks about Mrs Berg."))],
+    ),
+    (
+        name: "Into the square",
+        rules: [(name: "entered", criteria: [BoolIs(key: "Entered.square", expected: true)])],
+        consequences: [
+            Act(Sting(Alarm)),
+            Act(Music(Tense)),
+            Act(SpawnEnemies(count: 4, at: Zone("square"), hunt: true)),
+        ],
+    ),
+]
