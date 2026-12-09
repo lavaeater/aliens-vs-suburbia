@@ -17,14 +17,23 @@ pub struct SpatialQueryFilter {
 }
 
 impl SpatialQueryFilter {
-    pub const DEFAULT: Self = Self { mask: LayerMask::ALL, excluded_entities: EntityHashSet::new() };
+    pub const DEFAULT: Self = Self {
+        mask: LayerMask::ALL,
+        excluded_entities: EntityHashSet::new(),
+    };
 
     pub fn from_mask(mask: impl Into<LayerMask>) -> Self {
-        Self { mask: mask.into(), ..Self::DEFAULT }
+        Self {
+            mask: mask.into(),
+            ..Self::DEFAULT
+        }
     }
 
     pub fn from_excluded_entities(entities: impl IntoIterator<Item = Entity>) -> Self {
-        Self { excluded_entities: entities.into_iter().collect(), ..Self::DEFAULT }
+        Self {
+            excluded_entities: entities.into_iter().collect(),
+            ..Self::DEFAULT
+        }
     }
 
     pub fn with_mask(mut self, mask: impl Into<LayerMask>) -> Self {
@@ -104,7 +113,10 @@ impl SpatialQuery<'_> {
 
     fn excluded(&self, filter: &SpatialQueryFilter, body: BodyId) -> bool {
         !filter.excluded_entities.is_empty()
-            && self.jolt.entity(body).is_some_and(|e| filter.excluded_entities.contains(&e))
+            && self
+                .jolt
+                .entity(body)
+                .is_some_and(|e| filter.excluded_entities.contains(&e))
     }
 
     /// Runs `cast` with the filter's layers, skipping excluded colliders; `cast` gets the Jolt
@@ -141,12 +153,19 @@ impl SpatialQuery<'_> {
         _solid: bool,
         filter: &SpatialQueryFilter,
     ) -> Option<RayHitData> {
-        let ray = RayCast::new(origin.into(), (*direction * max_distance.min(MAX_CAST)).into());
+        let ray = RayCast::new(
+            origin.into(),
+            (*direction * max_distance.min(MAX_CAST)).into(),
+        );
         let (entity, hit) = self.skipping(filter, |q| {
             let hit = self.jolt.world.cast_ray(&ray, q).ok()??;
             Some((hit.body, hit))
         })?;
-        Some(RayHitData { entity, distance: hit.distance, normal: hit.normal.into() })
+        Some(RayHitData {
+            entity,
+            distance: hit.distance,
+            normal: hit.normal.into(),
+        })
     }
 
     /// The first collider `shape` hits moving from `origin` along `direction`.
@@ -160,8 +179,13 @@ impl SpatialQuery<'_> {
         filter: &SpatialQueryFilter,
     ) -> Option<ShapeHitData> {
         let travel = *direction * config.max_distance.min(MAX_CAST);
-        let cast = ShapeCast::new(shape.shape(), origin.into(), rotation.normalize().into(), travel.into())
-            .return_deepest_point(config.compute_contact_on_penetration);
+        let cast = ShapeCast::new(
+            shape.shape(),
+            origin.into(),
+            rotation.normalize().into(),
+            travel.into(),
+        )
+        .return_deepest_point(config.compute_contact_on_penetration);
         let (entity, hit) = self.skipping(filter, |q| {
             let hit = self.jolt.world.cast_shape(&cast, q).ok()??;
             if config.ignore_origin_penetration && hit.fraction == 0.0 {

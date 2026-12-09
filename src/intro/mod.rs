@@ -43,7 +43,7 @@ use crate::campaign::Campaign;
 use crate::character_editor::state::in_normal_game;
 use crate::control::bindings::{ControlBindings, PlayerAction};
 use crate::facts::facts_resource::Facts;
-use lava_ui_builder::crawl::{ClearCrawls, CrawlQueue};
+use crate::game_state::GameState;
 use crate::general::events::map_events::{LoadMap, SpawnPlayer};
 use crate::general::systems::lights_systems::LightingPreset;
 use crate::general::systems::map_systems::TileDefinitions;
@@ -52,8 +52,8 @@ use crate::model_settings::resources::ModelSettings;
 use crate::player::systems::spawn_players::FixSceneTransform;
 use crate::player_setup::state::PlayerRoster;
 use crate::settings::resources::GameSettings;
-use crate::game_state::GameState;
 use copter::{CopterLook, Rappeller, Rope};
+use lava_ui_builder::crawl::{ClearCrawls, CrawlQueue};
 use plan::{CloudDeck, FlightPlan, IntroTiming, IsoView};
 
 /// A campaign's intro (`intro:` in `campaign.ron`). Every field may be left out.
@@ -372,7 +372,10 @@ fn take_off(
     let starts: Vec<Vec3> = intro
         .held
         .iter()
-        .map(|s| s.position.with_y(height(s.position.x, s.position.z) + STANDING))
+        .map(|s| {
+            s.position
+                .with_y(height(s.position.x, s.position.z) + STANDING)
+        })
         .collect();
     let landings: Vec<Vec3> = (0..count)
         .filter_map(|i| starts.get(i % starts.len().max(1)).copied())
@@ -388,7 +391,10 @@ fn take_off(
 
     // The plane hiding the void round the level only reaches a few level widths out:
     // from the air its edges would show. Stretch it under the whole flight.
-    let reach = plan.copter_position(0.0).with_y(0.0).distance(centre.with_y(0.0));
+    let reach = plan
+        .copter_position(0.0)
+        .with_y(0.0)
+        .distance(centre.with_y(0.0));
     // `map_systems` makes it four level widths across, at least 200 m.
     intro.background_scale = (reach + 2500.0) * 2.0 / (radius * 8.0).max(200.0);
 
@@ -398,7 +404,8 @@ fn take_off(
         &mut materials,
         &asset_server,
         &spec.copter,
-        Transform::from_translation(plan.copter_position(0.0)).with_rotation(plan.copter_rotation(0.0)),
+        Transform::from_translation(plan.copter_position(0.0))
+            .with_rotation(plan.copter_rotation(0.0)),
     ));
 
     if let Some(image) = noise.image.clone() {
@@ -433,29 +440,31 @@ fn take_off(
             .and_then(|r| r.def_paths.get(index))
             .and_then(|path| AssetDefinition::load_from_def_path(path));
         let (scene, gltf) = def.map_or_else(
-            || (game_assets.player_scene.clone(), game_assets.player_gltf.clone()),
+            || {
+                (
+                    game_assets.player_scene.clone(),
+                    game_assets.player_gltf.clone(),
+                )
+            },
             |def| {
                 (
-                    asset_server.load(bevy::gltf::GltfAssetLabel::Scene(0).from_asset(def.model_path.clone())),
+                    asset_server.load(
+                        bevy::gltf::GltfAssetLabel::Scene(0).from_asset(def.model_path.clone()),
+                    ),
                     asset_server.load(def.model_path),
                 )
             },
         );
         commands.spawn((
             Name::new(format!("Rappeller {index}")),
-            Rappeller {
-                index,
-                count,
-                gltf,
-            },
+            Rappeller { index, count, gltf },
             WorldAssetRoot(scene),
             FixSceneTransform::new(
                 Vec3::new(s.translation_x, s.translation_y, s.translation_z),
                 Quat::from_rotation_y(s.rotation_y_degrees.to_radians()),
                 Vec3::splat(s.scale),
             ),
-            Transform::from_translation(plan.hatch(index, 0.0))
-                .looking_to(-plan.heading, Vec3::Y),
+            Transform::from_translation(plan.hatch(index, 0.0)).looking_to(-plan.heading, Vec3::Y),
         ));
         commands.spawn((
             Name::new(format!("Rope {index}")),
@@ -502,7 +511,12 @@ fn start_crawl(
         .file
         .levels
         .get(campaign.current)
-        .and_then(|level| std::path::Path::new(&level.map).file_stem()?.to_str().map(str::to_owned))
+        .and_then(|level| {
+            std::path::Path::new(&level.map)
+                .file_stem()?
+                .to_str()
+                .map(str::to_owned)
+        })
     else {
         return;
     };

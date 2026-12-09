@@ -5,11 +5,10 @@ use crate::ui::player_hud::{
     PickupToasts, spawn_player_bar, track_pickup_toasts, update_player_bar,
 };
 use crate::ui::spawn_ui::{
-    GotoState, StateMarker, cleanup_state, game_theme,
-    goto_state_system, spawn_menu, spawn_showcase_ui, spawn_ui,
-    toggle_model_panel, toggle_settings_panel, update_alien_meter, update_anim_mapping_labels,
-    update_build_cost_hud, update_camera_panel, update_coin_hud, update_hud, update_model_labels,
-    update_wave_hud,
+    GotoState, StateMarker, cleanup_state, game_theme, goto_state_system, spawn_menu,
+    spawn_showcase_ui, spawn_ui, toggle_model_panel, toggle_settings_panel, update_alien_meter,
+    update_anim_mapping_labels, update_build_cost_hud, update_camera_panel, update_coin_hud,
+    update_hud, update_model_labels, update_wave_hud,
 };
 use bevy::app::{App, Plugin, Update};
 use bevy::feathers::{FeathersPlugins, dark_theme::create_dark_theme, theme::UiTheme};

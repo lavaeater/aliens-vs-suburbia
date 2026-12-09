@@ -13,8 +13,8 @@ use crate::general::damage::ApplyDamage;
 use crate::general::resources::map_resources::MapGraph;
 use crate::general::systems::map_systems::TileDefinitions;
 use crate::gore::components::DamageKind;
-use crate::player::components::IsObstacle;
 use crate::physics::prelude::{Position, Rotation};
+use crate::player::components::IsObstacle;
 use bevy::prelude::*;
 use itertools::Itertools;
 use pathfinding::directed::astar::astar;
@@ -282,9 +282,9 @@ pub fn destroy_the_map_action_system(
 #[cfg(test)]
 mod tests {
     use super::recheck_path_after_tile_opened;
-    use crate::ai::flow_field::FlowField;
     use crate::ai::components::destroy_the_map_components::MustDestroyTheMap;
     use crate::ai::components::move_towards_goal_components::MoveTowardsGoalData;
+    use crate::ai::flow_field::FlowField;
     use crate::alien::components::general::Alien;
     use crate::general::components::map_components::CurrentTile;
     use crate::general::resources::map_resources::MapGraph;

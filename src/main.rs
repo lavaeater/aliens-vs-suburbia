@@ -8,8 +8,8 @@ use crate::ai::components::avoid_wall_components::AvoidWallsData;
 use crate::game_state::game_state_plugin::GamePlugin;
 use crate::general::components::Health;
 use crate::general::components::map_components::CurrentTile;
-use crate::player_setup::state::{InputDevice, PlayerRoster};
 use crate::physics::prelude::GamePhysicsPlugin;
+use crate::player_setup::state::{InputDevice, PlayerRoster};
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy::{DefaultPlugins, log};
@@ -25,6 +25,7 @@ pub mod behavior;
 mod building;
 pub(crate) mod camera;
 pub(crate) mod campaign;
+pub(crate) mod campaign_editor;
 pub(crate) mod character_editor;
 mod constants;
 mod control;
@@ -36,10 +37,6 @@ pub(crate) mod game_state;
 pub(crate) mod general;
 pub(crate) mod gore;
 pub(crate) mod house_editor;
-pub(crate) mod campaign_editor;
-pub(crate) mod townsfolk;
-mod psx;
-mod shot;
 pub(crate) mod infestation;
 pub(crate) mod intro;
 pub(crate) mod items;
@@ -51,16 +48,18 @@ pub(crate) mod map_editor_tui;
 pub(crate) mod model_settings;
 pub(crate) mod music;
 mod perf;
-mod plain_look;
-mod smoke;
 pub(crate) mod physics;
+mod plain_look;
 pub(crate) mod player;
 pub(crate) mod player_setup;
 pub(crate) mod poly_pizza;
 pub(crate) mod retro;
 pub(crate) mod settings;
+mod shot;
+mod smoke;
 pub(crate) mod status;
 pub(crate) mod towers;
+pub(crate) mod townsfolk;
 pub(crate) mod ui;
 pub(crate) mod validate;
 
@@ -188,10 +187,15 @@ fn convert_map(input: Option<&String>, output: Option<&String>, force: bool) -> 
 fn parse_import_osm_args(args: &[String]) -> Option<Result<(), String>> {
     let position = args.iter().position(|a| a == "--import-osm")?;
     let force = args.iter().any(|a| a == "--force");
-    Some(match args.get(position + 1).filter(|a| !a.starts_with("--")) {
-        Some(input) => map::osm::run_import(std::path::Path::new(input), force).map(|_| ()),
-        None => Err("--import-osm needs an import spec (.ron) or OSM data (.osm or Overpass .json)".into()),
-    })
+    Some(
+        match args.get(position + 1).filter(|a| !a.starts_with("--")) {
+            Some(input) => map::osm::run_import(std::path::Path::new(input), force).map(|_| ()),
+            None => Err(
+                "--import-osm needs an import spec (.ron) or OSM data (.osm or Overpass .json)"
+                    .into(),
+            ),
+        },
+    )
 }
 
 /// `--split-level <level.map> <base.map> <out-level.map> [--force]`: a whole level (an
@@ -222,7 +226,9 @@ fn split_level(input: &str, base: &str, level: &str, force: bool) -> Result<(), 
     }
     for out in [base, level] {
         if std::path::Path::new(out).exists() && !force && out != input {
-            return Err(format!("{out} already exists; pass --force to overwrite it"));
+            return Err(format!(
+                "{out} already exists; pass --force to overwrite it"
+            ));
         }
     }
     let map = text_format::read_map_file(input)?;
@@ -251,28 +257,69 @@ fn print_help() {
     println!("                                             (--playground still works as an alias)");
     println!("  cargo run -- --asset-browser               Launch straight into the asset browser");
     println!("  cargo run -- --house-editor                Launch straight into the house editor");
-    println!("  cargo run -- --campaign-editor [name]      Launch straight into the campaign editor");
-    println!("  cargo run -- --shot <secs> <file.png>      Save a screenshot after <secs>, then quit");
-    println!("  cargo run -- --fog <off|haze|thick>        Start with this much fog (Ctrl+O cycles it)");
-    println!("  cargo run -- --psx                         PlayStation 1 look (bevy_psx) instead of the retro look");
-    println!("                                             (cut a base map into levels; default: the --campaign)");
-    println!("  cargo run -- --play [--level N]            Launch straight into a match (level 1, or N)");
-    println!("  cargo run -- --no-intro                    Skip the campaign's copter intro before level 1");
-    println!("  cargo run -- --play --intro-at <secs>      ... start the intro's flight that far in");
-    println!("  cargo run -- --campaign <name>             Play assets/campaigns/<name> (default: {})", campaign::DEFAULT_CAMPAIGN);
-    println!("  cargo run -- --fullscreen                  1920x1080 fullscreen (combines with the others)");
-    println!("  cargo run -- --play --level <path>         ... into the map at <path> (.map or .ron), outside the campaign");
-    println!("  cargo run -- --play --perf                 ... logging frame and render pass timings, uncapped");
+    println!(
+        "  cargo run -- --campaign-editor [name]      Launch straight into the campaign editor"
+    );
+    println!(
+        "  cargo run -- --shot <secs> <file.png>      Save a screenshot after <secs>, then quit"
+    );
+    println!(
+        "  cargo run -- --fog <off|haze|thick>        Start with this much fog (Ctrl+O cycles it)"
+    );
+    println!(
+        "  cargo run -- --look <plain|retro|toon|toon-retro|psx>  This look for the run (F12 / Ctrl+K switch)"
+    );
+    println!("  cargo run -- --psx                         Same as --look psx");
+    println!(
+        "                                             (cut a base map into levels; default: the --campaign)"
+    );
+    println!(
+        "  cargo run -- --play [--level N]            Launch straight into a match (level 1, or N)"
+    );
+    println!(
+        "  cargo run -- --no-intro                    Skip the campaign's copter intro before level 1"
+    );
+    println!(
+        "  cargo run -- --play --intro-at <secs>      ... start the intro's flight that far in"
+    );
+    println!(
+        "  cargo run -- --campaign <name>             Play assets/campaigns/<name> (default: {})",
+        campaign::DEFAULT_CAMPAIGN
+    );
+    println!(
+        "  cargo run -- --fullscreen                  1920x1080 fullscreen (combines with the others)"
+    );
+    println!(
+        "  cargo run -- --play --level <path>         ... into the map at <path> (.map or .ron), outside the campaign"
+    );
+    println!(
+        "  cargo run -- --play --perf                 ... logging frame and render pass timings, uncapped"
+    );
     println!("  cargo run -- --flat                        Ignore the levels' hills (flat ground)");
-    println!("  cargo run -- --palette <name>              Start with another palette from assets/palettes");
-    println!("                                             (default {}; F12 for all settings)", retro::DEFAULT_PALETTE);
-    println!("  cargo run -- --no-retro                    Start in full colour, without the retro look");
-    println!("  cargo run -- --plain                       No retro look, fog, dread grade or outlines (playtesting)");
-    println!("  cargo run -- --play --retro-shots <dir>    ... a screenshot per palette into <dir>, then quit");
+    println!(
+        "  cargo run -- --palette <name>              Start with another palette from assets/palettes"
+    );
+    println!(
+        "                                             (default {}; F12 for all settings)",
+        retro::DEFAULT_PALETTE
+    );
+    println!(
+        "  cargo run -- --no-retro                    Start in full colour, without the retro look"
+    );
+    println!(
+        "  cargo run -- --plain                       No retro look, fog, dread grade or outlines (playtesting)"
+    );
+    println!(
+        "  cargo run -- --play --retro-shots <dir>    ... a screenshot per palette into <dir>, then quit"
+    );
     println!("  cargo run --features map-editor -- --map-editor [--file <path>]");
     println!("                                             Launch the map editor TUI");
-    println!("  cargo run -- --play --smoke                Kill, blow up and build on their own (a crash / load test)");
-    println!("  cargo run -- --validate                    Check every content file and what it points at");
+    println!(
+        "  cargo run -- --play --smoke                Kill, blow up and build on their own (a crash / load test)"
+    );
+    println!(
+        "  cargo run -- --validate                    Check every content file and what it points at"
+    );
     println!("  cargo run -- --create-map [OPTIONS]        Generate a map file");
     println!("  cargo run -- --convert-map <in> [<out>] [--force]");
     println!(
@@ -390,22 +437,28 @@ fn main() -> std::process::ExitCode {
         // .add_plugins(SkeinPlugin::default())
         .add_plugins(GamePhysicsPlugin)
         .add_plugins(fx::FxPlugin)
-        // Lit by lamps and flashlights rather than ambient light (`lights_systems`), so
-        // unlit ground has to be allowed to go dark, and coloured lights to tint.
-        //.add_plugins(FlatShaderPlugin::global_with(
-        //     FlatShaderBuilder::default()
-        //         .dark_level(0.25)
-        //         .light_tint(0.8)
-        //         .build(),
-        //))
-        // .add_plugins(PixelShaderPlugin::default())
+        // The toon shader and PSX are looks of the retro plugin (F12, `retro::shading`).
         .add_plugins(GamePlugin)
         .add_plugins(retro::RetroPlugin {
-            // The PSX look renders the game camera its own way.
-            force_off: args
+            force_mode: if let Some(mode) = args
                 .iter()
-                .any(|a| a == "--no-retro" || a == "--psx" || a == "--plain"),
-            palette: args.iter().skip_while(|a| *a != "--palette").nth(1).cloned(),
+                .skip_while(|a| *a != "--look")
+                .nth(1)
+                .and_then(|name| retro::LookMode::from_name(name))
+            {
+                Some(mode)
+            } else if args.iter().any(|a| a == "--psx") {
+                Some(retro::LookMode::Psx)
+            } else if args.iter().any(|a| a == "--no-retro" || a == "--plain") {
+                Some(retro::LookMode::Plain)
+            } else {
+                None
+            },
+            palette: args
+                .iter()
+                .skip_while(|a| *a != "--palette")
+                .nth(1)
+                .cloned(),
             shots: args
                 .iter()
                 .skip_while(|a| *a != "--retro-shots")
@@ -460,10 +513,6 @@ fn main() -> std::process::ExitCode {
         .and_then(|name| camera::fog::FogLevel::from_name(name))
     {
         app.insert_resource(level);
-    }
-
-    if args.iter().any(|a| a == "--psx") {
-        app.add_plugins(psx::PsxLookPlugin);
     }
 
     if let Some(shot) = shot::from_args(&args) {

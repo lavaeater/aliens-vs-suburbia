@@ -169,7 +169,10 @@ impl FlowField {
     }
 
     fn nearest_beside(&self, tile: Tile) -> Option<u32> {
-        beside(tile).into_iter().filter_map(|near| self.steps(near)).min()
+        beside(tile)
+            .into_iter()
+            .filter_map(|near| self.steps(near))
+            .min()
     }
 
     const fn index(&self, (col, row): Tile) -> Option<usize> {

@@ -130,7 +130,10 @@ mod tests {
         let a = Vec3::new(10f32.to_radians().sin(), 0.0, -10f32.to_radians().cos());
         let b = Vec3::new(-10f32.to_radians().sin(), 0.0, -10f32.to_radians().cos());
         let step = steer_aim(a, b, 10.0, 1.0 / 60.0);
-        assert!(step.x < a.x && step.x > b.x, "turned through -Z, not +Z: {step}");
+        assert!(
+            step.x < a.x && step.x > b.x,
+            "turned through -Z, not +Z: {step}"
+        );
         assert!(step.z < -0.9);
         // Unit length, on the ground, and it gets there.
         assert!((step.length() - 1.0).abs() < 1e-5 && step.y == 0.0);

@@ -24,14 +24,30 @@ pub(super) fn draw_colliders(
             ColliderKind::Sphere(r) => {
                 gizmos.primitive_3d(&Sphere::new(*r), at, color);
             }
-            ColliderKind::Capsule { radius, half_length } => {
+            ColliderKind::Capsule {
+                radius,
+                half_length,
+            } => {
                 gizmos.primitive_3d(&Capsule3d::new(*radius, half_length * 2.0), at, color);
             }
-            ColliderKind::Cylinder { radius, half_height } => {
+            ColliderKind::Cylinder {
+                radius,
+                half_height,
+            } => {
                 gizmos.primitive_3d(&Cylinder::new(*radius, half_height * 2.0), at, color);
             }
-            ColliderKind::Cone { radius, half_height } => {
-                gizmos.primitive_3d(&Cone { radius: *radius, height: half_height * 2.0 }, at, color);
+            ColliderKind::Cone {
+                radius,
+                half_height,
+            } => {
+                gizmos.primitive_3d(
+                    &Cone {
+                        radius: *radius,
+                        height: half_height * 2.0,
+                    },
+                    at,
+                    color,
+                );
             }
             ColliderKind::ConvexHull(points) => {
                 for pair in points.windows(2) {
@@ -44,7 +60,13 @@ pub(super) fn draw_colliders(
             ColliderKind::TriangleMesh { vertices, .. } => {
                 let (lo, hi) = bounds(vertices);
                 let box_at = Isometry3d::new(at * ((lo + hi) / 2.0), rotation.0);
-                gizmos.primitive_3d(&Cuboid { half_size: (hi - lo) / 2.0 }, box_at, color);
+                gizmos.primitive_3d(
+                    &Cuboid {
+                        half_size: (hi - lo) / 2.0,
+                    },
+                    box_at,
+                    color,
+                );
             }
         }
     }

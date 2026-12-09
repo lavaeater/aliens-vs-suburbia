@@ -4,7 +4,6 @@
 // genuinely risky spots are fixed individually.
 #![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 
-use crate::map::ground::{GroundHeight, Hills};
 use crate::alien::components::general::AlienCounter;
 use crate::assets::assets_plugin::GameAssets;
 use crate::building::systems::ToWorldCoordinates;
@@ -14,6 +13,7 @@ use crate::general::components::map_components::{
 };
 use crate::general::events::map_events::{LoadMap, SpawnPlayer};
 use crate::general::resources::map_resources::MapGraph;
+use crate::map::ground::{GroundHeight, Hills};
 use crate::map::{BitFlags, MapFeatures};
 use crate::physics::prelude::{Collider, CollisionLayers, Position, RigidBody, Rotation};
 use bevy::asset::AssetServer;
@@ -312,14 +312,21 @@ pub fn map_loader(
             .into_iter()
             .flatten()
         {
-            let highest = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, 0.0)]
-                .map(|(x, y): (f32, f32)| {
-                    let p = print.centre + print.a * x * print.size.x / 2.0
-                        + print.b * y * print.size.y / 2.0;
-                    ground.height(p.x, p.y)
-                })
-                .into_iter()
-                .fold(0.0_f32, f32::max);
+            let highest = [
+                (-1.0, -1.0),
+                (1.0, -1.0),
+                (1.0, 1.0),
+                (-1.0, 1.0),
+                (0.0, 0.0),
+            ]
+            .map(|(x, y): (f32, f32)| {
+                let p = print.centre
+                    + print.a * x * print.size.x / 2.0
+                    + print.b * y * print.size.y / 2.0;
+                ground.height(p.x, p.y)
+            })
+            .into_iter()
+            .fold(0.0_f32, f32::max);
             let tall = 2.0 * crate::map::radhus::STOREY;
             let centre = Vec3::new(
                 print.centre.x,
@@ -461,7 +468,10 @@ pub fn map_loader(
             // one tile of void on every side, so they sit one tile in from it.
             let (px, py) = (placement.x + 1, placement.y + 1);
             // Raised by the def's lift, for a model whose origin is not at its base.
-            let (x, z) = (tile_defs.tile_width * px as f32, tile_defs.tile_width * py as f32);
+            let (x, z) = (
+                tile_defs.tile_width * px as f32,
+                tile_defs.tile_width * py as f32,
+            );
             let floor = tile_defs.floor_level + tile_defs.tile_depth + ground.height(x, z);
             let pos = Vec3::new(x, floor + def.lift_world(), z);
             let rot = Quat::from_rotation_y(

@@ -32,7 +32,6 @@ impl DefKind {
             Self::Weapon => "weapon",
         }
     }
-
 }
 
 /// A def the editor offers.
@@ -124,7 +123,10 @@ impl Catalog {
     }
 
     pub fn of_kind(&self, kind: DefKind) -> impl Iterator<Item = (usize, &CatalogDef)> {
-        self.defs.iter().enumerate().filter(move |(_, d)| d.kind == kind)
+        self.defs
+            .iter()
+            .enumerate()
+            .filter(move |(_, d)| d.kind == kind)
     }
 
     /// The def a placement names, if the catalog has it.
@@ -152,8 +154,18 @@ mod tests {
     #[test]
     fn the_shipped_catalog_has_something_of_each() {
         let catalog = Catalog::load();
-        for kind in [DefKind::Item, DefKind::Terrain, DefKind::Person, DefKind::Enemy, DefKind::Weapon] {
-            assert!(catalog.of_kind(kind).next().is_some(), "no {}", kind.label());
+        for kind in [
+            DefKind::Item,
+            DefKind::Terrain,
+            DefKind::Person,
+            DefKind::Enemy,
+            DefKind::Weapon,
+        ] {
+            assert!(
+                catalog.of_kind(kind).next().is_some(),
+                "no {}",
+                kind.label()
+            );
         }
         assert!(catalog.loot_tables.contains(&"trash_bag".to_string()));
         assert!(catalog.defs.iter().all(|d| !d.path.starts_with("assets/")));

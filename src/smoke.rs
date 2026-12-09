@@ -113,23 +113,25 @@ fn havoc(
         };
         for &(alien, pos, _) in near.iter().take(KILLS) {
             let away = (pos - at.0).with_y(0.0).normalize_or(Vec3::X);
-            damage.write(
-                ApplyDamage::at(alien, 10_000, DamageKind::Ballistic, pos).along(away),
-            );
+            damage.write(ApplyDamage::at(alien, 10_000, DamageKind::Ballistic, pos).along(away));
             killed += 1;
         }
         if let Some(&(_, blast, _)) = near.get(KILLS) {
             explode.write(Explode {
                 position: blast,
-                props: ExplosionProps {
-                    fire,
-                    ..default()
-                },
+                props: ExplosionProps { fire, ..default() },
                 source: None,
             });
         }
         aim.0 = (nearest - at.0).with_y(0.0).normalize_or(Vec3::X);
-        pouch.add(if fire { AmmoKind::Molotov } else { AmmoKind::Grenade }, 1);
+        pouch.add(
+            if fire {
+                AmmoKind::Molotov
+            } else {
+                AmmoKind::Grenade
+            },
+            1,
+        );
         control.triggers.insert(ControlCommand::ThrowSpecial);
     }
     smoke.kills += killed as u32;

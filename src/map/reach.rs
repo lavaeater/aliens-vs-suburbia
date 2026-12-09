@@ -128,21 +128,24 @@ pub fn edge_runs(
 /// aliens come down streets). Coordinates are map tiles, like [`RoadLine::points`].
 pub fn on_road(roads: &[RoadLine], col: usize, row: usize) -> bool {
     let p = (col as f32, row as f32);
-    roads.iter().filter(|r| r.kind != RoadKind::Path).any(|road| {
-        let half = (road.width / 2.0).max(0.5);
-        road.points.windows(2).any(|pair| {
-            let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
-            let (dx, dy) = (bx - ax, by - ay);
-            let len2 = dx * dx + dy * dy;
-            let t = if len2 > 0.0 {
-                (((p.0 - ax) * dx + (p.1 - ay) * dy) / len2).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let (cx, cy) = (ax + t * dx - p.0, ay + t * dy - p.1);
-            cx * cx + cy * cy <= half * half
+    roads
+        .iter()
+        .filter(|r| r.kind != RoadKind::Path)
+        .any(|road| {
+            let half = (road.width / 2.0).max(0.5);
+            road.points.windows(2).any(|pair| {
+                let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
+                let (dx, dy) = (bx - ax, by - ay);
+                let len2 = dx * dx + dy * dy;
+                let t = if len2 > 0.0 {
+                    (((p.0 - ax) * dx + (p.1 - ay) * dy) / len2).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let (cx, cy) = (ax + t * dx - p.0, ay + t * dy - p.1);
+                cx * cx + cy * cy <= half * half
+            })
         })
-    })
 }
 
 /// Where aliens could come in: the middle of each road that crosses the edge of the map,

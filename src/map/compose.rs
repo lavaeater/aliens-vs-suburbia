@@ -182,7 +182,10 @@ pub fn compose_level(base: &MapFile, level: &MapFile) -> Result<MapFile, String>
                 region.height
             ));
         }
-        let (col, row) = ((marker.x - region.x) as usize, (marker.y - region.y) as usize);
+        let (col, row) = (
+            (marker.x - region.x) as usize,
+            (marker.y - region.y) as usize,
+        );
         tiles[row][col] = stamp(tiles[row][col], marker.kind);
         if let Some(s) = storeys.get_mut(row).and_then(|r| r.get_mut(col)) {
             *s = 0;
@@ -312,7 +315,10 @@ fn crop_roads(roads: &[RoadLine], region: Region) -> Vec<RoadLine> {
     let (dx, dy) = (f64::from(region.x), f64::from(region.y));
     // Map coordinates put a tile's centre on its index, so the tiles span -0.5..w-0.5.
     let lo = (-0.5, -0.5);
-    let hi = (f64::from(region.width) - 0.5, f64::from(region.height) - 0.5);
+    let hi = (
+        f64::from(region.width) - 0.5,
+        f64::from(region.height) - 0.5,
+    );
     let mut out = Vec::new();
     for road in roads {
         let line: Vec<(f64, f64)> = road
@@ -504,9 +510,18 @@ mod tests {
                 }
             }
         }
-        assert_eq!(map.tiles[6][0], bits(MapFeatures::Floor | MapFeatures::EnemySpawn));
-        assert_eq!(map.tiles[6][4], bits(MapFeatures::Grass | MapFeatures::EnemyExit));
-        assert_eq!(map.tiles[7][3], bits(MapFeatures::Grass | MapFeatures::PlayerSpawn));
+        assert_eq!(
+            map.tiles[6][0],
+            bits(MapFeatures::Floor | MapFeatures::EnemySpawn)
+        );
+        assert_eq!(
+            map.tiles[6][4],
+            bits(MapFeatures::Grass | MapFeatures::EnemyExit)
+        );
+        assert_eq!(
+            map.tiles[7][3],
+            bits(MapFeatures::Grass | MapFeatures::PlayerSpawn)
+        );
         assert_eq!(map.tiles[2][4], wall_bits(), "the building at 8, 6");
         assert_eq!(map.escape_limit, Some(3));
         assert_eq!(map.name, "Corner");
@@ -521,7 +536,9 @@ mod tests {
             ..MapFile::default()
         };
         // Lattice points every 2 tiles; rising to the east.
-        base.elevation = (0..21).map(|_| (0..21).map(|i| 100 + i as u16 * 10).collect()).collect();
+        base.elevation = (0..21)
+            .map(|_| (0..21).map(|i| 100 + i as u16 * 10).collect())
+            .collect();
         let level = MapFile {
             region: Some(Region::new(11, 4, 20, 20)),
             ..MapFile::default()
@@ -530,7 +547,10 @@ mod tests {
         assert_eq!((region.x, region.y), (10, 4), "snapped to the lattice");
         assert_eq!(lowest, 150, "the lattice point at x 10");
         let composed = compose_level(&base, &level).unwrap();
-        assert_eq!(composed.elevation[0][0], 0, "the level's ground is lowered by as much");
+        assert_eq!(
+            composed.elevation[0][0], 0,
+            "the level's ground is lowered by as much"
+        );
     }
 
     #[test]
@@ -558,7 +578,12 @@ mod tests {
         assert_eq!(map.roads.len(), 1);
         let xs: Vec<f32> = map.roads[0].points.iter().map(|p| p[0]).collect();
         assert_eq!(xs, vec![-0.5, 9.5], "clipped to the region's tiles");
-        assert!(map.roads[0].points.iter().all(|p| (p[1] - 6.0).abs() < 1e-4));
+        assert!(
+            map.roads[0]
+                .points
+                .iter()
+                .all(|p| (p[1] - 6.0).abs() < 1e-4)
+        );
     }
 
     #[test]
@@ -577,9 +602,17 @@ mod tests {
     #[test]
     fn markers_and_regions_outside_are_errors() {
         let outside = level(Region::new(4, 4, 10, 10), &[(MarkerKind::Goal, 1, 1)]);
-        assert!(compose_level(&base(), &outside).unwrap_err().contains("outside"));
+        assert!(
+            compose_level(&base(), &outside)
+                .unwrap_err()
+                .contains("outside")
+        );
         let tiny = level(Region::new(18, 14, 10, 10), &[]);
-        assert!(compose_level(&base(), &tiny).unwrap_err().contains("too small"));
+        assert!(
+            compose_level(&base(), &tiny)
+                .unwrap_err()
+                .contains("too small")
+        );
     }
 
     #[test]
@@ -589,7 +622,10 @@ mod tests {
             &level(Region::new(4, 4, 10, 10), &[(MarkerKind::Goal, 8, 6)]),
         )
         .unwrap();
-        assert_eq!(map.tiles[2][4], bits(MapFeatures::Floor | MapFeatures::EnemyExit));
+        assert_eq!(
+            map.tiles[2][4],
+            bits(MapFeatures::Floor | MapFeatures::EnemyExit)
+        );
         assert_eq!(map.storeys[2][4], 0);
     }
 
@@ -602,7 +638,11 @@ mod tests {
         whole_level.escape_limit = Some(4);
         whole_level.decorations.retain(|d| d.x > 1);
         let (base, level) = split_level(&whole_level, "campaigns/x/world/world.map");
-        assert_eq!(base.tiles[10][0], wall_bits(), "the base's edge closed again");
+        assert_eq!(
+            base.tiles[10][0],
+            wall_bits(),
+            "the base's edge closed again"
+        );
         assert_eq!(base.tiles[10][10], bits(MapFeatures::Grass));
         assert_eq!(level.markers.len(), 3);
         let again = compose_level(&base, &level).unwrap();

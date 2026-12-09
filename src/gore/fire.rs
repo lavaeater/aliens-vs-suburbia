@@ -161,9 +161,8 @@ pub fn spill_pattern(seed: u32, radius: f32) -> Vec<Puddle> {
     let splashes = 4 + (next() * 3.0) as usize;
     let turn = next() * std::f32::consts::TAU;
     for i in 0..splashes {
-        let angle = turn
-            + i as f32 / splashes as f32 * std::f32::consts::TAU
-            + (next() - 0.5) * 0.9;
+        let angle =
+            turn + i as f32 / splashes as f32 * std::f32::consts::TAU + (next() - 0.5) * 0.9;
         let distance = radius * (0.55 + next() * 0.75);
         puddles.push(Puddle {
             offset: Vec2::from_angle(angle) * distance,
@@ -242,7 +241,9 @@ pub fn spawn_fire_fields(
                     let at = center + Vec3::new(p.offset.x, 0.0, p.offset.y);
                     *i == 0
                         || map_graph.as_ref().is_none_or(|g| {
-                            at.x >= 0.0 && at.z >= 0.0 && g.path_finding_grid.has_vertex(tile_of(at))
+                            at.x >= 0.0
+                                && at.z >= 0.0
+                                && g.path_finding_grid.has_vertex(tile_of(at))
                         })
                 })
                 .map(|(_, p)| p)
@@ -257,7 +258,8 @@ pub fn spawn_fire_fields(
             fx_mw.write(SpawnFx::at(FxKind::FireSplash, center + Vec3::Y * 0.1));
         }
 
-        let mut field = FireField::with_puddles(fire.duration, fire.dps, puddles.clone(), fire.spill);
+        let mut field =
+            FireField::with_puddles(fire.duration, fire.dps, puddles.clone(), fire.spill);
         if let Some(fx) = fx.as_ref() {
             field.flames = puddles
                 .iter()
@@ -266,8 +268,10 @@ pub fn spawn_fire_fields(
                         .spawn((
                             Name::new("Flames"),
                             Particles3d(fx.fire.clone()),
-                            Transform::from_translation(center + Vec3::new(p.offset.x, 0.0, p.offset.y))
-                                .with_scale(Vec3::new(p.radius, 1.0, p.radius)),
+                            Transform::from_translation(
+                                center + Vec3::new(p.offset.x, 0.0, p.offset.y),
+                            )
+                            .with_scale(Vec3::new(p.radius, 1.0, p.radius)),
                         ))
                         .id()
                 })
@@ -299,11 +303,8 @@ pub fn spawn_fire_fields(
                         parent.spawn((
                             Mesh3d(art.pool_mesh.clone()),
                             MeshMaterial3d(art.pool_material.clone()),
-                            Transform::from_xyz(p.offset.x, 0.12, p.offset.y).with_scale(Vec3::new(
-                                p.radius * 1.4,
-                                0.25,
-                                p.radius * 1.4,
-                            )),
+                            Transform::from_xyz(p.offset.x, 0.12, p.offset.y)
+                                .with_scale(Vec3::new(p.radius * 1.4, 0.25, p.radius * 1.4)),
                         ));
                     }
                 }
@@ -338,7 +339,10 @@ pub fn tick_fire_fields(
     mut fields: Query<(Entity, &mut FireField, &mut Transform)>,
     targets: Query<
         (Entity, &Position),
-        (With<Health>, Or<(With<Alien>, With<Player>, With<Neighbour>)>),
+        (
+            With<Health>,
+            Or<(With<Alien>, With<Player>, With<Neighbour>)>,
+        ),
     >,
     mut damage_mw: MessageWriter<ApplyDamage>,
     mut afflict_mw: MessageWriter<Afflict>,
@@ -428,8 +432,8 @@ mod tests {
     use crate::general::components::Health;
     use crate::general::damage::{ApplyDamage, DamageRules, apply_damage};
     use crate::general::systems::map_systems::TileDefinitions;
-    use crate::map::ground::GroundHeight;
     use crate::gore::components::{DamageDealt, DamageKind, GoreBudget};
+    use crate::map::ground::GroundHeight;
     use crate::physics::prelude::Position;
     use bevy::prelude::*;
     use std::time::Duration;
@@ -516,7 +520,11 @@ mod tests {
         for seed in 0..50 {
             let puddles = super::spill_pattern(seed, 2.0);
             assert_eq!(puddles[0].offset, Vec2::ZERO, "the pool is where it broke");
-            assert!((5..=7).contains(&puddles.len()), "{} puddles", puddles.len());
+            assert!(
+                (5..=7).contains(&puddles.len()),
+                "{} puddles",
+                puddles.len()
+            );
             for p in &puddles[1..] {
                 let d = p.offset.length();
                 assert!((1.0..=2.7).contains(&d), "a splash {d} m out");
@@ -539,8 +547,14 @@ mod tests {
             5.0,
             10.0,
             vec![
-                super::Puddle { offset: Vec2::ZERO, radius: 0.5 },
-                super::Puddle { offset: Vec2::new(2.0, 0.0), radius: 0.4 },
+                super::Puddle {
+                    offset: Vec2::ZERO,
+                    radius: 0.5,
+                },
+                super::Puddle {
+                    offset: Vec2::new(2.0, 0.0),
+                    radius: 0.4,
+                },
             ],
             false,
         );

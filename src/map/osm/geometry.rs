@@ -175,7 +175,12 @@ pub fn clip_polyline(points: &[Point], lo: Point, hi: Point) -> Vec<Vec<Point>> 
 /// Every cell whose centre is within `width / 2` of the polyline. The radius never drops
 /// below half a cell's diagonal, so even a thin fence comes out as an unbroken (4-connected)
 /// line of cells that nothing slips through diagonally.
-pub fn stroke_line(points: &[Point], width: f64, grid_w: usize, grid_h: usize) -> Vec<(usize, usize)> {
+pub fn stroke_line(
+    points: &[Point],
+    width: f64,
+    grid_w: usize,
+    grid_h: usize,
+) -> Vec<(usize, usize)> {
     let radius = (width / 2.0).max(std::f64::consts::FRAC_1_SQRT_2);
     let mut cells = Vec::new();
     for pair in points.windows(2) {
@@ -256,21 +261,41 @@ mod tests {
 
     #[test]
     fn tiles_and_lat_lon_come_back_from_the_way_there() {
-        let centre = LatLon { lat: 59.2, lon: 17.75 };
+        let centre = LatLon {
+            lat: 59.2,
+            lon: 17.75,
+        };
         let projection = Projection::new(centre);
-        let frame = Frame { rotation: 0.3, metres_per_tile: 2.0, width: 40, height: 60 };
+        let frame = Frame {
+            rotation: 0.3,
+            metres_per_tile: 2.0,
+            width: 40,
+            height: 60,
+        };
         let start = (12.5, 31.5);
         let back = frame.to_tiles(projection.project(projection.unproject(frame.metres_at(start))));
-        assert!((back.0 - start.0).abs() < 1e-6 && (back.1 - start.1).abs() < 1e-6, "{back:?}");
+        assert!(
+            (back.0 - start.0).abs() < 1e-6 && (back.1 - start.1).abs() < 1e-6,
+            "{back:?}"
+        );
     }
 
     #[test]
     fn projection_is_metres() {
-        let p = Projection::new(LatLon { lat: 59.0, lon: 18.0 });
-        let (x, y) = p.project(LatLon { lat: 59.001, lon: 18.0 });
+        let p = Projection::new(LatLon {
+            lat: 59.0,
+            lon: 18.0,
+        });
+        let (x, y) = p.project(LatLon {
+            lat: 59.001,
+            lon: 18.0,
+        });
         assert!(x.abs() < 1e-9);
         assert!((y - 111.19).abs() < 0.1, "{y}");
-        let (x, _) = p.project(LatLon { lat: 59.0, lon: 18.001 });
+        let (x, _) = p.project(LatLon {
+            lat: 59.0,
+            lon: 18.001,
+        });
         // Shorter east-west at 59 degrees north: cos(59) ~ 0.515.
         assert!((x - 57.27).abs() < 0.1, "{x}");
     }
@@ -302,7 +327,13 @@ mod tests {
 
     #[test]
     fn fill_clips_to_the_grid() {
-        let ring = vec![(-5.0, -5.0), (3.0, -5.0), (3.0, 3.0), (-5.0, 3.0), (-5.0, -5.0)];
+        let ring = vec![
+            (-5.0, -5.0),
+            (3.0, -5.0),
+            (3.0, 3.0),
+            (-5.0, 3.0),
+            (-5.0, -5.0),
+        ];
         assert_eq!(fill_rings(&[ring], 10, 10).len(), 9);
     }
 
@@ -328,7 +359,10 @@ mod tests {
         let turn = |deg: f64| {
             let (s, c) = deg.to_radians().sin_cos();
             let rect = [(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0), (0.0, 0.0)];
-            let pts: Vec<Point> = rect.iter().map(|(x, y)| (x * c - y * s, x * s + y * c)).collect();
+            let pts: Vec<Point> = rect
+                .iter()
+                .map(|(x, y)| (x * c - y * s, x * s + y * c))
+                .collect();
             let edges: Vec<(Point, Point)> = pts.windows(2).map(|w| (w[0], w[1])).collect();
             dominant_rotation(edges).to_degrees()
         };

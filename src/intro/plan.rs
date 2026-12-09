@@ -172,9 +172,10 @@ impl Stretch {
     fn at(&self, f: f32) -> (usize, f32) {
         let want = f.clamp(0.0, 1.0) * self.length();
         let next = self.samples.partition_point(|s| s.0 < want);
-        let (Some(&(d1, s1, t1)), Some(&(d0, s0, t0))) =
-            (self.samples.get(next), self.samples.get(next.saturating_sub(1)))
-        else {
+        let (Some(&(d1, s1, t1)), Some(&(d0, s0, t0))) = (
+            self.samples.get(next),
+            self.samples.get(next.saturating_sub(1)),
+        ) else {
             return self.samples.last().map_or((0, 0.0), |s| (s.1, s.2));
         };
         if d1 <= d0 {
@@ -190,7 +191,13 @@ impl Stretch {
 /// Segment `seg` of the curve through `points` (segment 0 runs from point 1 to point 2;
 /// points 0 and the last are only there for the tangents).
 fn curve_point(points: &[Vec3], seg: usize, t: f32) -> Vec3 {
-    let p = |i: usize| points.get(i).or(points.last()).copied().unwrap_or(Vec3::ZERO);
+    let p = |i: usize| {
+        points
+            .get(i)
+            .or(points.last())
+            .copied()
+            .unwrap_or(Vec3::ZERO)
+    };
     catmull_rom(p(seg), p(seg + 1), p(seg + 2), p(seg + 3), t)
 }
 
@@ -261,13 +268,16 @@ impl FlightPlan {
         let top = clouds_top + OVER_THE_CLOUDS;
         let drop = (top - low_start.y).max(0.0);
         let dive_path = speed * timing.dive;
-        let dive_run = (dive_path * dive_path - drop * drop).max(0.0).sqrt().max(drop * 0.85);
+        let dive_run = (dive_path * dive_path - drop * drop)
+            .max(0.0)
+            .sqrt()
+            .max(drop * 0.85);
         let pull_out = clear(
             low_start - heading * dive_run * 0.2 + Vec3::Y * 18.0,
             LOW_ALTITUDE,
         );
-        let in_cloud = (low_start - heading * dive_run * 0.55)
-            .with_y((clouds_base + clouds_top) * 0.5);
+        let in_cloud =
+            (low_start - heading * dive_run * 0.55).with_y((clouds_base + clouds_top) * 0.5);
         let start = (low_start - heading * dive_run).with_y(top);
 
         let points = vec![
@@ -332,7 +342,8 @@ impl FlightPlan {
         let bob = Vec3::Y * (hovering * 1.3).sin() * 0.25;
         let leave = (t - tm.landed_at() - 0.8).max(0.0);
         // Away along the heading, climbing: speeding up as it goes.
-        let away = self.heading * (3.0 * leave * leave) + Vec3::Y * (1.5 * leave * leave + 2.0 * leave);
+        let away =
+            self.heading * (3.0 * leave * leave) + Vec3::Y * (1.5 * leave * leave + 2.0 * leave);
         self.hover + bob + away
     }
 
@@ -357,7 +368,11 @@ impl FlightPlan {
         let before = self.copter_velocity(t - 0.25).with_y(0.0);
         let after = self.copter_velocity(t + 0.25).with_y(0.0);
         let accel = (after.length() - before.length()) / 0.5;
-        let turn = before.normalize_or_zero().cross(after.normalize_or_zero()).y / 0.5;
+        let turn = before
+            .normalize_or_zero()
+            .cross(after.normalize_or_zero())
+            .y
+            / 0.5;
         let pitch = (-speed * 0.006 - accel * 0.035).clamp(-0.4, 0.3);
         let bank = (turn * speed * 0.02).clamp(-0.5, 0.5);
         Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch) * Quat::from_rotation_z(bank)
@@ -565,7 +580,12 @@ mod tests {
         let p = plan();
         let end = p.shot_at(p.timing.end(), iso());
         let want = p.iso_shot(iso(), HANDOFF_FOV);
-        assert!(end.eye.distance(want.eye) < 0.5, "{} vs {}", end.eye, want.eye);
+        assert!(
+            end.eye.distance(want.eye) < 0.5,
+            "{} vs {}",
+            end.eye,
+            want.eye
+        );
         assert!((end.fov_degrees - HANDOFF_FOV).abs() < 1e-3);
         // Same world height on screen as the orthographic camera.
         let shown = 2.0 * end.eye.distance(end.target) * (end.fov_degrees.to_radians() * 0.5).tan();
@@ -582,7 +602,10 @@ mod tests {
             t += 0.02;
             let here = p.shot_at(t, iso());
             assert!(here.eye.distance(last.eye) < 2.0, "eye jump at {t}");
-            assert!(here.target.distance(last.target) < 2.0, "target jump at {t}");
+            assert!(
+                here.target.distance(last.target) < 2.0,
+                "target jump at {t}"
+            );
             last = here;
         }
     }

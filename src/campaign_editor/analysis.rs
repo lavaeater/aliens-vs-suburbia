@@ -8,9 +8,9 @@ use bevy::prelude::*;
 
 use super::doc::CampaignDoc;
 use super::view::Drag;
+use crate::general::components::map_components::Marker;
 use crate::general::components::map_components::{MapFile, MarkerKind};
 use crate::map::compose::{compose_level, effective_region};
-use crate::general::components::map_components::Marker;
 use crate::map::reach::{
     distances, enemy_passable, inward, perimeter, player_passable, suggest_spawns,
 };
@@ -71,7 +71,8 @@ pub fn analyse(base: &MapFile, level: &MapFile) -> Analysis {
     }
     let classic = level.infestation.is_none();
     if classic && count(MarkerKind::Spawn) == 0 {
-        out.problems.push("No alien spawn (tool 2, or S to suggest)".into());
+        out.problems
+            .push("No alien spawn (tool 2, or S to suggest)".into());
     }
     let goal = level.markers.iter().find(|m| m.kind == MarkerKind::Goal);
     let Some(goal) = goal else {
@@ -96,7 +97,13 @@ pub fn analyse(base: &MapFile, level: &MapFile) -> Analysis {
             MarkerKind::Player => &players,
             MarkerKind::Goal => continue,
         };
-        if reach.get(r).and_then(|row| row.get(c)).copied().flatten().is_none() {
+        if reach
+            .get(r)
+            .and_then(|row| row.get(c))
+            .copied()
+            .flatten()
+            .is_none()
+        {
             out.bad.push((m.x, m.y));
             out.problems.push(match m.kind {
                 MarkerKind::Spawn => format!("Spawn at {}, {} can't reach the goal", m.x, m.y),
@@ -136,8 +143,7 @@ pub fn auto_markers(base: &MapFile, level: &MapFile) -> Result<Vec<Marker>, Stri
     let aliens = distances(&map.tiles, goal, enemy_passable);
     let reaches = |(c, r): (usize, usize)| {
         // An edge tile is a wall until the marker opens it: judge it by the tile inside.
-        inward(c, r, width, height)
-            .is_some_and(|(ic, ir)| aliens[ir][ic].is_some())
+        inward(c, r, width, height).is_some_and(|(ic, ir)| aliens[ir][ic].is_some())
     };
     let mut spawns: Vec<(usize, usize)> = suggest_spawns(&map.tiles, &map.roads, SUGGESTED)
         .into_iter()
@@ -230,7 +236,11 @@ mod tests {
             .bits();
         // A wall down the middle, x = 10.
         let tiles = (0..20)
-            .map(|_| (0..20).map(|x| if x == 10 { wall } else { grass }).collect())
+            .map(|_| {
+                (0..20)
+                    .map(|x| if x == 10 { wall } else { grass })
+                    .collect()
+            })
             .collect();
         MapFile {
             tiles,

@@ -121,11 +121,7 @@ pub fn spawn_fog_banks(
                 Name::new("Fog bank"),
                 FogBank,
                 Particles3d(fog.0.clone()),
-                Transform::from_xyz(
-                    wx,
-                    tile_defs.floor_level + ground.height(wx, wz) + 0.15,
-                    wz,
-                ),
+                Transform::from_xyz(wx, tile_defs.floor_level + ground.height(wx, wz) + 0.15, wz),
                 visibility,
             ));
         }

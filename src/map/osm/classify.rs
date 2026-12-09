@@ -1,8 +1,8 @@
 //! What an OSM feature becomes in a level, from its tags alone. Pure and table-like, so a
 //! rule is easy to find and change.
 
-use crate::general::components::map_components::RoadKind;
 use super::data::Tags;
+use crate::general::components::map_components::RoadKind;
 
 /// For turning a mapped `height` into storeys.
 const METRES_PER_STOREY: f64 = 3.0;
@@ -56,7 +56,9 @@ pub fn classify(tags: &Tags, area: bool) -> Option<Paint> {
     let get = |key: &str| tags.get(key).map(String::as_str);
     let underground = get("tunnel").is_some_and(|v| v != "no")
         || get("location") == Some("underground")
-        || get("layer").and_then(|l| l.parse::<i32>().ok()).is_some_and(|l| l < 0);
+        || get("layer")
+            .and_then(|l| l.parse::<i32>().ok())
+            .is_some_and(|l| l < 0);
 
     if let Some(building) = get("building") {
         // Roofs (carports, petrol station canopies) are walkable underneath.
@@ -82,8 +84,16 @@ pub fn classify(tags: &Tags, area: bool) -> Option<Paint> {
 
     if !area {
         if let Some(railway) = get("railway") {
-            if !underground && matches!(railway, "rail" | "light_rail" | "tram" | "subway" | "narrow_gauge") {
-                return Some(Paint::Strip { ground: Ground::Rock, width: 3.0 });
+            if !underground
+                && matches!(
+                    railway,
+                    "rail" | "light_rail" | "tram" | "subway" | "narrow_gauge"
+                )
+            {
+                return Some(Paint::Strip {
+                    ground: Ground::Rock,
+                    width: 3.0,
+                });
             }
             return None;
         }
@@ -97,7 +107,10 @@ pub fn classify(tags: &Tags, area: bool) -> Option<Paint> {
                 "ditch" | "drain" => 1.0,
                 _ => return None,
             };
-            return Some(Paint::Strip { ground: Ground::Water, width });
+            return Some(Paint::Strip {
+                ground: Ground::Water,
+                width,
+            });
         }
         if let Some(barrier) = get("barrier") {
             return match barrier {
@@ -125,9 +138,11 @@ pub fn classify(tags: &Tags, area: bool) -> Option<Paint> {
 pub fn storeys(tags: &Tags) -> u8 {
     let get = |key: &str| tags.get(key).map(String::as_str);
     let number = |value: &str| value.trim_end_matches('m').trim().parse::<f64>().ok();
-    let mapped = get("building:levels")
-        .and_then(number)
-        .or_else(|| get("height").and_then(number).map(|m| m / METRES_PER_STOREY));
+    let mapped = get("building:levels").and_then(number).or_else(|| {
+        get("height")
+            .and_then(number)
+            .map(|m| m / METRES_PER_STOREY)
+    });
     match mapped {
         Some(levels) if levels >= 0.5 => levels.round().min(9.0) as u8,
         _ => match get("building").unwrap_or_default() {
@@ -169,11 +184,17 @@ fn area_ground(tags: &Tags) -> Option<Ground> {
     {
         return Some(Ground::Water);
     }
-    if matches!(get("natural"), Some("bare_rock" | "scree" | "shingle" | "rock" | "cliff")) {
+    if matches!(
+        get("natural"),
+        Some("bare_rock" | "scree" | "shingle" | "rock" | "cliff")
+    ) {
         return Some(Ground::Rock);
     }
     if matches!(get("natural"), Some("wetland" | "mud" | "sand" | "beach"))
-        || matches!(get("landuse"), Some("construction" | "brownfield" | "landfill" | "quarry"))
+        || matches!(
+            get("landuse"),
+            Some("construction" | "brownfield" | "landfill" | "quarry")
+        )
     {
         return Some(Ground::Mud);
     }
@@ -192,14 +213,25 @@ fn area_ground(tags: &Tags) -> Option<Ground> {
     if matches!(
         get("landuse"),
         Some(
-            "grass" | "meadow" | "recreation_ground" | "village_green" | "allotments" | "farmland"
-                | "forest" | "residential" | "cemetery" | "orchard" | "plant_nursery"
+            "grass"
+                | "meadow"
+                | "recreation_ground"
+                | "village_green"
+                | "allotments"
+                | "farmland"
+                | "forest"
+                | "residential"
+                | "cemetery"
+                | "orchard"
+                | "plant_nursery"
         )
     ) || matches!(
         get("leisure"),
         Some("park" | "garden" | "playground" | "pitch" | "dog_park" | "golf_course")
-    ) || matches!(get("natural"), Some("wood" | "scrub" | "grassland" | "heath"))
-    {
+    ) || matches!(
+        get("natural"),
+        Some("wood" | "scrub" | "grassland" | "heath")
+    ) {
         return Some(Ground::Grass);
     }
     None
@@ -210,16 +242,28 @@ mod tests {
     use super::*;
 
     fn tags(pairs: &[(&str, &str)]) -> Tags {
-        pairs.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect()
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect()
     }
 
     #[test]
     fn buildings() {
-        assert_eq!(classify(&tags(&[("building", "house")]), true), Some(Paint::Building));
-        assert_eq!(classify(&tags(&[("building", "yes")]), true), Some(Paint::Building));
+        assert_eq!(
+            classify(&tags(&[("building", "house")]), true),
+            Some(Paint::Building)
+        );
+        assert_eq!(
+            classify(&tags(&[("building", "yes")]), true),
+            Some(Paint::Building)
+        );
         assert_eq!(classify(&tags(&[("building", "roof")]), true), None);
         assert_eq!(
-            classify(&tags(&[("building", "yes"), ("location", "underground")]), true),
+            classify(
+                &tags(&[("building", "yes"), ("location", "underground")]),
+                true
+            ),
             None
         );
     }
@@ -240,7 +284,10 @@ mod tests {
                 kind: RoadKind::Path
             })
         );
-        assert_eq!(classify(&tags(&[("highway", "service"), ("tunnel", "yes")]), false), None);
+        assert_eq!(
+            classify(&tags(&[("highway", "service"), ("tunnel", "yes")]), false),
+            None
+        );
         assert_eq!(
             classify(&tags(&[("highway", "pedestrian"), ("area", "yes")]), true),
             Some(Paint::Ground(Ground::Floor))
@@ -251,32 +298,65 @@ mod tests {
     #[test]
     fn ground() {
         let ground = |pairs: &[(&str, &str)]| classify(&tags(pairs), true);
-        assert_eq!(ground(&[("natural", "water")]), Some(Paint::Ground(Ground::Water)));
-        assert_eq!(ground(&[("leisure", "park")]), Some(Paint::Ground(Ground::Grass)));
-        assert_eq!(ground(&[("amenity", "parking")]), Some(Paint::Ground(Ground::Floor)));
-        assert_eq!(ground(&[("natural", "bare_rock")]), Some(Paint::Ground(Ground::Rock)));
-        assert_eq!(ground(&[("landuse", "construction")]), Some(Paint::Ground(Ground::Mud)));
+        assert_eq!(
+            ground(&[("natural", "water")]),
+            Some(Paint::Ground(Ground::Water))
+        );
+        assert_eq!(
+            ground(&[("leisure", "park")]),
+            Some(Paint::Ground(Ground::Grass))
+        );
+        assert_eq!(
+            ground(&[("amenity", "parking")]),
+            Some(Paint::Ground(Ground::Floor))
+        );
+        assert_eq!(
+            ground(&[("natural", "bare_rock")]),
+            Some(Paint::Ground(Ground::Rock))
+        );
+        assert_eq!(
+            ground(&[("landuse", "construction")]),
+            Some(Paint::Ground(Ground::Mud))
+        );
         assert_eq!(
             ground(&[("leisure", "pitch"), ("surface", "asphalt")]),
             Some(Paint::Ground(Ground::Floor))
         );
-        assert_eq!(ground(&[("leisure", "pitch")]), Some(Paint::Ground(Ground::Grass)));
+        assert_eq!(
+            ground(&[("leisure", "pitch")]),
+            Some(Paint::Ground(Ground::Grass))
+        );
         assert_eq!(ground(&[("shop", "bakery")]), None);
     }
 
     #[test]
     fn lines_and_points() {
-        assert_eq!(classify(&tags(&[("barrier", "hedge")]), false), Some(Paint::Fence));
-        assert_eq!(classify(&tags(&[("barrier", "wall")]), false), Some(Paint::Wall));
+        assert_eq!(
+            classify(&tags(&[("barrier", "hedge")]), false),
+            Some(Paint::Fence)
+        );
+        assert_eq!(
+            classify(&tags(&[("barrier", "wall")]), false),
+            Some(Paint::Wall)
+        );
         assert_eq!(classify(&tags(&[("barrier", "gate")]), false), None);
-        assert_eq!(classify(&tags(&[("natural", "tree")]), false), Some(Paint::Tree));
+        assert_eq!(
+            classify(&tags(&[("natural", "tree")]), false),
+            Some(Paint::Tree)
+        );
         assert_eq!(
             classify(&tags(&[("waterway", "stream")]), false),
-            Some(Paint::Strip { ground: Ground::Water, width: 2.0 })
+            Some(Paint::Strip {
+                ground: Ground::Water,
+                width: 2.0
+            })
         );
         assert_eq!(
             classify(&tags(&[("railway", "rail")]), false),
-            Some(Paint::Strip { ground: Ground::Rock, width: 3.0 })
+            Some(Paint::Strip {
+                ground: Ground::Rock,
+                width: 3.0
+            })
         );
     }
 }

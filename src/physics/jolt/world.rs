@@ -30,7 +30,11 @@ pub struct JoltWorld {
 impl JoltWorld {
     pub fn new() -> Self {
         let layers = LayerTable::default();
-        Self { world: make_world(&layers), layers, entities: HashMap::default() }
+        Self {
+            world: make_world(&layers),
+            layers,
+            entities: HashMap::default(),
+        }
     }
 
     pub fn entity(&self, body: BodyId) -> Option<Entity> {
@@ -104,7 +108,11 @@ impl BodyParts<'_> {
 }
 
 /// Makes the body; the layer combination must already be in the table.
-pub(super) fn create_body(jolt: &mut JoltWorld, entity: Entity, parts: &BodyParts) -> Option<BodyId> {
+pub(super) fn create_body(
+    jolt: &mut JoltWorld,
+    entity: Entity,
+    parts: &BodyParts,
+) -> Option<BodyId> {
     let layer = jolt.layers.get(parts.layers, parts.moving())?;
     let mut settings = match parts.motion() {
         RigidBody::Static => BodySettings::new_static(),
@@ -138,7 +146,8 @@ pub(super) fn create_body(jolt: &mut JoltWorld, entity: Entity, parts: &BodyPart
         Err(e) if e.to_string().contains(MASS_RULE) => {
             let mass = held_mass(collider.local_size());
             debug!("Jolt: {entity}'s mass is out of range, holding it at {mass} kg");
-            jolt.world.create_body(collider.shape(), &settings.mass(mass))
+            jolt.world
+                .create_body(collider.shape(), &settings.mass(mass))
         }
         made => made,
     };

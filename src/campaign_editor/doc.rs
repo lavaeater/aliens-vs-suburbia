@@ -10,12 +10,12 @@ use std::path::Path;
 
 use bevy::prelude::Resource;
 
+use super::intro::{IntroDoc, IntroWords};
 use crate::assets::paths::{content_ref, disk_path};
 use crate::campaign::{CampaignFile, CampaignLevel, campaign_file};
 use crate::general::components::map_components::{
     ELEVATION_STEP, MapFile, Marker, MarkerKind, Region, TilePlacement,
 };
-use super::intro::{IntroDoc, IntroWords};
 use crate::map::compose::MIN_SIZE;
 use crate::map::text_format;
 
@@ -208,9 +208,7 @@ impl CampaignDoc {
         let status = if base.is_some() {
             format!("Opened {name}: {} level(s) on {base_ref}", levels.len())
         } else {
-            format!(
-                "Opened {name}: no base map. Make one with --split-level from a whole level."
-            )
+            format!("Opened {name}: no base map. Make one with --split-level from a whole level.")
         };
         let mut doc = Self {
             name: name.to_string(),
@@ -271,7 +269,13 @@ impl CampaignDoc {
             levels: self
                 .levels
                 .iter()
-                .map(|l| (l.path.clone(), l.map.clone(), l.intro.as_ref().map(IntroDoc::words)))
+                .map(|l| {
+                    (
+                        l.path.clone(),
+                        l.map.clone(),
+                        l.intro.as_ref().map(IntroDoc::words),
+                    )
+                })
                 .collect(),
             selected: self.selected,
         }
@@ -562,7 +566,13 @@ impl CampaignDoc {
 
     /// Put def `def_path` on tile `(x, y)` of level `index` (base tiles), turned
     /// `rotation_steps` eighths; it replaces whatever was placed there.
-    pub fn place_def(&mut self, index: usize, def_path: &str, (x, y): (i32, i32), rotation_steps: u8) {
+    pub fn place_def(
+        &mut self,
+        index: usize,
+        def_path: &str,
+        (x, y): (i32, i32),
+        rotation_steps: u8,
+    ) {
         let Some(region) = self.region_of(index) else {
             return;
         };
@@ -608,7 +618,10 @@ impl CampaignDoc {
         };
         match super::analysis::auto_markers(base, &level.map) {
             Ok(markers) => {
-                let spawns = markers.iter().filter(|m| m.kind == MarkerKind::Spawn).count();
+                let spawns = markers
+                    .iter()
+                    .filter(|m| m.kind == MarkerKind::Spawn)
+                    .count();
                 if let Some(level) = self.levels.get_mut(index) {
                     level.map.markers = markers;
                 }
@@ -790,7 +803,13 @@ mod tests {
         }
         assert_eq!(doc.levels[i].count(MarkerKind::Player), 4);
         doc.move_marker(i, (13, 13), (14, 14));
-        assert!(doc.levels[i].map.markers.iter().any(|m| m.kind == MarkerKind::Goal && (m.x, m.y) == (14, 14)));
+        assert!(
+            doc.levels[i]
+                .map
+                .markers
+                .iter()
+                .any(|m| m.kind == MarkerKind::Goal && (m.x, m.y) == (14, 14))
+        );
         assert!(doc.remove_marker(i, 14, 14));
         assert_eq!(doc.levels[i].count(MarkerKind::Goal), 0);
     }

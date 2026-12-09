@@ -22,9 +22,9 @@ use bevy::gizmos::config::GizmoConfig;
 use bevy::prelude::*;
 
 pub use components::{
-    AngularDamping, AngularVelocity, Collider, CollidingEntities,
-    CollisionEventsEnabled, CollisionStart, Friction, GravityScale, LinearDamping, LinearVelocity,
-    LockedAxes, Position, RigidBody, Rotation, Sensor, TransformInterpolation,
+    AngularDamping, AngularVelocity, Collider, CollidingEntities, CollisionEventsEnabled,
+    CollisionStart, Friction, GravityScale, LinearDamping, LinearVelocity, LockedAxes, Position,
+    RigidBody, Rotation, Sensor, TransformInterpolation,
 };
 pub use debug::PhysicsGizmos;
 pub use layers::{CollisionLayers, LayerMask, PhysicsLayer};
@@ -42,13 +42,14 @@ pub struct JoltSystems;
 
 pub(super) fn build(app: &mut App) {
     build_core(app);
-    app.add_systems(PostUpdate, debug::draw_colliders).insert_gizmo_config(
-        PhysicsGizmos,
-        GizmoConfig {
-            enabled: false,
-            ..Default::default()
-        },
-    );
+    app.add_systems(PostUpdate, debug::draw_colliders)
+        .insert_gizmo_config(
+            PhysicsGizmos,
+            GizmoConfig {
+                enabled: false,
+                ..Default::default()
+            },
+        );
 }
 
 /// Everything but the debug drawing, which needs Bevy's gizmos (the tests run without them).

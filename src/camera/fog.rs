@@ -26,7 +26,7 @@ pub enum FogLevel {
 }
 
 impl FogLevel {
-    const fn next(self) -> Self {
+    pub const fn next(self) -> Self {
         match self {
             Self::Off => Self::Haze,
             Self::Haze => Self::Thick,
@@ -105,14 +105,6 @@ pub fn aerial_fog(
     })
 }
 
-pub fn cycle_fog(keys: Res<ButtonInput<KeyCode>>, mut level: ResMut<FogLevel>) {
-    let ctrl = keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight]);
-    if ctrl && keys.just_pressed(KeyCode::KeyO) {
-        *level = level.next();
-        info!("fog: {}", level.label());
-    }
-}
-
 /// The fog the scene has before the mood gets at it. `gore::despair` puts it on the
 /// camera, blended with its own dread haze (it owns the camera's `DistanceFog`).
 #[derive(Resource, Debug, Clone, Default)]
@@ -157,9 +149,19 @@ mod tests {
             _ => (f32::NAN, f32::NAN),
         };
         let game = span(fog_for(FogLevel::Haze, LightingPreset::Night, 300.0));
-        let handed = span(aerial_fog(FogLevel::Haze, LightingPreset::Night, 300.0, 1.0));
+        let handed = span(aerial_fog(
+            FogLevel::Haze,
+            LightingPreset::Night,
+            300.0,
+            1.0,
+        ));
         assert!((game.0 - handed.0).abs() < 1e-3 && (game.1 - handed.1).abs() < 1e-3);
-        let flying = span(aerial_fog(FogLevel::Haze, LightingPreset::Night, 300.0, 0.0));
+        let flying = span(aerial_fog(
+            FogLevel::Haze,
+            LightingPreset::Night,
+            300.0,
+            0.0,
+        ));
         assert!(flying.0 > 330.0);
     }
 
@@ -171,4 +173,3 @@ mod tests {
         assert_eq!(FogLevel::Thick.next(), FogLevel::Off);
     }
 }
-

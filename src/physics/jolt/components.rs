@@ -36,10 +36,19 @@ pub enum ColliderKind {
     Cuboid(Vec3),
     Sphere(f32),
     /// Along Y; `half_length` is the half length of the straight part.
-    Capsule { radius: f32, half_length: f32 },
-    Cylinder { radius: f32, half_height: f32 },
+    Capsule {
+        radius: f32,
+        half_length: f32,
+    },
+    Cylinder {
+        radius: f32,
+        half_height: f32,
+    },
     /// Tip up, as Avian's.
-    Cone { radius: f32, half_height: f32 },
+    Cone {
+        radius: f32,
+        half_height: f32,
+    },
     ConvexHull(Arc<Vec<Vec3>>),
     /// A static triangle mesh; what `Collider::heightfield` becomes.
     TriangleMesh {
@@ -81,7 +90,10 @@ impl Collider {
             warn!("collider {kind:?} refused by Jolt ({e}); using a small sphere");
             Shape::new_sphere(0.1).expect("a 10 cm sphere")
         });
-        Self { kind, shape: Arc::new(shape) }
+        Self {
+            kind,
+            shape: Arc::new(shape),
+        }
     }
 
     pub fn cuboid(x: f32, y: f32, z: f32) -> Self {
@@ -119,7 +131,10 @@ impl Collider {
     pub fn convex_hull(points: Vec<Vec3>) -> Option<Self> {
         let kind = ColliderKind::ConvexHull(Arc::new(points));
         let shape = build_shape(&kind).ok()?;
-        Some(Self { kind, shape: Arc::new(shape) })
+        Some(Self {
+            kind,
+            shape: Arc::new(shape),
+        })
     }
 
     /// Avian's (parry's) heightfield, as a static triangle mesh: Jolt's own heightfield is
@@ -133,7 +148,10 @@ impl Collider {
         let columns = heights.first().map_or(0, Vec::len);
         let data: Vec<f32> = heights.into_iter().flatten().collect();
         if rows < 2 || columns < 2 || data.len() != rows * columns {
-            warn!("heightfield of {rows} x {columns} with {} heights; using a small sphere", data.len());
+            warn!(
+                "heightfield of {rows} x {columns} with {} heights; using a small sphere",
+                data.len()
+            );
             return Self::sphere(0.1);
         }
         let step = Vec3::new(
@@ -175,13 +193,18 @@ impl Collider {
         match &self.kind {
             ColliderKind::Cuboid(half) => *half * 2.0,
             ColliderKind::Sphere(r) => Vec3::splat(r * 2.0),
-            ColliderKind::Capsule { radius, half_length } => {
-                Vec3::new(radius * 2.0, (half_length + radius) * 2.0, radius * 2.0)
+            ColliderKind::Capsule {
+                radius,
+                half_length,
+            } => Vec3::new(radius * 2.0, (half_length + radius) * 2.0, radius * 2.0),
+            ColliderKind::Cylinder {
+                radius,
+                half_height,
             }
-            ColliderKind::Cylinder { radius, half_height }
-            | ColliderKind::Cone { radius, half_height } => {
-                Vec3::new(radius * 2.0, half_height * 2.0, radius * 2.0)
-            }
+            | ColliderKind::Cone {
+                radius,
+                half_height,
+            } => Vec3::new(radius * 2.0, half_height * 2.0, radius * 2.0),
             ColliderKind::ConvexHull(points) => bounds(points).1 - bounds(points).0,
             ColliderKind::TriangleMesh { vertices, .. } => bounds(vertices).1 - bounds(vertices).0,
         }
@@ -202,20 +225,32 @@ impl Collider {
                 ColliderKind::Cuboid((*half * scale).max(Vec3::splat(MIN_EXTENT)))
             }
             ColliderKind::Sphere(r) => ColliderKind::Sphere(r * scale.max_element()),
-            ColliderKind::Capsule { radius, half_length } => ColliderKind::Capsule {
+            ColliderKind::Capsule {
+                radius,
+                half_length,
+            } => ColliderKind::Capsule {
                 radius: radius * across,
                 half_length: half_length * scale.y,
             },
-            ColliderKind::Cylinder { radius, half_height } => ColliderKind::Cylinder {
+            ColliderKind::Cylinder {
+                radius,
+                half_height,
+            } => ColliderKind::Cylinder {
                 radius: radius * across,
                 half_height: half_height * scale.y,
             },
-            ColliderKind::Cone { radius, half_height } => ColliderKind::Cone {
+            ColliderKind::Cone {
+                radius,
+                half_height,
+            } => ColliderKind::Cone {
                 radius: radius * across,
                 half_height: half_height * scale.y,
             },
             ColliderKind::ConvexHull(hull) => ColliderKind::ConvexHull(points(hull)),
-            ColliderKind::TriangleMesh { vertices, triangles } => ColliderKind::TriangleMesh {
+            ColliderKind::TriangleMesh {
+                vertices,
+                triangles,
+            } => ColliderKind::TriangleMesh {
                 vertices: points(vertices),
                 triangles: Arc::clone(triangles),
             },
@@ -237,7 +272,9 @@ pub(super) fn bounds(points: &[Vec3]) -> (Vec3, Vec3) {
     if points.is_empty() {
         return (Vec3::ZERO, Vec3::ZERO);
     }
-    points.iter().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(*p), hi.max(*p)))
+    points.iter().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| {
+        (lo.min(*p), hi.max(*p))
+    })
 }
 
 /// `triangle` in the order that makes it face up (counter-clockwise seen from above).
@@ -256,24 +293,37 @@ fn build_shape(kind: &ColliderKind) -> Result<Shape, oxijolt::ShapeError> {
             Shape::new_box_with_convex_radius((*half).into(), convex_radius(half.min_element()))
         }
         ColliderKind::Sphere(r) => Shape::new_sphere(*r),
-        ColliderKind::Capsule { radius, half_length } => Shape::new_capsule(*half_length, *radius),
-        ColliderKind::Cylinder { radius, half_height } => Shape::new_cylinder_with_convex_radius(
+        ColliderKind::Capsule {
+            radius,
+            half_length,
+        } => Shape::new_capsule(*half_length, *radius),
+        ColliderKind::Cylinder {
+            radius,
+            half_height,
+        } => Shape::new_cylinder_with_convex_radius(
             *half_height,
             *radius,
             convex_radius(radius.min(*half_height)),
         ),
-        ColliderKind::Cone { radius, half_height } => {
-            Shape::new_tapered_cylinder(*half_height, 0.0, *radius)
-        }
+        ColliderKind::Cone {
+            radius,
+            half_height,
+        } => Shape::new_tapered_cylinder(*half_height, 0.0, *radius),
         ColliderKind::ConvexHull(points) => {
             let points: Vec<oxijolt::Vec3> = points.iter().map(|&p| p.into()).collect();
             Shape::new_convex_hull(&points)
         }
-        ColliderKind::TriangleMesh { vertices, triangles } => {
+        ColliderKind::TriangleMesh {
+            vertices,
+            triangles,
+        } => {
             let vertices: Vec<oxijolt::Vec3> = vertices.iter().map(|&p| p.into()).collect();
             let (shape, dropped) = Shape::new_mesh(&vertices, triangles)?;
             if !dropped.indices().is_empty() {
-                debug!("triangle mesh: Jolt dropped {} degenerate triangles", dropped.indices().len());
+                debug!(
+                    "triangle mesh: Jolt dropped {} degenerate triangles",
+                    dropped.indices().len()
+                );
             }
             Ok(shape)
         }
@@ -408,7 +458,10 @@ impl Friction {
     pub const DEFAULT: Self = Self::new(0.5);
 
     pub const fn new(coefficient: f32) -> Self {
-        Self { dynamic_coefficient: coefficient, static_coefficient: coefficient }
+        Self {
+            dynamic_coefficient: coefficient,
+            static_coefficient: coefficient,
+        }
     }
 }
 

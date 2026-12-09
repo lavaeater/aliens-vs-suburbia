@@ -1,8 +1,8 @@
 //! The step and everything around it, in `FixedPostUpdate` (where Avian steps):
 //! make new bodies -> push the game's writes -> step -> contacts -> pull the poses back.
 
-use bevy::platform::collections::HashSet;
 use bevy::ecs::query::QueryData;
+use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 use bevy::transform::helper::TransformHelper;
 use oxijolt::{Activation, BodyPose, ContactEvent};
@@ -61,7 +61,9 @@ pub(super) fn seed_pose(
     add: On<Add<Collider>>,
     mut poses: Query<(&Transform, &mut Position, &mut Rotation), Without<ChildOf>>,
 ) {
-    let Ok((transform, mut position, mut rotation)) = poses.get_mut(add.entity) else { return };
+    let Ok((transform, mut position, mut rotation)) = poses.get_mut(add.entity) else {
+        return;
+    };
     if position.0 == Vec3::ZERO && rotation.0 == Quat::IDENTITY {
         position.0 = transform.translation;
         rotation.0 = transform.rotation;
@@ -85,7 +87,9 @@ pub(super) fn create_bodies(
     }
     let mut rebuild = false;
     for entity in &fresh {
-        let Ok(mut body) = bodies.get_mut(entity) else { continue };
+        let Ok(mut body) = bodies.get_mut(entity) else {
+            continue;
+        };
         if body.position.0 == Vec3::ZERO
             && body.rotation.0 == Quat::IDENTITY
             && let Ok(global) = helper.compute_global_transform(entity)
@@ -102,7 +106,9 @@ pub(super) fn create_bodies(
         jolt.rebuild();
         touching.after_rebuild();
         for entity in &existing {
-            let Ok(body) = bodies.get_mut(entity) else { continue };
+            let Ok(body) = bodies.get_mut(entity) else {
+                continue;
+            };
             let scale = global_scale(&helper, entity);
             if let Some(id) = create_body(&mut jolt, entity, &parts(&body, scale)) {
                 commands.entity(entity).insert(JoltBody(id));
@@ -110,7 +116,9 @@ pub(super) fn create_bodies(
         }
     }
     for entity in &fresh {
-        let Ok(body) = bodies.get_mut(entity) else { continue };
+        let Ok(body) = bodies.get_mut(entity) else {
+            continue;
+        };
         let scale = global_scale(&helper, entity);
         if let Some(id) = create_body(&mut jolt, entity, &parts(&body, scale)) {
             commands.entity(entity).insert(JoltBody(id));
@@ -137,7 +145,9 @@ pub(super) fn remove_body(
     mut removed: ResMut<Removed>,
     mut commands: Commands,
 ) {
-    let Ok(&JoltBody(id)) = bodies.get(remove.entity) else { return };
+    let Ok(&JoltBody(id)) = bodies.get(remove.entity) else {
+        return;
+    };
     if jolt.entities.remove(&id).is_some() {
         let _ = jolt.world.remove_body(id);
     }
@@ -180,7 +190,9 @@ pub(super) fn push_changes(
         if position.is_added() {
             continue;
         }
-        let Ok(mut body) = jolt.world.body_mut(id) else { continue };
+        let Ok(mut body) = jolt.world.body_mut(id) else {
+            continue;
+        };
         let _ = body.set_position_and_rotation(
             position.0.into(),
             rotation.0.normalize().into(),
@@ -192,7 +204,9 @@ pub(super) fn push_changes(
         }
     }
     for (&JoltBody(id), linear, angular) in &pushed {
-        let Ok(mut body) = jolt.world.body_mut(id) else { continue };
+        let Ok(mut body) = jolt.world.body_mut(id) else {
+            continue;
+        };
         if body.motion_type() == oxijolt::MotionType::Static {
             continue;
         }
@@ -267,7 +281,9 @@ pub(super) fn contacts(
     let events = jolt.world.take_events();
     for event in events.contacts {
         let pair = event.pair();
-        let (Some(a), Some(b)) = (jolt.entity(pair.body1), jolt.entity(pair.body2)) else { continue };
+        let (Some(a), Some(b)) = (jolt.entity(pair.body1), jolt.entity(pair.body2)) else {
+            continue;
+        };
         let k = key(a, b);
         match event {
             ContactEvent::Added { .. } => {
@@ -324,8 +340,12 @@ pub(super) fn contacts(
 
     if !removed.0.is_empty() {
         let gone: HashSet<Entity> = removed.0.drain(..).collect();
-        touching.pairs.retain(|(a, b)| !gone.contains(a) && !gone.contains(b));
-        touching.unsure.retain(|(a, b)| !gone.contains(a) && !gone.contains(b));
+        touching
+            .pairs
+            .retain(|(a, b)| !gone.contains(a) && !gone.contains(b));
+        touching
+            .unsure
+            .retain(|(a, b)| !gone.contains(a) && !gone.contains(b));
         for mut set in &mut colliding {
             set.0.retain(|e| !gone.contains(e));
         }
@@ -341,7 +361,9 @@ pub(super) fn pull_poses(
 ) {
     jolt.world.active_body_poses_into(&mut poses);
     for pose in &*poses {
-        let Some(entity) = jolt.entity(pose.id) else { continue };
+        let Some(entity) = jolt.entity(pose.id) else {
+            continue;
+        };
         let Ok((mut position, mut rotation, linear, angular, transform, parented)) =
             bodies.get_mut(entity)
         else {

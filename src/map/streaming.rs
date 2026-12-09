@@ -26,10 +26,11 @@ use crate::general::events::map_events::LoadMap;
 use crate::general::systems::map_systems::TileDefinitions;
 use crate::loot::bags::{self, PlannedBag, StreamedBag};
 use crate::map::floor_mesh::{TerrainColor, build_floors};
-use crate::map::road_mesh::{RoadLayer, build_roads};
 use crate::map::ground::{GroundHeight, Hills};
-use crate::map::map_lights::{Fixtures, LightPlan, plan_lights, spawn_light};
+use crate::map::map_lights::{Fixtures, LampStyle, LightPlan, plan_lights, spawn_light};
+use crate::map::road_mesh::{RoadLayer, build_roads};
 use crate::map::walls::{WallKind, padded_tiles, plan_walls};
+use crate::retro::mode::OccludesOutlines;
 use crate::settings::resources::GameSettings;
 
 /// A chunk's edge, in tiles.
@@ -275,10 +276,25 @@ pub fn spawn_scenery(
     materials: &mut Assets<StandardMaterial>,
 ) {
     let mut planned: HashMap<Chunk, ChunkPlan> = HashMap::new();
-    plan_decorations(&map, tile_defs, ground, player_unit, asset_server, &mut planned);
+    plan_decorations(
+        &map,
+        tile_defs,
+        ground,
+        player_unit,
+        asset_server,
+        &mut planned,
+    );
     let tiles = padded_tiles(&map);
     let load = LoadMap { map };
-    plan_surfaces(&load, &tiles, tile_defs, ground, &mut planned, meshes, materials);
+    plan_surfaces(
+        &load,
+        &tiles,
+        tile_defs,
+        ground,
+        &mut planned,
+        meshes,
+        materials,
+    );
     commands.entity(root).with_children(|parent| {
         for plan in planned.values() {
             for surface in &plan.surfaces {
@@ -383,13 +399,13 @@ fn spawn_surface(parent: &mut ChildSpawnerCommands, surface: &Surface) -> Entity
             spawned.insert((Name::from("Road"), NotShadowCaster));
         }
         SurfaceKind::Wall(WallKind::Solid) => {
-            spawned.insert(Name::from(WallKind::Solid.label()));
+            spawned.insert((Name::from(WallKind::Solid.label()), OccludesOutlines));
         }
         SurfaceKind::Wall(kind) => {
             spawned.insert((Name::from(kind.label()), NotShadowCaster));
         }
         SurfaceKind::Houses => {
-            spawned.insert(Name::from("Houses"));
+            spawned.insert((Name::from("Houses"), OccludesOutlines));
         }
     }
     spawned.id()
@@ -492,7 +508,29 @@ fn camera_view(
     ])
 }
 
+/// The lamp style changed: retire every live chunk, so `stream_map_chunks` brings them
+/// back with the new fixtures over the next frames.
+pub fn restream_on_lamp_change(
+    lamps: Res<LampStyle>,
+    mut stream: ResMut<MapStream>,
+    mut commands: Commands,
+    bags_left: Query<&StreamedBag>,
+) {
+    if lamps.is_added() || !lamps.is_changed() {
+        return;
+    }
+    let left: HashSet<StreamedBag> = bags_left.iter().copied().collect();
+    let stream = &mut *stream;
+    for (chunk, root) in stream.live.drain() {
+        commands.entity(root).try_despawn();
+        if let Some(plan) = stream.planned.get_mut(&chunk) {
+            forget_taken_bags(&mut plan.bags, chunk, &left);
+        }
+    }
+}
+
 /// Bring the chunks around the camera to life and retire the ones it has left.
+#[allow(clippy::too_many_arguments)]
 pub fn stream_map_chunks(
     mut stream: ResMut<MapStream>,
     mut commands: Commands,
@@ -501,6 +539,7 @@ pub fn stream_map_chunks(
     bags_left: Query<&StreamedBag>,
     tile_defs: Res<TileDefinitions>,
     ground: Res<GroundHeight>,
+    lamps: Option<Res<LampStyle>>,
 ) {
     if stream.planned.is_empty() {
         return;
@@ -510,7 +549,8 @@ pub fn stream_map_chunks(
         .map_or((View::EVERYTHING, Vec2::ZERO), |(camera, at)| {
             let under = at.translation().xz() / tile_defs.tile_width;
             let reach = View::around(under, MAX_VIEW_REACH);
-            let view = camera_view(camera, at, &tile_defs, &ground).map_or(reach, |v| v.clipped_to(reach));
+            let view =
+                camera_view(camera, at, &tile_defs, &ground).map_or(reach, |v| v.clipped_to(reach));
             (view, under)
         });
 
@@ -533,6 +573,7 @@ pub fn stream_map_chunks(
     let Some(fixtures) = &stream.fixtures else {
         return;
     };
+    let lamps = lamps.map_or_else(LampStyle::default, |l| *l);
     for chunk in arriving.into_iter().take(CHUNKS_PER_FRAME) {
         let Some(plan) = stream.planned.get(&chunk) else {
             continue;
@@ -564,7 +605,16 @@ pub fn stream_map_chunks(
                 for (light, seed) in &plan.lights {
                     let (x, z) = (tw * light.tile.0 as f32, tw * light.tile.1 as f32);
                     let at = Vec3::new(x, tile_defs.floor_level + ground.height(x, z), z);
-                    spawn_light(parent, &mut materials, fixtures, light.kind, at, tw, *seed);
+                    spawn_light(
+                        parent,
+                        &mut materials,
+                        fixtures,
+                        lamps,
+                        light.kind,
+                        at,
+                        tw,
+                        *seed,
+                    );
                 }
                 for (id, bag) in plan.bags.iter().enumerate() {
                     let id = StreamedBag { chunk, id };

@@ -51,10 +51,15 @@ pub(super) fn capture(mut eased: Query<(&Transform, &mut TransformEasing)>) {
 
 /// After the fixed loop, every frame: between start and end by how far into the next tick the
 /// frame is.
-pub(super) fn ease(time: Res<Time<Fixed>>, mut eased: Query<(&mut Transform, &mut TransformEasing)>) {
+pub(super) fn ease(
+    time: Res<Time<Fixed>>,
+    mut eased: Query<(&mut Transform, &mut TransformEasing)>,
+) {
     let alpha = time.overstep_fraction();
     for (mut t, mut e) in &mut eased {
-        let (Some(start), Some(end)) = (e.start, e.end) else { continue };
+        let (Some(start), Some(end)) = (e.start, e.end) else {
+            continue;
+        };
         let now = Pose::of(&t);
         // Moved by someone else since the last write (or the last tick): theirs to keep.
         if e.written.is_some_and(|w| w != now) || (e.written.is_none() && now != end) {

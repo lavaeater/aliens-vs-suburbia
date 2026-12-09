@@ -4,10 +4,10 @@ use crate::ai::components::move_towards_goal_components::MoveTowardsGoalData;
 use crate::animation::animation_plugin::{AnimationKey, CurrentAnimationKey};
 use crate::control::components::{CharacterControl, KinematicMovement};
 use crate::general::components::{Attack, CollisionLayer, Health, HittableTarget, TouchDamage};
-use crate::player::systems::spawn_players::FixSceneTransform;
 use crate::physics::prelude::{
     AngularDamping, Collider, CollisionLayers, Friction, LinearDamping, LockedAxes, RigidBody,
 };
+use crate::player::systems::spawn_players::FixSceneTransform;
 use bevy::math::{EulerRot, Quat};
 use bevy::prelude::*;
 use bevy::reflect::Reflect;

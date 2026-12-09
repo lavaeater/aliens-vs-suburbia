@@ -71,13 +71,19 @@ pub struct CollisionLayers {
 
 impl Default for CollisionLayers {
     fn default() -> Self {
-        Self { memberships: LayerMask(1), filters: LayerMask::ALL }
+        Self {
+            memberships: LayerMask(1),
+            filters: LayerMask::ALL,
+        }
     }
 }
 
 impl CollisionLayers {
     pub fn new(memberships: impl Into<LayerMask>, filters: impl Into<LayerMask>) -> Self {
-        Self { memberships: memberships.into(), filters: filters.into() }
+        Self {
+            memberships: memberships.into(),
+            filters: filters.into(),
+        }
     }
 
     /// Avian's rule: each side's memberships meet the other side's filters.
@@ -125,7 +131,11 @@ impl LayerTable {
             .entries
             .iter()
             .map(|&(l, moving)| {
-                (table.add_object_layer(if moving { MOVING } else { NON_MOVING }), l, moving)
+                (
+                    table.add_object_layer(if moving { MOVING } else { NON_MOVING }),
+                    l,
+                    moving,
+                )
             })
             .collect();
         for (i, &(id_a, a, a_moving)) in layers.iter().enumerate() {
@@ -207,7 +217,10 @@ mod tests {
         let mut table = LayerTable::default();
         table.learn(CollisionLayers::new([Layer::Floor], LayerMask::ALL), false);
         table.learn(CollisionLayers::new([Layer::Alien], LayerMask::ALL), true);
-        assert_eq!(table.seen_by(LayerMask::from([Layer::Alien])), [ObjectLayer::new(1)]);
+        assert_eq!(
+            table.seen_by(LayerMask::from([Layer::Alien])),
+            [ObjectLayer::new(1)]
+        );
         assert!(table.seen_by(LayerMask::NONE).is_empty());
     }
 }

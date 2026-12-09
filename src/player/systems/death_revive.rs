@@ -484,13 +484,16 @@ mod tests {
         let player = app.world_mut().spawn(Player).id();
         app.update();
         app.world_mut().despawn(player);
-        app.world_mut().resource_mut::<RespawnQueue>().pending.push(Respawning {
-            slot: 0,
-            lives_left: 1,
-            timer: Timer::from_seconds(1.0, TimerMode::Once),
-            death_position: Vec3::ZERO,
-            anchor: None,
-        });
+        app.world_mut()
+            .resource_mut::<RespawnQueue>()
+            .pending
+            .push(Respawning {
+                slot: 0,
+                lives_left: 1,
+                timer: Timer::from_seconds(1.0, TimerMode::Once),
+                death_position: Vec3::ZERO,
+                anchor: None,
+            });
         app.update();
         assert!(matches!(level_state(&app), LevelState::InProgress));
     }
@@ -505,7 +508,10 @@ mod tests {
             .world_mut()
             .spawn((
                 Player,
-                Health { health: 0, max_health: 100 },
+                Health {
+                    health: 0,
+                    max_health: 100,
+                },
                 LinearVelocity(Vec3::X),
             ))
             .id();

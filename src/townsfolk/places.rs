@@ -46,7 +46,12 @@ pub fn find_places(map: &MapFile) -> Places {
             && !open(map.tiles[y][x])
     };
     let mut doors: Vec<(usize, usize)> = Vec::new();
-    let inner_rows = map.tiles.iter().enumerate().skip(1).take(height.saturating_sub(2));
+    let inner_rows = map
+        .tiles
+        .iter()
+        .enumerate()
+        .skip(1)
+        .take(height.saturating_sub(2));
     for (y, row) in inner_rows {
         for (x, &tile) in row.iter().enumerate().skip(1).take(width.saturating_sub(2)) {
             if !open(tile) {
@@ -68,13 +73,21 @@ pub fn find_places(map: &MapFile) -> Places {
             let length = ((bx - ax).powi(2) + (by - ay).powi(2)).sqrt();
             let steps = (length / STREET_STEP).floor() as usize;
             for i in 0..=steps {
-                let t = if steps == 0 { 0.0 } else { i as f32 / steps as f32 };
+                let t = if steps == 0 {
+                    0.0
+                } else {
+                    i as f32 / steps as f32
+                };
                 let (x, y) = ((ax + (bx - ax) * t).round(), (ay + (by - ay) * t).round());
                 if x < 1.0 || y < 1.0 {
                     continue;
                 }
                 let (x, y) = (x as usize, y as usize);
-                if map.tiles.get(y).and_then(|r| r.get(x)).is_some_and(|&t| open(t))
+                if map
+                    .tiles
+                    .get(y)
+                    .and_then(|r| r.get(x))
+                    .is_some_and(|&t| open(t))
                     && far_from_all(&streets, (x, y), 4)
                 {
                     streets.push((x, y));
@@ -168,10 +181,16 @@ mod tests {
             | MapFeatures::ImpassableForPlayers
             | MapFeatures::ImpassableForEnemies)
             .bits();
-        let in_house = |x: usize, y: usize| (4..7).contains(&y) && ((4..7).contains(&x) || (20..23).contains(&x));
+        let in_house = |x: usize, y: usize| {
+            (4..7).contains(&y) && ((4..7).contains(&x) || (20..23).contains(&x))
+        };
         MapFile {
             tiles: (0..20)
-                .map(|y| (0..30).map(|x| if in_house(x, y) { wall } else { grass }).collect())
+                .map(|y| {
+                    (0..30)
+                        .map(|x| if in_house(x, y) { wall } else { grass })
+                        .collect()
+                })
                 .collect(),
             storeys: (0..20)
                 .map(|y| (0..30).map(|x| u8::from(in_house(x, y))).collect())
@@ -205,7 +224,10 @@ mod tests {
         let from = places.doors[0];
         let errand = pick_errand(&places, from, 40, 12345).expect("somewhere");
         assert_ne!(errand, from);
-        assert!(pick_errand(&places, from, 1, 1).is_none(), "nothing that close");
+        assert!(
+            pick_errand(&places, from, 1, 1).is_none(),
+            "nothing that close"
+        );
         assert!(pick_homes(&Places::default(), 3, 1).is_empty());
     }
 

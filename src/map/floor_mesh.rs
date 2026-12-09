@@ -94,7 +94,8 @@ impl FloorMesh {
             self.positions.push([x, y + height, z]);
             let normal = ground.normal(x, z);
             self.normals.push(normal.to_array());
-            self.colors.push(ground_shade(normal, height, ground.range()));
+            self.colors
+                .push(ground_shade(normal, height, ground.range()));
         }
         self.uvs
             .extend_from_slice(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
@@ -109,7 +110,8 @@ impl FloorMesh {
         self.positions.push([x, lift + height, z]);
         let normal = ground.normal(x, z);
         self.normals.push(normal.to_array());
-        self.colors.push(ground_shade(normal, height, ground.range()));
+        self.colors
+            .push(ground_shade(normal, height, ground.range()));
         self.uvs.push([x, z]);
         index
     }
@@ -225,7 +227,11 @@ mod tests {
         assert!((middle - 1.0).abs() < 1e-6);
         assert!((low - (1.0 - ALTITUDE_CONTRAST)).abs() < 1e-6);
         assert!((high - (1.0 + ALTITUDE_CONTRAST)).abs() < 1e-6);
-        assert_eq!(ground_shade(Vec3::Y, 3.0, (0.0, 0.0)), [1.0; 4], "flat: no tint");
+        assert_eq!(
+            ground_shade(Vec3::Y, 3.0, (0.0, 0.0)),
+            [1.0; 4],
+            "flat: no tint"
+        );
     }
 
     #[test]

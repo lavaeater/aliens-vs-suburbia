@@ -32,6 +32,8 @@ use crate::map::road_mesh::half_width;
 use crate::map::walls::padded_tiles;
 use crate::map::{BitFlags, MapFeatures};
 use crate::player::components::Player;
+use crate::retro::LookMode;
+use crate::retro::wash::WashLook;
 
 /// Mask cells per tile, along each side.
 const CELLS_PER_TILE: usize = 2;
@@ -67,17 +69,52 @@ pub fn lawn_style() -> GrassStyle {
             translucency: 0.6,
             ..GrassStyle::LAWN.blade
         },
-        density: 800.0,
+        density: 200.0,
         ..GrassStyle::LAWN
     }
 }
 
+/// The lawn drawn flat (the Wash look, `WashLook::flat_grass`): one light green, toon
+/// shaded in two bands so the shadow side is a darker green, no sheen, no glow from
+/// behind and hardly any darker roots.
+pub fn flat_lawn_style() -> GrassStyle {
+    let lawn = lawn_style();
+    GrassStyle {
+        blade: GrassBlade {
+            root_color: Color::srgb(0.36, 0.62, 0.26),
+            tip_color: Color::srgb(0.42, 0.7, 0.3),
+            root_occlusion: 0.1,
+            translucency: 0.0,
+            specular: 0.0,
+            ..lawn.blade
+        },
+        toon_bands: 2,
+        ..lawn
+    }
+}
+
+/// Which lawn the current look wants.
+fn lawn_for(mode: LookMode, wash: &WashLook) -> GrassStyle {
+    if mode == LookMode::Wash && wash.flat_grass {
+        flat_lawn_style()
+    } else {
+        lawn_style()
+    }
+}
+
+/// The style every field of the level shares, rewritten when the look changes.
+#[derive(Resource)]
+struct LawnStyle(Handle<GrassStyle>);
+
 /// Whether grass grows on a tile: grass, no other terrain over it, nothing blocking it.
 pub fn is_lawn(tile: u64) -> bool {
     let flags = BitFlags::<MapFeatures>::from_bits_truncate(tile);
-    let other_ground = MapFeatures::Water | MapFeatures::Mud | MapFeatures::Snow | MapFeatures::Rock;
+    let other_ground =
+        MapFeatures::Water | MapFeatures::Mud | MapFeatures::Snow | MapFeatures::Rock;
     let blocked = MapFeatures::ImpassableForPlayers | MapFeatures::ImpassableForEnemies;
-    flags.contains(MapFeatures::Grass) && !flags.intersects(other_ground) && !flags.intersects(blocked)
+    flags.contains(MapFeatures::Grass)
+        && !flags.intersects(other_ground)
+        && !flags.intersects(blocked)
 }
 
 /// Where the lawn is, over the padded grid, [`CELLS_PER_TILE`] cells a tile side. Tile
@@ -182,8 +219,14 @@ impl LawnMask {
             let first = ((v + self.tile() / 2.0) / cell).floor().max(0.0) as usize;
             first.min(n)
         };
-        let (x0, x1) = (span(lo.x, self.cols), (span(hi.x, self.cols) + 1).min(self.cols));
-        let (y0, y1) = (span(lo.y, self.rows), (span(hi.y, self.rows) + 1).min(self.rows));
+        let (x0, x1) = (
+            span(lo.x, self.cols),
+            (span(hi.x, self.cols) + 1).min(self.cols),
+        );
+        let (y0, y1) = (
+            span(lo.y, self.rows),
+            (span(hi.y, self.rows) + 1).min(self.rows),
+        );
         for y in y0..y1 {
             for x in x0..x1 {
                 if to_segment(self.centre(x, y), a, b) <= reach
@@ -226,7 +269,11 @@ impl LawnMask {
 
 /// How many bands a level with ground `range` gets: one when flat.
 pub fn band_count(range: (f32, f32)) -> usize {
-    if range.1 - range.0 > f32::EPSILON { BANDS } else { 1 }
+    if range.1 - range.0 > f32::EPSILON {
+        BANDS
+    } else {
+        1
+    }
 }
 
 /// The band of `height`, `0..bands`.
@@ -268,11 +315,18 @@ impl Plugin for LawnGrassPlugin {
                 Update,
                 (
                     plant_grass.after(crate::map::streaming::plan_map_stream),
-                    toggle_grass,
                     show_grass,
                 )
                     .chain()
                     .run_if(in_state(GameState::InGame)),
+            )
+            .add_systems(
+                Update,
+                restyle_lawn
+                    .run_if(resource_exists::<LawnStyle>)
+                    .run_if(resource_exists::<LookMode>)
+                    .run_if(resource_exists::<WashLook>)
+                    .run_if(resource_changed::<LookMode>.or_else(resource_changed::<WashLook>)),
             );
     }
 }
@@ -285,15 +339,21 @@ fn grass_camera(add: On<Add<GameCamera>>, mut commands: Commands) {
 }
 
 fn tread<T: Component>(add: On<Add<T>>, mut commands: Commands) {
-    commands.entity(add.event().entity).try_insert(GrassInteractor {
-        radius: FOOT_RADIUS,
-        strength: FOOT_STRENGTH,
-        ..default()
-    });
+    commands
+        .entity(add.event().entity)
+        .try_insert(GrassInteractor {
+            radius: FOOT_RADIUS,
+            strength: FOOT_STRENGTH,
+            ..default()
+        });
 }
 
 fn visibility(on: GrassOn) -> Visibility {
-    if on.0 { Visibility::Inherited } else { Visibility::Hidden }
+    if on.0 {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    }
 }
 
 /// Plant a level's grass when its map loads (the old fields go with the old map).
@@ -305,6 +365,8 @@ fn plant_grass(
     ground: Res<GroundHeight>,
     tile_defs: Res<TileDefinitions>,
     on: Res<GrassOn>,
+    mode: Option<Res<LookMode>>,
+    wash: Option<Res<WashLook>>,
     mut styles: ResMut<Assets<GrassStyle>>,
     mut images: ResMut<Assets<Image>>,
 ) {
@@ -327,7 +389,11 @@ fn plant_grass(
                 *n += 1;
             }
         }
-        let style = styles.add(lawn_style());
+        let style = styles.add(lawn_for(
+            mode.as_deref().copied().unwrap_or_default(),
+            &wash.as_deref().copied().unwrap_or_default(),
+        ));
+        commands.insert_resource(LawnStyle(style.clone()));
         let cell = tile / CELLS_PER_TILE as f32;
         let mut ground_image: Option<GrassGround> = None;
         let mut fields = 0;
@@ -348,7 +414,9 @@ fn plant_grass(
             let field = field.with_density_from_fn(&mut images, cell, |p| {
                 let world = centre + p;
                 let here = ground.height(world.x, world.y);
-                f32::from(u8::from(mask.at(world) && band_of(here, range, bands) == band))
+                f32::from(u8::from(
+                    mask.at(world) && band_of(here, range, bands) == band,
+                ))
             });
             let tint = band_tint(band, range, bands);
             commands.spawn((
@@ -373,11 +441,15 @@ fn plant_grass(
     }
 }
 
-fn toggle_grass(keys: Res<ButtonInput<KeyCode>>, mut on: ResMut<GrassOn>) {
-    let ctrl = keys.any_pressed([KeyCode::ControlLeft, KeyCode::ControlRight]);
-    if ctrl && keys.just_pressed(KeyCode::KeyY) {
-        on.0 = !on.0;
-        info!("grass: {}", if on.0 { "on" } else { "off" });
+fn restyle_lawn(
+    lawn: Res<LawnStyle>,
+    mode: Res<LookMode>,
+    wash: Res<WashLook>,
+    mut styles: ResMut<Assets<GrassStyle>>,
+) {
+    let want = lawn_for(*mode, &wash);
+    if let Some(mut style) = styles.get_mut(&lawn.0) {
+        *style = want;
     }
 }
 
@@ -405,14 +477,20 @@ mod tests {
         assert!(!is_lawn(bits(MapFeatures::Floor)));
         assert!(!is_lawn(bits(MapFeatures::Grass | MapFeatures::Water)));
         assert!(!is_lawn(bits(MapFeatures::Grass | MapFeatures::Rock)));
-        assert!(!is_lawn(bits(MapFeatures::Grass | MapFeatures::ImpassableForPlayers)));
+        assert!(!is_lawn(bits(
+            MapFeatures::Grass | MapFeatures::ImpassableForPlayers
+        )));
         assert!(!is_lawn(bits(MapFeatures::Nothing)));
     }
 
     /// 10 x 6 of lawn, a wall at map (2, 2), a street along map row 4.
     fn mask() -> LawnMask {
         let grass = bits(MapFeatures::Grass);
-        let wall = bits(MapFeatures::Grass | MapFeatures::ImpassableForPlayers | MapFeatures::ImpassableForEnemies);
+        let wall = bits(
+            MapFeatures::Grass
+                | MapFeatures::ImpassableForPlayers
+                | MapFeatures::ImpassableForEnemies,
+        );
         let mut tiles = vec![vec![grass; 12]; 8];
         if let Some(t) = tiles.get_mut(3).and_then(|row| row.get_mut(3)) {
             *t = wall; // map (2, 2), padded (3, 3)

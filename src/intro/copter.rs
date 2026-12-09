@@ -269,7 +269,8 @@ fn stand_in(
                 "Strut",
                 Cuboid::new(0.07, 0.6, 0.07).into(),
                 &dark,
-                Transform::from_xyz(0.7 * side, -1.0, z).with_rotation(Quat::from_rotation_z(0.3 * side)),
+                Transform::from_xyz(0.7 * side, -1.0, z)
+                    .with_rotation(Quat::from_rotation_z(0.3 * side)),
             );
         }
     }
@@ -380,7 +381,10 @@ pub fn find_rotor_hubs(
 fn spun_about(transform: &Transform, hub: Vec3, axis: Vec3, angle: f32) -> Transform {
     let pivot = transform.transform_point(hub);
     let mut spun = *transform;
-    spun.rotate_around(pivot, Quat::from_axis_angle(transform.rotation * axis, angle));
+    spun.rotate_around(
+        pivot,
+        Quat::from_axis_angle(transform.rotation * axis, angle),
+    );
     spun
 }
 
@@ -406,7 +410,13 @@ pub fn blink_beacons(time: Res<Time>, mut beacons: Query<(&Beacon, &mut PointLig
 /// Where rope `index` hangs from at `t`, and where its lower end is: in its player's
 /// hands (`held`, their body on the rope) until they are down, then hanging straight and
 /// winding up.
-pub fn rope_ends(plan: &FlightPlan, index: usize, t: f32, held: Vec3, down_at: Option<f32>) -> (Vec3, Vec3) {
+pub fn rope_ends(
+    plan: &FlightPlan,
+    index: usize,
+    t: f32,
+    held: Vec3,
+    down_at: Option<f32>,
+) -> (Vec3, Vec3) {
     let top = plan.hatch(index, t);
     let Some(down_at) = down_at else {
         return (top, held + Vec3::Y * 0.6);
@@ -494,7 +504,11 @@ mod tests {
         assert!(t.transform_point(hub).distance(start.transform_point(hub)) < 1e-4);
         // and it did turn: a point off the hub moved
         let blade = hub + Vec3::Z;
-        assert!(t.transform_point(blade).distance(start.transform_point(blade)) > 0.1);
+        assert!(
+            t.transform_point(blade)
+                .distance(start.transform_point(blade))
+                > 0.1
+        );
     }
     use crate::intro::plan::{CloudDeck, IntroTiming};
 
@@ -531,4 +545,3 @@ mod tests {
         assert!(up.distance(top) < 1e-4 && down.distance(bottom) < 1e-4);
     }
 }
-

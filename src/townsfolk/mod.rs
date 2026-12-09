@@ -34,9 +34,10 @@ use bevy::prelude::*;
 use bevy_behave::prelude::*;
 use pathfinding::directed::astar::astar;
 
-use crate::game_state::GameState;
 use crate::alien::components::general::Alien;
+use crate::animation::animation_plugin::AnimationKey;
 use crate::facts::facts_resource::Facts;
+use crate::game_state::GameState;
 use crate::general::components::Health;
 use crate::general::components::map_components::CurrentTile;
 use crate::general::events::map_events::LoadMap;
@@ -44,7 +45,6 @@ use crate::general::resources::map_resources::MapGraph;
 use crate::general::systems::lights_systems::LightingPreset;
 use crate::infestation::hunters::{CreatureAnim, facing};
 use crate::infestation::{Neighbour, SpawnNeighbour};
-use crate::animation::animation_plugin::AnimationKey;
 use crate::physics::prelude::{LinearVelocity, Position, Rotation};
 use crate::player::components::{Player, PlayerDead};
 use places::{Places, find_places, mix, pick_errand, pick_homes, pick_shelter};
@@ -297,10 +297,9 @@ fn give_a_life(
         let named = format!("{} ({})", name.as_str(), townsfolk.temper.label());
         name.set(named);
     }
-    commands.entity(entity).with_child((
-        Name::new("Townsfolk life"),
-        BehaveTree::new(life()),
-    ));
+    commands
+        .entity(entity)
+        .with_child((Name::new("Townsfolk life"), BehaveTree::new(life())));
 }
 
 /// Whether a townsperson is scared: their `Neighbour` says so and they are out.
@@ -329,15 +328,18 @@ fn pick_an_errand(
 ) {
     let ctx = trigger.event().ctx();
     let light = light.map_or_else(LightingPreset::default, |l| *l);
-    let picked = folk.get_mut(ctx.target_entity()).ok().and_then(|(mut t, tile)| {
-        if t.roll() % 100 >= errand_chance(light, t.temper) {
-            t.errand = None;
-            return None;
-        }
-        let roll = t.roll();
-        t.errand = pick_errand(&places.0, tile.tile, t.temper.errand_reach(), roll);
-        t.errand
-    });
+    let picked = folk
+        .get_mut(ctx.target_entity())
+        .ok()
+        .and_then(|(mut t, tile)| {
+            if t.roll() % 100 >= errand_chance(light, t.temper) {
+                t.errand = None;
+                return None;
+            }
+            let roll = t.roll();
+            t.errand = pick_errand(&places.0, tile.tile, t.temper.errand_reach(), roll);
+            t.errand
+        });
     commands.trigger(if picked.is_some() {
         ctx.success()
     } else {
@@ -361,18 +363,25 @@ fn pick_a_shelter(
     mut commands: Commands,
 ) {
     let ctx = trigger.event().ctx();
-    let picked = folk.get_mut(ctx.target_entity()).ok().and_then(|(mut t, position)| {
-        let here = position.0.xz();
-        let (monster, _) = nearest(here, monsters.iter().map(|p| p.0.xz()))?;
-        let player_near = nearest(here, players.iter().map(|p| p.0.xz()))
-            .is_some_and(|(_, d)| d < PLAYER_NEAR);
-        if !t.temper.seeks_shelter(player_near) {
-            return None;
-        }
-        t.shelter = pick_shelter(&places.0.doors, here, monster, t.temper.shelter_reach());
-        debug!("townsfolk: a {} one at {here} runs for {:?}", t.temper.label(), t.shelter);
-        t.shelter
-    });
+    let picked = folk
+        .get_mut(ctx.target_entity())
+        .ok()
+        .and_then(|(mut t, position)| {
+            let here = position.0.xz();
+            let (monster, _) = nearest(here, monsters.iter().map(|p| p.0.xz()))?;
+            let player_near = nearest(here, players.iter().map(|p| p.0.xz()))
+                .is_some_and(|(_, d)| d < PLAYER_NEAR);
+            if !t.temper.seeks_shelter(player_near) {
+                return None;
+            }
+            t.shelter = pick_shelter(&places.0.doors, here, monster, t.temper.shelter_reach());
+            debug!(
+                "townsfolk: a {} one at {here} runs for {:?}",
+                t.temper.label(),
+                t.shelter
+            );
+            t.shelter
+        });
     commands.trigger(if picked.is_some() {
         ctx.success()
     } else {
@@ -396,7 +405,10 @@ fn plan_town(
         }
         let people = crate::map::neighbourhood::people_defs();
         if people.is_empty() {
-            warn!("townsfolk: no people defs in {}", crate::map::neighbourhood::PEOPLE_DIR);
+            warn!(
+                "townsfolk: no people defs in {}",
+                crate::map::neighbourhood::PEOPLE_DIR
+            );
             continue;
         }
         let seed = std::time::SystemTime::now()
@@ -432,7 +444,10 @@ fn flee_until_calm(
     mut commands: Commands,
 ) {
     for ctx in &tasks {
-        if folk.get(ctx.target_entity()).is_ok_and(|n| n.scared_for <= 0.0) {
+        if folk
+            .get(ctx.target_entity())
+            .is_ok_and(|n| n.scared_for <= 0.0)
+        {
             commands.trigger(ctx.success());
         }
     }
@@ -444,22 +459,33 @@ fn walk(
     time: Res<Time>,
     map_graph: Res<MapGraph>,
     mut tasks: Query<(&mut WalkTo, &BehaveCtx)>,
-    mut folk: Query<(
-        &Townsfolk,
-        &Neighbour,
-        &Health,
-        &Position,
-        &CurrentTile,
-        &mut LinearVelocity,
-        &mut Rotation,
-        &mut CreatureAnim,
-    ), Without<crate::status::panic::Panicking>>,
+    mut folk: Query<
+        (
+            &Townsfolk,
+            &Neighbour,
+            &Health,
+            &Position,
+            &CurrentTile,
+            &mut LinearVelocity,
+            &mut Rotation,
+            &mut CreatureAnim,
+        ),
+        Without<crate::status::panic::Panicking>,
+    >,
     mut commands: Commands,
 ) {
     let dt = time.delta_secs();
     for (mut task, ctx) in &mut tasks {
-        let Ok((townsfolk, neighbour, health, position, tile, mut velocity, mut rotation, mut anim)) =
-            folk.get_mut(ctx.target_entity())
+        let Ok((
+            townsfolk,
+            neighbour,
+            health,
+            position,
+            tile,
+            mut velocity,
+            mut rotation,
+            mut anim,
+        )) = folk.get_mut(ctx.target_entity())
         else {
             continue;
         };
@@ -519,7 +545,9 @@ fn walk(
         };
         velocity.0 = Vec3::new(dir.x * speed, velocity.0.y, dir.y * speed);
         if let Some(goal) = facing(dir) {
-            rotation.0 = rotation.0.slerp(goal, (dt * if running { 8.0 } else { 6.0 }).min(1.0));
+            rotation.0 = rotation
+                .0
+                .slerp(goal, (dt * if running { 8.0 } else { 6.0 }).min(1.0));
         }
         anim.set_if_neq(CreatureAnim(if running {
             AnimationKey::Run
@@ -564,7 +592,12 @@ fn stop_walking(
 fn linger(
     time: Res<Time>,
     mut tasks: Query<(&mut Linger, &BehaveCtx)>,
-    mut folk: Query<(&mut Townsfolk, &Neighbour, &mut LinearVelocity, &mut CreatureAnim)>,
+    mut folk: Query<(
+        &mut Townsfolk,
+        &Neighbour,
+        &mut LinearVelocity,
+        &mut CreatureAnim,
+    )>,
     mut commands: Commands,
 ) {
     for (mut task, ctx) in &mut tasks {
@@ -592,9 +625,7 @@ fn linger(
 
 /// Whether any monster is within [`ALL_CLEAR`] of `here`.
 fn monster_near(here: Vec2, monsters: &Query<&Position, With<Alien>>) -> bool {
-    monsters
-        .iter()
-        .any(|p| p.0.xz().distance(here) < ALL_CLEAR)
+    monsters.iter().any(|p| p.0.xz().distance(here) < ALL_CLEAR)
 }
 
 /// In and out of sight.
@@ -635,7 +666,13 @@ fn stay_in(
         else {
             continue;
         };
-        go_in(&mut commands, target, &mut visibility, &mut velocity, indoors);
+        go_in(
+            &mut commands,
+            target,
+            &mut visibility,
+            &mut velocity,
+            indoors,
+        );
         let factor = townsfolk.temper.stay_in_factor() * stay_in_by_light(light);
         let left = task
             .left
@@ -670,7 +707,13 @@ fn hide(
         else {
             continue;
         };
-        go_in(&mut commands, target, &mut visibility, &mut velocity, indoors);
+        go_in(
+            &mut commands,
+            target,
+            &mut visibility,
+            &mut velocity,
+            indoors,
+        );
         if monster_near(position.0.xz(), &monsters) {
             task.clear_for = 0.0;
         } else {
@@ -773,7 +816,10 @@ mod tests {
     fn tempers_come_from_the_seed() {
         let tempers: Vec<Temper> = (0..200).map(|i| Townsfolk::new((1, 1), i).temper).collect();
         assert!(tempers.contains(&Temper::Brave) && tempers.contains(&Temper::Timid));
-        assert_eq!(Townsfolk::new((1, 1), 9).temper, Townsfolk::new((2, 2), 9).temper);
+        assert_eq!(
+            Townsfolk::new((1, 1), 9).temper,
+            Townsfolk::new((2, 2), 9).temper
+        );
     }
 
     #[test]
@@ -795,7 +841,6 @@ mod tests {
         assert!(!scared(&Neighbour::default(), false));
     }
 }
-
 
 /// The tree on a small headless app: no physics (position follows velocity) and no flight
 /// (`Neighbour::scared_for` is set by the test).
@@ -854,7 +899,16 @@ mod tree_tests {
             .add_observer(come_out_of_hiding)
             .add_systems(
                 Update,
-                (flee_until_calm, walk, linger, stay_in, hide, count_townsfolk, integrate).chain(),
+                (
+                    flee_until_calm,
+                    walk,
+                    linger,
+                    stay_in,
+                    hide,
+                    count_townsfolk,
+                    integrate,
+                )
+                    .chain(),
             );
         app
     }
@@ -889,7 +943,10 @@ mod tree_tests {
 
         let mut inside = false;
         for _ in 0..200 {
-            app.world_mut().get_mut::<Neighbour>(person).expect("person").scared_for = 2.5;
+            app.world_mut()
+                .get_mut::<Neighbour>(person)
+                .expect("person")
+                .scared_for = 2.5;
             app.update();
             if app.world().get::<Indoors>(person).is_some() {
                 inside = true;
@@ -898,9 +955,21 @@ mod tree_tests {
         }
         assert!(inside, "never got indoors");
         let at = app.world().get::<Position>(person).expect("person").0.xz();
-        assert!(at.distance(Vec2::new(10.0, 5.0)) < 1.0, "hid at {at}, not the east door");
-        assert_eq!(app.world().get::<Visibility>(person), Some(&Visibility::Hidden));
-        assert!(app.world().get::<Townsfolk>(person).expect("person").shelter.is_none());
+        assert!(
+            at.distance(Vec2::new(10.0, 5.0)) < 1.0,
+            "hid at {at}, not the east door"
+        );
+        assert_eq!(
+            app.world().get::<Visibility>(person),
+            Some(&Visibility::Hidden)
+        );
+        assert!(
+            app.world()
+                .get::<Townsfolk>(person)
+                .expect("person")
+                .shelter
+                .is_none()
+        );
         assert_eq!(app.world().resource::<TownCensus>().indoors, 1);
 
         // The monster lingers within ALL_CLEAR of the door: they stay in.
@@ -910,9 +979,14 @@ mod tree_tests {
         assert_eq!(hiding(&mut app), 1, "came out with a monster at the door");
 
         // It goes; a little while later they come out.
-        app.world_mut().get_mut::<Position>(monster).expect("monster").0 =
-            Vec3::new(60.0, 0.0, 60.0);
-        app.world_mut().get_mut::<Neighbour>(person).expect("person").scared_for = 0.0;
+        app.world_mut()
+            .get_mut::<Position>(monster)
+            .expect("monster")
+            .0 = Vec3::new(60.0, 0.0, 60.0);
+        app.world_mut()
+            .get_mut::<Neighbour>(person)
+            .expect("person")
+            .scared_for = 0.0;
         let mut out = false;
         for _ in 0..400 {
             app.update();
@@ -924,7 +998,12 @@ mod tree_tests {
         assert!(out, "still hiding with the street clear");
         let census = *app.world().resource::<TownCensus>();
         assert_eq!((census.total, census.alive, census.lost()), (1, 1, 0));
-        let name = app.world().get::<Name>(person).expect("person").as_str().to_owned();
+        let name = app
+            .world()
+            .get::<Name>(person)
+            .expect("person")
+            .as_str()
+            .to_owned();
         assert!(name.ends_with(')'), "{name}");
     }
 }

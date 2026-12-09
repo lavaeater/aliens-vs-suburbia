@@ -44,7 +44,12 @@ impl Buildings {
         let mut storeys = vec![vec![0u8; width]; height];
         for (y, row) in map.tiles.iter().enumerate() {
             for (x, &tile) in row.iter().enumerate() {
-                let s = map.storeys.get(y).and_then(|r| r.get(x)).copied().unwrap_or(0);
+                let s = map
+                    .storeys
+                    .get(y)
+                    .and_then(|r| r.get(x))
+                    .copied()
+                    .unwrap_or(0);
                 if s > 0
                     && WallKind::of(tile) == Some(WallKind::Solid)
                     && let Some(cell) = storeys.get_mut(y + 1).and_then(|r| r.get_mut(x + 1))
@@ -57,7 +62,11 @@ impl Buildings {
     }
 
     fn at(&self, x: usize, y: usize) -> u8 {
-        self.storeys.get(y).and_then(|r| r.get(x)).copied().unwrap_or(0)
+        self.storeys
+            .get(y)
+            .and_then(|r| r.get(x))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// The building tile nearest `(x, y)` within `reach` tiles, and its storeys.
@@ -235,7 +244,10 @@ mod tests {
         // Padded: the house is (4, 4).
         assert_eq!(b.nearest((5, 5), 2), Some(((4, 4), 2)));
         assert_eq!(b.nearest((7, 4), 1), None, "the fence is no house");
-        assert_eq!(b.nearest((1, 1), 1), None, "a wall without storeys is no house");
+        assert_eq!(
+            b.nearest((1, 1), 1),
+            None,
+            "a wall without storeys is no house"
+        );
     }
 }
-

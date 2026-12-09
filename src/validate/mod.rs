@@ -122,15 +122,14 @@ pub fn run_cli() -> std::process::ExitCode {
 
 /// The `.ron` (or other `ext`) files directly in `dir`, as `dir/name.ext` strings, sorted.
 pub fn files_in(dir: &str, ext: &str) -> Vec<String> {
-    let mut files: Vec<String> = std::fs::read_dir(dir)
-        .map_or_default(|entries| {
-            entries
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == ext))
-                .map(|p| p.to_string_lossy().replace('\\', "/"))
-                .collect()
-        });
+    let mut files: Vec<String> = std::fs::read_dir(dir).map_or_default(|entries| {
+        entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_file() && p.extension().is_some_and(|e| e == ext))
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .collect()
+    });
     files.sort();
     files
 }

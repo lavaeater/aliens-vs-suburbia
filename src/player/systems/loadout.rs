@@ -37,7 +37,12 @@ pub fn every_weapon_def() -> Vec<String> {
         .filter_map(|p| {
             let path = crate::assets::paths::content_ref(&p.to_string_lossy());
             AssetDefinition::load_from_def_path(&path)
-                .filter(|def| matches!(def.model_type, crate::assets::asset_definition::ModelType::Weapon(_)))
+                .filter(|def| {
+                    matches!(
+                        def.model_type,
+                        crate::assets::asset_definition::ModelType::Weapon(_)
+                    )
+                })
                 .map(|_| path)
         })
         .collect();

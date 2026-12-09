@@ -216,6 +216,8 @@ impl Plugin for StatefulMapPlugin {
                     map_loader,
                     (
                         crate::map::streaming::plan_map_stream,
+                        crate::map::streaming::restream_on_lamp_change
+                            .run_if(resource_exists::<crate::map::map_lights::LampStyle>),
                         crate::map::streaming::stream_map_chunks,
                         crate::map::map_lights::budget_lamp_shadows,
                     )
