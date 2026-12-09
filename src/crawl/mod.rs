@@ -32,7 +32,8 @@ use std::path::PathBuf;
 use bevy::input::gamepad::Gamepad;
 use bevy::prelude::*;
 use lava_ui_builder::crawl::{
-    AdvanceCrawl, ClearCrawls, CrawlFinished, CrawlPlugin, CrawlQueue, CrawlSpec,
+    AdvanceCrawl, ClearCrawls, CrawlChose, CrawlFinished, CrawlPlugin, CrawlQueue, CrawlSpec,
+    MoveCrawlChoice,
 };
 
 use crate::assets::content;
@@ -148,12 +149,19 @@ fn show_story_crawls(
     }
 }
 
-/// Finished crawls and the queue's state, as facts for the stories.
+/// Finished crawls, the choices picked in them and the queue's state, as facts for the
+/// stories. A choice's `sets` turns that bool fact true.
 fn crawl_facts(
     mut finished: MessageReader<CrawlFinished>,
+    mut chose: MessageReader<CrawlChose>,
     queue: Res<CrawlQueue>,
     mut facts: ResMut<Facts>,
 ) {
+    for choice in chose.read() {
+        if !choice.sets.is_empty() {
+            facts.set_bool(&choice.sets, true);
+        }
+    }
     for done in finished.read() {
         facts.set_bool(&keys::crawl_finished(&done.id), true);
     }
@@ -185,10 +193,24 @@ fn advance_crawl_input(
     mouse: Res<ButtonInput<MouseButton>>,
     gamepads: Query<&Gamepad>,
     mut advance: MessageWriter<AdvanceCrawl>,
+    mut choose: MessageWriter<MoveCrawlChoice>,
 ) {
     let Some(spec) = queue.active() else {
         return;
     };
+    if !spec.choices.is_empty() {
+        let held = |action: PlayerAction, key: KeyCode, button: GamepadButton| {
+            keys.just_pressed(key)
+                || bindings.kbm_just_pressed(action, &keys, &mouse)
+                || gamepads.iter().any(|pad| pad.just_pressed(button))
+        };
+        if held(PlayerAction::MoveUp, KeyCode::ArrowUp, GamepadButton::DPadUp) {
+            choose.write(MoveCrawlChoice(-1));
+        }
+        if held(PlayerAction::MoveDown, KeyCode::ArrowDown, GamepadButton::DPadDown) {
+            choose.write(MoveCrawlChoice(1));
+        }
+    }
     let actions = advance_actions(spec.modal);
     let pressed = keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter])
         || actions.iter().any(|action| {

@@ -94,11 +94,17 @@ is won (`remember_the_level`, on the intermission card) and saved as a `Campaign
 more than its facts). `CampaignLevel` and `CampaignContinued` are set on every level;
 Continue on the menu resumes the save.
 
-## Step 5: choices
+## Step 5: choices (done)
 
 Typewriter crawls get `choices: [(text: "..", sets: "<fact>")]` on a page; picking one
 sets the bool fact and turns the page. Stories branch on it like on anything else, and
 with step 4 the branch can carry across levels.
+
+As built: `CrawlSpec::choices` (`CrawlChoice { text, sets }`), shown under the last page;
+`MoveCrawlChoice` moves the highlight, `AdvanceCrawl` picks and `CrawlChose` reports it
+(all in `lava_ui_builder::crawl`, `CrawlProgress::move_choice` / `choosing`, tested). The
+game forwards up / down and sets the fact (`src/crawl/mod.rs`); `--validate` checks the
+crawl and counts the facts as settable.
 
 ## Later, if wanted
 

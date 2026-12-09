@@ -74,6 +74,30 @@ the clips exist.
 The timing lives in `lava_ui_builder::crawl` (`CrawlLineReached`,
 `CrawlQueue::set_voice_busy`), the playback in `src/crawl/voice.rs`.
 
+## Choices
+
+A typewriter crawl can end on a choice:
+
+```ron
+style: Typewriter,
+lines: ["Grannens hund skäller bakom staketet.", "Hinner vi?"],
+choices: [
+    (text: "Bryt upp grinden", sets: "Campaign.DogSaved"),
+    (text: "Spring vidare", sets: "Campaign.DogLeft"),
+],
+```
+
+Once the last page is typed, the options show under it; up / down (the move keys, the
+arrow keys or the d-pad) moves the highlight and the advance input picks one, which turns
+its `sets` bool fact true and closes the crawl. The last page never turns by itself.
+Stories branch on the fact like on any other; name it `Campaign.<something>` and later
+levels remember it (`docs/content-creation-guide.md`, Campaign memory). `--validate`
+accepts these facts in stories, and reports choices on a scroll (ignored there), on a
+non-modal crawl (up / down would also walk the player), with no text or no fact.
+
+The picking lives in `lava_ui_builder::crawl` (`CrawlSpec::choices`, `MoveCrawlChoice`,
+`CrawlChose`), the fact in `src/crawl/mod.rs` (`crawl_facts`).
+
 ## Level 1 sample
 
 `assets/campaigns/main/level_01/level_01_story.ron`: an intro scroll on `LevelStarted`, a non-modal

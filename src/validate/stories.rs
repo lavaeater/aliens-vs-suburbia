@@ -115,7 +115,10 @@ pub fn check_crawls(report: &mut Report) {
             .and_then(|text| parse_crawl(id, &text))
         {
             Ok(spec) if spec.lines.is_empty() => report.error(&path, "has no text"),
-            Ok(spec) => check_voice(report, &path, &spec),
+            Ok(spec) => {
+                check_voice(report, &path, &spec);
+                check_choices(report, &path, &spec);
+            }
             Err(e) => report.error(&path, format!("does not parse: {e}")),
         }
         if !shown.contains(id) {
@@ -125,6 +128,56 @@ pub fn check_crawls(report: &mut Report) {
             );
         }
     }
+}
+
+/// Choices hang under a typewriter's last page, hold the game up, and say something.
+fn check_choices(report: &mut Report, path: &str, spec: &lava_ui_builder::crawl::CrawlSpec) {
+    use lava_ui_builder::crawl::CrawlStyle;
+    if spec.choices.is_empty() {
+        return;
+    }
+    if spec.style != CrawlStyle::Typewriter {
+        report.error(path, "has choices, but only a Typewriter crawl shows them");
+    }
+    if !spec.modal {
+        report.warn(
+            path,
+            "has choices but isn't modal: the up/down that picks one walks the player too",
+        );
+    }
+    for (i, choice) in spec.choices.iter().enumerate() {
+        let n = i.saturating_add(1);
+        if choice.text.trim().is_empty() {
+            report.error(path, format!("choice {n} has no text"));
+        } else if !choice.text.chars().all(crate::ui::font::drawable) {
+            report.error(
+                path,
+                format!("choice {n}: '{}' has letters the font can't draw", choice.text),
+            );
+        }
+        if choice.sets.is_empty() {
+            report.warn(
+                path,
+                format!("choice {n} ('{}') sets no fact, so no story can tell it was picked", choice.text),
+            );
+        }
+    }
+}
+
+/// The facts the choices of every crawl set.
+fn choice_facts() -> &'static BTreeSet<String> {
+    static SET: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
+    SET.get_or_init(|| {
+        content::crawl_files()
+            .iter()
+            .filter_map(|path| {
+                let text = std::fs::read_to_string(path).ok()?;
+                parse_crawl(super::stem(&display(path)), &text).ok()
+            })
+            .flat_map(|spec| spec.choices.into_iter().map(|c| c.sets))
+            .filter(|sets| !sets.is_empty())
+            .collect()
+    })
 }
 
 /// The crawl's clips exist, and there are no more of them than lines.
@@ -253,6 +306,7 @@ fn check_stories(
     }
     set.extend(keys_placed.iter().map(|id| keys::item_found(id)));
     set.extend(campaign_facts().iter().cloned());
+    set.extend(choice_facts().iter().cloned());
 
     // The level's zones and named things, and every kind of enemy, have their facts.
     if let Some((_, map)) = content.map {
@@ -605,6 +659,33 @@ mod tests {
             "SpawnEnemies: the level has no zone 'sheds' (did you mean 'shed'?)",
         ] {
             assert!(errors.contains(wanted), "missing {wanted:?} in:\n{errors}");
+        }
+    }
+
+    #[test]
+    fn choices_belong_on_a_modal_typewriter_and_set_a_fact() {
+        let spec = crate::crawl::parse_crawl(
+            "c",
+            r#"(lines: ["Hinner vi?"], modal: false,
+                choices: [(text: "Ja", sets: "Campaign.Yes"), (text: "Nej →")])"#,
+        )
+        .unwrap();
+        let mut report = Report::default();
+        check_choices(&mut report, "c.ron", &spec);
+        let all: Vec<String> = report
+            .files
+            .into_values()
+            .flatten()
+            .map(|p| p.message)
+            .collect();
+        let all = all.join("\n");
+        for wanted in [
+            "only a Typewriter crawl shows them",
+            "isn't modal",
+            "choice 2: 'Nej →' has letters the font can't draw",
+            "choice 2 ('Nej →') sets no fact",
+        ] {
+            assert!(all.contains(wanted), "missing {wanted:?} in:\n{all}");
         }
     }
 }

@@ -225,6 +225,9 @@ save. Every level also has `CampaignLevel` (from 1) and `CampaignContinued` (tru
 the run came from the save). `--validate` accepts a `Campaign.*` fact if a story of any
 campaign sets it. A playtest from the campaign editor saves nothing.
 
+Typewriter crawls can end on a **choice** that sets a fact (`choices: [(text, sets)]`,
+`docs/crawls.md`), so the player decides what a later level remembers.
+
 ### Crawls (scrolls and dialogue boxes)
 
 Full reference: **`docs/crawls.md`**. The field list is in the header of
