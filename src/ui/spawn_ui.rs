@@ -54,7 +54,11 @@ pub struct GotoState {
 #[derive(Component, Default)]
 pub struct StateMarker;
 
-pub fn spawn_menu(commands: Commands, theme: Res<LavaTheme>) {
+pub fn spawn_menu(
+    commands: Commands,
+    theme: Res<LavaTheme>,
+    choice: Res<crate::campaign::CampaignChoice>,
+) {
     let mut ui = UIBuilder::new(commands, Some(theme.clone()));
 
     ui.component::<StateMarker>()
@@ -66,6 +70,22 @@ pub fn spawn_menu(commands: Commands, theme: Res<LavaTheme>) {
         .gap_px(24.0);
 
     ui.themed_header("Aliens vs Suburbia");
+
+    // A run saved between levels of this campaign.
+    if let Some(save) = crate::campaign::memory::CampaignSave::of(&choice.0) {
+        ui.add_button_observe(
+            format!("Continue (level {})", save.level.saturating_add(1)),
+            |btn| {
+                btn.size_px(220.0, 52.0).font_size(20.0);
+            },
+            |_: On<Activate>,
+             mut commands: Commands,
+             mut next_state: ResMut<NextState<GameState>>| {
+                commands.insert_resource(crate::campaign::memory::ContinueRun);
+                next_state.set(GameState::PlayerSetup);
+            },
+        );
+    }
 
     ui.add_button_observe(
         "Start Game",

@@ -67,12 +67,17 @@ fn activate_stories(
     mut store: ResMut<StoryStore>,
     mut facts: ResMut<Facts>,
     mut clock: ResMut<LevelClock>,
+    campaign: Option<Res<crate::campaign::Campaign>>,
 ) {
     *facts = Facts::default();
     *clock = LevelClock::default();
     store.stories.clear();
     store.add_all(stories::base_stories::<StoryAction>());
     store.activate(&mut facts);
+    // What earlier levels left for this one, over the stories' own starting values.
+    if let Some(campaign) = campaign {
+        campaign.seed(&mut facts);
+    }
 }
 
 /// Stories don't run outside a match: nothing there writes the facts they wait on, and a

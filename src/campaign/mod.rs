@@ -12,6 +12,11 @@
 //! A level is a map like any other; its rules (`escape_limit`, `weapons`, `coins`) and its
 //! stories (`stories:`) come from the map file. This module applies the rules when the
 //! level starts and shows the stories' `ObjectiveText` on the HUD.
+//!
+//! `Campaign.*` facts carry from level to level, and the run is saved between levels
+//! ([`memory`]).
+
+pub mod memory;
 
 use bevy::input::gamepad::Gamepad;
 use bevy::prelude::*;
@@ -116,6 +121,10 @@ pub struct Campaign {
     pub last_townsfolk: (u32, u32),
     /// The intro has played this campaign (a retry of the first level skips it).
     pub intro_seen: bool,
+    /// The `Campaign.*` facts the level being played started with ([`memory`]).
+    pub memory: std::collections::BTreeMap<String, turbofacts::fact_value::FactValue>,
+    /// This run was picked up from the save.
+    pub continued: bool,
 }
 
 /// What the card between levels says.
@@ -224,7 +233,7 @@ impl Plugin for CampaignPlugin {
             )
             .add_systems(
                 OnEnter(GameState::Intermission),
-                (spawn_ui_camera, spawn_intermission),
+                (spawn_ui_camera, spawn_intermission, memory::remember_the_level),
             )
             .add_systems(OnExit(GameState::Intermission), cleanup_state)
             .add_systems(
@@ -238,15 +247,25 @@ fn load_campaign(choice: Res<CampaignChoice>, mut campaign: ResMut<Campaign>) {
     *campaign = Campaign::load(&choice.0);
 }
 
-/// A new game starts at the first level, with an empty wallet. The campaign file is read
-/// again, so edits show up without a restart.
+/// A new game starts at the first level, with an empty wallet; Continue at the saved
+/// level, with the saved coins and memory. The campaign file is read again, so edits show
+/// up without a restart.
 fn restart_campaign(
+    mut commands: Commands,
     choice: Res<CampaignChoice>,
+    continuing: Option<Res<memory::ContinueRun>>,
     mut campaign: ResMut<Campaign>,
     mut wallet: ResMut<TeamWallet>,
 ) {
     *campaign = Campaign::load(&choice.0);
     wallet.coins = 0;
+    if continuing.is_some() {
+        commands.remove_resource::<memory::ContinueRun>();
+        if let Some(save) = memory::CampaignSave::of(&choice.0) {
+            wallet.coins = save.coins;
+            campaign.resume(save);
+        }
+    }
 }
 
 /// Load the current level and apply its rules, from a clean slate: nothing the previous

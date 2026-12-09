@@ -57,7 +57,30 @@ const GAME_FACTS: &[&str] = &[
     keys::WAVE_COUNT,
     keys::ALL_WAVES_DONE,
     keys::CRAWL_SHOWING,
+    keys::CAMPAIGN_LEVEL,
+    keys::CAMPAIGN_CONTINUED,
 ];
+
+/// The `Campaign.*` facts any story of any campaign sets: an earlier level may hand them on.
+fn campaign_facts() -> &'static BTreeSet<String> {
+    static SET: std::sync::OnceLock<BTreeSet<String>> = std::sync::OnceLock::new();
+    SET.get_or_init(|| {
+        crate::assets::content::story_files()
+            .iter()
+            .filter_map(|path| crate::facts::load_game_stories(path).ok())
+            .flatten()
+            .flat_map(|story| {
+                let init = story.init_facts.into_iter().map(|(k, _)| k);
+                let set = story.consequences.into_iter().filter_map(|c| match c {
+                    Consequence::SetFact { key, .. } | Consequence::AddInt { key, .. } => Some(key),
+                    _ => None,
+                });
+                init.chain(set).collect::<Vec<_>>()
+            })
+            .filter(|key| key.starts_with(keys::CAMPAIGN_PREFIX))
+            .collect()
+    })
+}
 
 /// The crawl ids (file stems).
 fn crawl_ids() -> Vec<String> {
@@ -229,6 +252,7 @@ fn check_stories(
         }
     }
     set.extend(keys_placed.iter().map(|id| keys::item_found(id)));
+    set.extend(campaign_facts().iter().cloned());
 
     // The level's zones and named things, and every kind of enemy, have their facts.
     if let Some((_, map)) = content.map {
@@ -314,6 +338,8 @@ fn check_stories(
                         ),
                         None => format!("no story item with id '{id}' can be found"),
                     }
+                } else if key.starts_with(keys::CAMPAIGN_PREFIX) {
+                    "no story of any campaign sets it".to_string()
                 } else if let Some(id) = key.strip_prefix("CrawlFinished.") {
                     format!("no story shows crawl '{id}'")
                 } else {

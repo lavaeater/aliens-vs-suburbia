@@ -214,6 +214,17 @@ Facts are reset at the start of every match, so nothing leaks between levels or 
 What is planned next for stories (actions, zones, campaign memory, choices):
 `docs/story-engine.md`.
 
+### Campaign memory
+
+Facts are fresh on every level, except those named `Campaign.<something>`: a level that
+is won hands them on to the next (a lost one is retried from what it was given). Set
+`Campaign.DogSaved` in level 2 and wait on it in level 4. The run is saved to
+`campaign-save.ron` (project root) between levels, with the level reached and the coins;
+**Continue (level N)** on the menu picks it up, and winning the last level removes the
+save. Every level also has `CampaignLevel` (from 1) and `CampaignContinued` (true when
+the run came from the save). `--validate` accepts a `Campaign.*` fact if a story of any
+campaign sets it. A playtest from the campaign editor saves nothing.
+
 ### Crawls (scrolls and dialogue boxes)
 
 Full reference: **`docs/crawls.md`**. The field list is in the header of

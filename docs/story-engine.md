@@ -80,12 +80,19 @@ As built: `MapFile::zones` (`Zone { name, area: Region }`, `[zones]`, cut and mo
 the boss and kill-count stories) are gone. Not done: drawing zones in the campaign
 editor (they are typed into the `.map` for now).
 
-## Step 4: campaign memory
+## Step 4: campaign memory (done)
 
 Facts with a `Campaign.` prefix survive from level to level (copied out before the reset
 at match start, back in after) and are saved with campaign progress through the existing,
 unused `turbofacts::persistence::{save_facts, load_facts}`. A `SaveExists`-style fact
 says whether this is a fresh run. Lets level 4 remember the dog saved in level 2.
+
+As built (`src/campaign/memory.rs`): the memory lives on `Campaign` and is seeded over the
+stories' starting values in `activate_stories`; it is taken from the facts when a level
+is won (`remember_the_level`, on the intermission card) and saved as a `CampaignSave`
+(campaign, level, coins, facts) in `campaign-save.ron`, not through `save_facts` (a run is
+more than its facts). `CampaignLevel` and `CampaignContinued` are set on every level;
+Continue on the menu resumes the save.
 
 ## Step 5: choices
 

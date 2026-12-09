@@ -9,6 +9,14 @@ pub const GOTO_NEXT_LEVEL: &str = "GotoNextLevel";
 /// modal crawls stop it). For timed stories: `IntCmp(key: "LevelSeconds", op: Ge, value: 180)`.
 pub const LEVEL_SECONDS: &str = "LevelSeconds";
 
+/// Facts named `Campaign.<something>` are carried from level to level and saved with the
+/// run (the game's campaign memory).
+pub const CAMPAIGN_PREFIX: &str = "Campaign.";
+/// The level being played in its campaign, from 1.
+pub const CAMPAIGN_LEVEL: &str = "CampaignLevel";
+/// True when the run was picked up from a save (Continue), not started fresh.
+pub const CAMPAIGN_CONTINUED: &str = "CampaignContinued";
+
 /// Prefix of a level's own objectives: a bool fact `Objective.<name>` per objective, false
 /// until done. Clearing the aliens only wins once every one is true.
 pub const OBJECTIVE_PREFIX: &str = "Objective.";
