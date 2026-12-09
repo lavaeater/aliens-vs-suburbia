@@ -55,7 +55,7 @@
     ),
     outline: 1.0,
     outline_hidden_by_walls: true,
-    light: Day,
+    light: Night,
     sky: (
         elevation_deg: 50.0,
         azimuth_deg: 345.0,

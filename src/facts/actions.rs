@@ -131,6 +131,14 @@ pub enum StingKind {
     Chime,
 }
 
+/// The sky the player chose, kept while a story's `Lighting` holds the sky, so it is not
+/// saved as theirs (`retro::panel::save` skips while this is `Some`) and comes back when
+/// the match ends.
+#[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoryLighting {
+    pub players_own: Option<LightingPreset>,
+}
+
 /// The music a story asked for, read by `describe_game`. `Game` = none.
 #[derive(Resource, Default, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoryMusic(pub StoryMood);
@@ -140,7 +148,9 @@ pub struct StoryActionsPlugin;
 impl Plugin for StoryActionsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<StoryMusic>()
+            .init_resource::<StoryLighting>()
             .add_systems(OnEnter(GameState::InGame), reset_story_music)
+            .add_systems(OnExit(GameState::InGame), give_back_the_sky)
             .add_systems(
                 Update,
                 (spawn_story_enemies, drop_story_things, team_actions)
@@ -152,6 +162,13 @@ impl Plugin for StoryActionsPlugin {
 
 fn reset_story_music(mut music: ResMut<StoryMusic>) {
     music.0 = StoryMood::Game;
+}
+
+/// The player's own sky back after a match whose stories changed it.
+fn give_back_the_sky(mut story: ResMut<StoryLighting>, mut lighting: ResMut<LightingPreset>) {
+    if let Some(own) = story.players_own.take() {
+        *lighting = own;
+    }
 }
 
 /// The positions a [`Place`] stands for, now.
@@ -344,6 +361,7 @@ fn team_actions(
     mut players: Query<&mut Health, (With<Player>, Without<PlayerDead>)>,
     waves: Option<ResMut<crate::alien::wave_manager::WaveManager>>,
     mut lighting: ResMut<LightingPreset>,
+    mut story_lighting: ResMut<StoryLighting>,
     mut shake: ResMut<CameraShake>,
     mut facts: ResMut<Facts>,
     mut effects: MessageWriter<StoryEffect>,
@@ -366,7 +384,10 @@ fn team_actions(
                     waves.wave_timer = 0.0;
                 }
             }
-            StoryAction::Lighting(preset) => *lighting = *preset,
+            StoryAction::Lighting(preset) => {
+                story_lighting.players_own.get_or_insert(*lighting);
+                *lighting = *preset;
+            }
             StoryAction::Shake(amount) => shake.add(*amount),
             StoryAction::Bark(line) => {
                 say.write(crate::gore::barks::Say(line.clone()));
@@ -476,6 +497,37 @@ mod tests {
         let tracker = app.world().resource::<LevelTracker>();
         assert_eq!(tracker.story_aliens, 2);
         assert_eq!(tracker.aliens_to_spawn, before + 2);
+    }
+
+    #[test]
+    fn a_story_sky_is_not_the_players_and_goes_back_after_the_match() {
+        let mut app = App::new();
+        app.add_message::<StoryAct<StoryAction>>()
+            .add_message::<StoryEffect>()
+            .add_message::<crate::gore::barks::Say>()
+            .init_resource::<TeamWallet>()
+            .init_resource::<CameraShake>()
+            .init_resource::<Facts>()
+            .init_resource::<StoryLighting>()
+            .insert_resource(LightingPreset::Night)
+            .add_systems(Update, team_actions);
+        for sky in [LightingPreset::Day, LightingPreset::Dark] {
+            app.world_mut().write_message(StoryAct {
+                story: "s".into(),
+                action: StoryAction::Lighting(sky),
+            });
+            app.update();
+        }
+        assert_eq!(*app.world().resource::<LightingPreset>(), LightingPreset::Dark);
+        assert_eq!(
+            app.world().resource::<StoryLighting>().players_own,
+            Some(LightingPreset::Night)
+        );
+        app.world_mut()
+            .run_system_cached(give_back_the_sky)
+            .unwrap();
+        assert_eq!(*app.world().resource::<LightingPreset>(), LightingPreset::Night);
+        assert_eq!(app.world().resource::<StoryLighting>().players_own, None);
     }
 
     #[test]

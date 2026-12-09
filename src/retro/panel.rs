@@ -262,14 +262,19 @@ fn snapshot(p: &LookParams) -> LookSnapshot {
 }
 
 /// Save every change after the first frame, but not the character editor's switch to
-/// daylight, nor the palette shots run.
+/// daylight, the palette shots run, or a story's sky (`StoryAction::Lighting`).
 fn save(
     p: LookParams,
     editor: Option<Res<EditorSession>>,
     shots: Option<Res<RetroShots>>,
     forced: Option<Res<ForcedMode>>,
+    story_sky: Option<Res<crate::facts::actions::StoryLighting>>,
 ) {
     if p.mode.is_added() || p.preset.is_added() || editor.is_some() || shots.is_some() {
+        return;
+    }
+    // A story holds the sky: what's on screen isn't the player's choice.
+    if story_sky.is_some_and(|s| s.players_own.is_some()) {
         return;
     }
     let mut file = RetroFile::of(&snapshot(&p), &p.palettes);
