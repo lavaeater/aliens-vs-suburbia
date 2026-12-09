@@ -7,7 +7,7 @@
 //                       TextEq(key, value) | TextContains(key, value)
 //                       ListContains(key, value) | ListSize(key, op, value)
 //                       SetContains(key, value) | SetSize(key, op, value)
-//   op is one of: Lt | Gt | Eq
+//   op is one of: Lt | Gt | Eq | Le | Ge | Ne
 // Consequence variants: SetFact(key, value) | AddInt(key, delta) | Emit(effect)
 //   value is a FactValue: Bool(true) | Int(5) | Float(1.5) | Text("hi")
 [

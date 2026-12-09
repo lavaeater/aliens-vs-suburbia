@@ -144,7 +144,7 @@ What you can hook into:
 
 | Kind | Names |
 |---|---|
-| Facts the game sets | `LevelStarted`, `LevelComplete`, `LevelFailed`, `EnemyKillCount`, `EnemyCount`, `CurrentWave`, `WaveCount`, `AllWavesDone`, `AliensEscaped`, `LivingPlayerCount`, `AllPlayersDead`, `Coins`, `ShotsFired`, `ShotsHit`, `CrawlShowing`, ... (`turbofacts/src/keys.rs`; the full list the validator trusts is `GAME_FACTS` in `src/validate/stories.rs`) |
+| Facts the game sets | `LevelStarted`, `LevelSeconds`, `LevelComplete`, `LevelFailed`, `EnemyKillCount`, `EnemyCount`, `CurrentWave`, `WaveCount`, `AllWavesDone`, `AliensEscaped`, `LivingPlayerCount`, `AllPlayersDead`, `Coins`, `ShotsFired`, `ShotsHit`, `CrawlShowing`, ... (`turbofacts/src/keys.rs`; the full list the validator trusts is `GAME_FACTS` in `src/validate/stories.rs`) |
 | Set by content | `ItemFound.<id>` (a `Key` item picked up), `CrawlFinished.<crawl id>` |
 | Infestation | `SpawnersTotal/Destroyed/Left`, `NeighboursTotal/Alive/Lost` |
 | Townsfolk (every level) | `TownsfolkTotal/Alive/Lost/Indoors` |
@@ -155,7 +155,20 @@ true when it's done. The level is only won once every `Objective.*` is true
 (`ObjectivesDone`). **HUD objective line:** the `ObjectiveText` text fact. Change it with
 `SetFact` as the level goes on.
 
+**Firing:** a story fires once per level by default. `repeat: true` makes it fire again
+each time its rules pass anew: it re-arms once they stop passing, so a rule that stays
+true fires it once, not every frame ("every time a player goes down"). Comparisons (`op`)
+are `Lt`, `Gt`, `Eq`, `Le`, `Ge`, `Ne`. **Time:** `LevelSeconds` counts whole seconds of
+play since the level started (not the intro flight, the pause menu or modal crawls):
+`IntCmp(key: "LevelSeconds", op: Ge, value: 30)`.
+
+**Debugging:** **F11** in a match shows every fact, every story (`[fired]` or `[wait]`,
+with each criterion of a waiting one marked `ok` / `no`) and the stories fired so far
+with the second they fired at.
+
 Facts are reset at the start of every match, so nothing leaks between levels or retries.
+What is planned next for stories (actions, zones, campaign memory, choices):
+`docs/story-engine.md`.
 
 ### Crawls (scrolls and dialogue boxes)
 

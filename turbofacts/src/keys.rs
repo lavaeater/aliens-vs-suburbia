@@ -5,6 +5,9 @@ pub const LEVEL_STARTED: &str = "LevelStarted";
 pub const LEVEL_COMPLETE: &str = "LevelComplete";
 pub const LEVEL_FAILED: &str = "LevelFailed";
 pub const GOTO_NEXT_LEVEL: &str = "GotoNextLevel";
+/// Whole seconds since the level's stories started (the game's own clock: pausing and
+/// modal crawls stop it). For timed stories: `IntCmp(key: "LevelSeconds", op: Ge, value: 180)`.
+pub const LEVEL_SECONDS: &str = "LevelSeconds";
 
 pub const BOSS_IS_DEAD: &str = "BossIsDead";
 pub const ALL_OBJECTIVES_TOUCHED: &str = "AllObjectivesAreTouched";

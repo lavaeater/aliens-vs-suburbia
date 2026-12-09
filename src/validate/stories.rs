@@ -24,6 +24,7 @@ const GAME_EFFECTS: &[&str] = &["level_starting", "level_complete", "level_faile
 /// Facts the game writes itself, every frame or on an event.
 const GAME_FACTS: &[&str] = &[
     keys::LEVEL_COMPLETE,
+    keys::LEVEL_SECONDS,
     keys::LIVING_PLAYER_COUNT,
     keys::ALL_PLAYERS_DEAD,
     keys::ENEMY_COUNT,

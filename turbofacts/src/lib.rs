@@ -414,6 +414,79 @@ mod tests {
     }
 
     #[test]
+    fn a_repeating_story_fires_again_each_time_its_rules_pass_anew() {
+        let mut facts = Facts::default();
+        let mut story = Story::new(
+            "player down",
+            vec![rule(vec![Criterion::IntCmp {
+                key: "down".into(),
+                op: NumOp::Ge,
+                value: 1,
+            }])],
+            vec![Consequence::AddInt {
+                key: "times".into(),
+                delta: 1,
+            }],
+        );
+        story.repeat = true;
+        let mut effects = Vec::new();
+
+        facts.set_int("down", 1);
+        assert!(story.check_and_apply(&mut facts, &mut effects));
+        // Still passing: no second fire.
+        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        // Rules stop passing: re-armed, but nothing fires.
+        facts.set_int("down", 0);
+        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        assert!(!story.is_finished());
+        // And again.
+        facts.set_int("down", 2);
+        assert!(story.check_and_apply(&mut facts, &mut effects));
+        assert_eq!(facts.int("times"), 2);
+    }
+
+    #[test]
+    fn a_story_fires_once_by_default_even_when_its_rules_flicker() {
+        let mut facts = Facts::default();
+        let mut story = Story::new(
+            "once",
+            vec![rule(vec![Criterion::BoolIs {
+                key: "b".into(),
+                expected: true,
+            }])],
+            vec![],
+        );
+        let mut effects = Vec::new();
+        facts.set_bool("b", true);
+        assert!(story.check_and_apply(&mut facts, &mut effects));
+        facts.set_bool("b", false);
+        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        facts.set_bool("b", true);
+        assert!(!story.check_and_apply(&mut facts, &mut effects));
+        // RON without `repeat` agrees.
+        let parsed: Vec<Story> = ron::from_str(r#"[(name: "s", rules: [])]"#).unwrap();
+        assert!(!parsed[0].repeat);
+    }
+
+    #[test]
+    fn the_new_comparisons_include_their_bounds() {
+        let mut facts = Facts::default();
+        facts.set_int("n", 3);
+        let cmp = |op, value| Criterion::IntCmp {
+            key: "n".into(),
+            op,
+            value,
+        };
+        assert!(cmp(NumOp::Ge, 3).evaluate(&facts));
+        assert!(!cmp(NumOp::Ge, 4).evaluate(&facts));
+        assert!(cmp(NumOp::Le, 3).evaluate(&facts));
+        assert!(!cmp(NumOp::Le, 2).evaluate(&facts));
+        assert!(cmp(NumOp::Ne, 2).evaluate(&facts));
+        assert!(!cmp(NumOp::Ne, 3).evaluate(&facts));
+        assert_eq!(cmp(NumOp::Ge, 3).describe(), "n >= 3");
+    }
+
+    #[test]
     fn story_does_not_fire_until_rules_pass() {
         let mut facts = Facts::default();
         let mut story = Story::new(

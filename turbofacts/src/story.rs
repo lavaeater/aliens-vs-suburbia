@@ -35,7 +35,10 @@ pub struct Story {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    #[serde(default = "default_true")]
+    /// Fire again each time the rules pass anew: a repeating story re-arms once its rules
+    /// stop passing (edge triggered, so rules that stay true fire it once). `false`, the
+    /// default, fires once per level.
+    #[serde(default)]
     pub repeat: bool,
     #[serde(default)]
     pub exclusive: bool,
@@ -58,13 +61,13 @@ const fn default_true() -> bool {
 }
 
 impl Story {
-    /// Builds a story with default flags (repeat=true, exclusive=false, no init facts).
+    /// Builds a story with default flags (repeat=false, exclusive=false, no init facts).
     /// The [`crate::facts::builder`] DSL is the ergonomic front end for this.
     pub fn new(name: impl Into<String>, rules: Vec<Rule>, consequences: Vec<Consequence>) -> Self {
         Self {
             name: name.into(),
             description: String::new(),
-            repeat: true,
+            repeat: false,
             exclusive: false,
             rules,
             consequences,
@@ -101,11 +104,19 @@ impl Story {
         });
     }
 
+    /// Whether the story has fired and not been re-armed since.
+    pub const fn is_finished(&self) -> bool {
+        self.finished
+    }
+
     /// Checks the rules and, if they pass, applies consequences. Returns whether it fired.
-    /// A fired story latches `finished` (and re-arms `needs_init` so a repeatable story is
-    /// re-initialized before it can fire again).
+    /// A fired story latches `finished`; a repeating one is re-armed by the first check
+    /// whose rules no longer pass, and fires again when they next do.
     pub fn check_and_apply(&mut self, facts: &mut Facts, effects: &mut Vec<String>) -> bool {
         if self.finished {
+            if self.repeat && !self.passes(facts) {
+                self.finished = false;
+            }
             return false;
         }
         if !self.passes(facts) {

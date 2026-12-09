@@ -8,6 +8,12 @@ pub enum NumOp {
     Lt,
     Gt,
     Eq,
+    /// At most (`<=`).
+    Le,
+    /// At least (`>=`).
+    Ge,
+    /// Anything but (`!=`).
+    Ne,
 }
 
 impl NumOp {
@@ -16,6 +22,9 @@ impl NumOp {
             Self::Lt => a < b,
             Self::Gt => a > b,
             Self::Eq => a == b,
+            Self::Le => a <= b,
+            Self::Ge => a >= b,
+            Self::Ne => a != b,
         }
     }
 
@@ -24,6 +33,9 @@ impl NumOp {
             Self::Lt => a < b,
             Self::Gt => a > b,
             Self::Eq => (a - b).abs() < f32::EPSILON,
+            Self::Le => a <= b,
+            Self::Ge => a >= b,
+            Self::Ne => (a - b).abs() >= f32::EPSILON,
         }
     }
 
@@ -32,14 +44,20 @@ impl NumOp {
             Self::Lt => a < b,
             Self::Gt => a > b,
             Self::Eq => a == b,
+            Self::Le => a <= b,
+            Self::Ge => a >= b,
+            Self::Ne => a != b,
         }
     }
 
-    const fn token(self) -> &'static str {
+    const fn symbol(self) -> &'static str {
         match self {
-            Self::Lt => "LessThan",
-            Self::Gt => "MoreThan",
-            Self::Eq => "Equals",
+            Self::Lt => "<",
+            Self::Gt => ">",
+            Self::Eq => "==",
+            Self::Le => "<=",
+            Self::Ge => ">=",
+            Self::Ne => "!=",
         }
     }
 }
@@ -185,37 +203,33 @@ impl Criterion {
         }
     }
 
-    /// A round-trippable text token for the line-oriented map story format. `None` for
-    /// variants the text format does not (yet) support.
-    pub fn to_token(&self) -> Option<String> {
-        Some(match self {
-            Self::BoolIs { key, expected } => {
-                format!("bool{} {}", if *expected { "True" } else { "False" }, key)
+    /// What the criterion asks, for people: `CurrentWave == 2`, `LevelStarted is true`,
+    /// `any Objective.* is false`. Used by the story debug panel.
+    pub fn describe(&self) -> String {
+        let truth = |b: &bool| if *b { "true" } else { "false" };
+        match self {
+            Self::BoolIs { key, expected } => format!("{key} is {}", truth(expected)),
+            Self::AnyBool { pattern, expected } => format!("any {pattern} is {}", truth(expected)),
+            Self::AllBool { pattern, expected } => format!("all {pattern} are {}", truth(expected)),
+            Self::IntCmp { key, op, value } => format!("{key} {} {value}", op.symbol()),
+            Self::AnyIntCmp { pattern, op, value } => {
+                format!("any {pattern} {} {value}", op.symbol())
             }
-            Self::IntCmp { key, op, value } => format!("int{} {} {}", op.token(), key, value),
-            Self::IntVsInt { lhs, op, rhs } => {
-                format!("intVsInt{} {} {}", op.token(), lhs, rhs)
+            Self::AllIntCmp { pattern, op, value } => {
+                format!("all {pattern} {} {value}", op.symbol())
             }
-            Self::FloatCmp { key, op, value } => {
-                format!("float{} {} {}", op.token(), key, value)
+            Self::IntVsInt { lhs, op, rhs } => format!("{lhs} {} {rhs}", op.symbol()),
+            Self::FloatCmp { key, op, value } => format!("{key} {} {value}", op.symbol()),
+            Self::TextEq { key, value } => format!("{key} == \"{value}\""),
+            Self::TextContains { key, value } => format!("{key} contains \"{value}\""),
+            Self::AnyTextEq { pattern, value } => format!("any {pattern} == \"{value}\""),
+            Self::AllTextEq { pattern, value } => format!("all {pattern} == \"{value}\""),
+            Self::ListContains { key, value } | Self::SetContains { key, value } => {
+                format!("{key} has \"{value}\"")
             }
-            Self::TextEq { key, value } => format!("textEquals {key} {value}"),
-            Self::TextContains { key, value } => format!("textContains {key} {value}"),
-            Self::ListContains { key, value } => format!("listContains {key} {value}"),
-            Self::ListSize { key, op, value } => {
-                format!("listSize{} {} {}", op.token(), key, value)
+            Self::ListSize { key, op, value } | Self::SetSize { key, op, value } => {
+                format!("size of {key} {} {value}", op.symbol())
             }
-            Self::SetContains { key, value } => format!("setContains {key} {value}"),
-            Self::SetSize { key, op, value } => {
-                format!("setSize{} {} {}", op.token(), key, value)
-            }
-            // Query-scoped variants are not emitted to the terse text format.
-            Self::AnyBool { .. }
-            | Self::AllBool { .. }
-            | Self::AnyIntCmp { .. }
-            | Self::AllIntCmp { .. }
-            | Self::AnyTextEq { .. }
-            | Self::AllTextEq { .. } => return None,
-        })
+        }
     }
 }

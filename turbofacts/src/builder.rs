@@ -39,7 +39,7 @@ impl StoryBuilder {
         Self {
             name: name.into(),
             description: String::new(),
-            repeat: true,
+            repeat: false,
             exclusive: false,
             rules: Vec::new(),
             consequences: Vec::new(),

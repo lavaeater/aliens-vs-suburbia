@@ -6,7 +6,8 @@
 
 use bevy::app::{App, Plugin};
 use bevy::prelude::{
-    Has, IntoScheduleConfigs, MessageReader, OnEnter, Query, Res, ResMut, Update, With, in_state,
+    Has, IntoScheduleConfigs, MessageReader, OnEnter, OnExit, Query, Res, ResMut, Resource, Time,
+    Update, With, in_state,
 };
 
 use crate::assets::asset_definition::ItemKind;
@@ -35,13 +36,17 @@ pub struct FactsGameIntegrationPlugin;
 
 impl Plugin for FactsGameIntegrationPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(GameState::InGame), activate_stories)
+        app.add_plugins(super::StoryPanelPlugin)
+            .init_resource::<LevelClock>()
+            .add_systems(OnEnter(GameState::InGame), activate_stories)
+            .add_systems(OnExit(GameState::InGame), deactivate_stories)
             .add_systems(
                 Update,
                 (
                     // Before the first check, so a map story sees the level start like
                     // the base ones do.
                     load_map_stories.before(check_stories),
+                    tick_level_clock.before(check_stories),
                     derive_world_facts,
                     story_item_facts,
                     log_story_effects,
@@ -54,11 +59,49 @@ impl Plugin for FactsGameIntegrationPlugin {
 /// Loads the built-in stories into the store and activates it (seeding their init facts).
 /// Starts from a fresh set each match, and fresh facts: the previous level's stories,
 /// items found and objectives must not linger into the next one (or a retry).
-fn activate_stories(mut store: ResMut<StoryStore>, mut facts: ResMut<Facts>) {
+fn activate_stories(
+    mut store: ResMut<StoryStore>,
+    mut facts: ResMut<Facts>,
+    mut clock: ResMut<LevelClock>,
+) {
     *facts = Facts::default();
+    *clock = LevelClock::default();
     store.stories.clear();
     store.add_all(stories::base_stories());
     store.activate(&mut facts);
+}
+
+/// Stories don't run outside a match: nothing there writes the facts they wait on, and a
+/// stale verdict must not fire on the menu or the intermission card.
+fn deactivate_stories(mut store: ResMut<StoryStore>) {
+    store.deactivate();
+}
+
+/// How long the level has run, for `LevelSeconds`: virtual time (the pause menu and modal
+/// crawls stop it) while the stories run (the intro flight holds them, so it doesn't count).
+#[derive(Resource, Default, Debug)]
+pub struct LevelClock {
+    pub elapsed: std::time::Duration,
+}
+
+impl LevelClock {
+    /// Whole seconds, as the `LevelSeconds` fact holds them.
+    pub fn whole_secs(&self) -> i64 {
+        i64::try_from(self.elapsed.as_secs()).unwrap_or(i64::MAX)
+    }
+}
+
+fn tick_level_clock(
+    time: Res<Time>,
+    store: Res<StoryStore>,
+    mut clock: ResMut<LevelClock>,
+    mut facts: ResMut<Facts>,
+) {
+    if !store.active {
+        return;
+    }
+    clock.elapsed += time.delta();
+    set_if_changed(&mut facts, keys::LEVEL_SECONDS, clock.whole_secs());
 }
 
 /// Adds the loaded map's own stories (`MapFile::stories`) to the base set.
