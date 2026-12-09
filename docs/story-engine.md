@@ -1,0 +1,84 @@
+# Story engine: gaps and plan
+
+Facts and stories (`turbofacts/`, glue in `src/facts/`) script a level: systems write facts,
+stories wait on them and fire consequences. This plan comes from comparing it with the
+Kotlin original in `turbo-rocket-ultra` (`core/src/main/kotlin/turbofacts/`, `story/`, its
+`story-roadmap.md`). Content creation is the priority, so the order is what limits a level
+designer most.
+
+## Where we stand
+
+Ahead of the Kotlin engine: consequences are data (Kotlin's were lambdas, so code only),
+stories load per level from RON and are checked by `--validate`, crawls are triggered by
+stories and report back (`CrawlFinished.<id>`; Kotlin's conversation UI was never started
+by anything), `exclusive` and the `Any`/`All` criteria are used, `Objective.*` /
+`ObjectiveText` drive the HUD, and infestation and townsfolk publish their own facts.
+
+The gaps, in short: stories watch the game but can barely change it (four effects:
+`crawl:<id>`, `level_starting`, `level_complete`, `level_failed`); gameplay never reads a
+fact; `repeat` did nothing; no time, no places, no named entities, nothing kept between
+levels, no choices, and no way to see what the engine is doing.
+
+## Step 1: engine fixes and visibility
+
+- **Story debug panel** (F11 in a match, not in the character editor): every fact, every
+  story with its state (waiting / fired / held) and each criterion of a waiting story
+  marked pass/fail, plus the last stories fired with the level time they fired at.
+- **`LevelSeconds`**: whole seconds since the stories started (the intro flight doesn't
+  count), on virtual time so the pause menu and modal crawls stop it.
+- **`repeat` means something**: before, a fired story only re-armed on re-activation, and
+  stories are rebuilt fresh each match, so `repeat` had no effect. Now a `repeat: true`
+  story re-arms once its rules stop passing and fires again the next time they pass (edge
+  triggered, so a rule that stays true does not fire every frame). The default is `false`:
+  fire once per level, which is what every shipped story relies on.
+- **Stories stop outside a match**: `StoryStore::deactivate` on leaving `InGame`.
+- **More comparisons**: `NumOp` gains `Ge`, `Le`, `Ne`.
+- Cleanup: the unused `Criterion::to_token` (half of the Kotlin text format) and a stray
+  tracked `game_integration.rs.tmp.*` file.
+
+## Step 2: stories act on the world
+
+A typed, game-side action list, so `turbofacts` stays generic and `--validate` can check
+every argument (enemy defs exist, markers exist, ...).
+
+- `Consequence::Act(..)` carrying game data, or a game-side `StoryAction` enum in its own
+  field of a story (decided when building: whichever keeps the RON plainest).
+- First actions: `SpawnWave` / `SpawnEnemies { def, count, at: marker }`, `DropItem { def, at }`,
+  `DropLoot { table, at }`, `GiveWeapon`, `GiveCoins`, `OpenTiles` / `CloseTiles` (a named
+  region: barricades, doors; through `MapGraph::open`/`close` so the flow field follows),
+  `Music { mood }` / a stinger, `Lighting(preset)`, `CameraShake`, `Bark(text)`.
+- **Waves wait on facts**: `WaveDef::wait_for: Option<String>` (a bool fact), so "the
+  next wave comes once `ItemFound.generator`" or "after the intro crawl" is data. The
+  Kotlin game's `AcceleratingSpawns` (a fact the spawner read) is the same idea.
+- `MapStartMessage` / `MapSuccessMessage` / `MapFailMessage`: either wire them to the
+  intermission card or drop the keys.
+
+## Step 3: places and named things
+
+- **Zones** in the `.map` (`[zones]`, a name and a rectangle, map coordinates; drawn and
+  edited in the campaign editor): `Entered.<zone>` (bool, latched), `PlayersIn.<zone>` and
+  `EnemiesIn.<zone>` (counts). Covers "reach the shed", "hold the garage", the Kotlin
+  game's touched objectives.
+- **Named placements**: an `id` on a `[placements]` line; its death or destruction sets
+  `Destroyed.<id>`, and actions can target it.
+- **Kills per kind**: `Killed.<def stem>` counts, so "kill the queen" needs no boss code.
+  Then `BossIsDead` / `AllObjectivesAreTouched` and the two unused base stories go.
+
+## Step 4: campaign memory
+
+Facts with a `Campaign.` prefix survive from level to level (copied out before the reset
+at match start, back in after) and are saved with campaign progress through the existing,
+unused `turbofacts::persistence::{save_facts, load_facts}`. A `SaveExists`-style fact
+says whether this is a fresh run. Lets level 4 remember the dog saved in level 2.
+
+## Step 5: choices
+
+Typewriter crawls get `choices: [(text: "..", sets: "<fact>")]` on a page; picking one
+sets the bool fact and turns the page. Stories branch on it like on anything else, and
+with step 4 the branch can carry across levels.
+
+## Later, if wanted
+
+- A story editor in the campaign editor (today it edits only the intro crawl and the
+  objective string).
+- OR inside a story (today: two stories).
