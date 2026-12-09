@@ -91,36 +91,6 @@ pub fn level_failed_escaped_story<A: Clone>() -> Story<A> {
         .build()
 }
 
-/// Classic win: boss dead and all objectives touched. Seeds the level-start facts.
-pub fn boss_and_objectives_story<A: Clone>() -> Story<A> {
-    StoryBuilder::new("Touch All Objectives and Kill the Boss")
-        .init_bool(keys::BOSS_IS_DEAD, false)
-        .init_bool(keys::ALL_OBJECTIVES_TOUCHED, false)
-        .init_bool(keys::LEVEL_COMPLETE, false)
-        .init_bool(keys::LEVEL_FAILED, false)
-        .rule("done", |r| {
-            r.is_true(keys::LEVEL_STARTED)
-                .is_true(keys::BOSS_IS_DEAD)
-                .is_true(keys::ALL_OBJECTIVES_TOUCHED);
-        })
-        .set_true(keys::LEVEL_COMPLETE)
-        .build()
-}
-
-/// Kill-count win: complete the level once enough enemies are dead.
-pub fn enemy_kill_count_story<A: Clone>() -> Story<A> {
-    StoryBuilder::new("Reach the Kill Count")
-        .init_int(keys::ENEMY_KILL_COUNT, 0)
-        .init_int(keys::TARGET_ENEMY_KILL_COUNT, 3)
-        .init_bool(keys::LEVEL_COMPLETE, false)
-        .rule("enough kills", |r| {
-            r.is_true(keys::LEVEL_STARTED)
-                .int_more_than_fact(keys::ENEMY_KILL_COUNT, keys::TARGET_ENEMY_KILL_COUNT);
-        })
-        .set_true(keys::LEVEL_COMPLETE)
-        .build()
-}
-
 /// Some pre-defined base stories.
 ///
 /// The base level-flow stories that drive the live game's win/lose verdict. Mirrors Kotlin's

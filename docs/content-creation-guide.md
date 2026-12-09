@@ -146,6 +146,9 @@ What you can hook into:
 |---|---|
 | Facts the game sets | `LevelStarted`, `LevelSeconds`, `LevelComplete`, `LevelFailed`, `EnemyKillCount`, `EnemyCount`, `CurrentWave`, `WaveCount`, `AllWavesDone`, `AliensEscaped`, `LivingPlayerCount`, `AllPlayersDead`, `Coins`, `ShotsFired`, `ShotsHit`, `CrawlShowing`, ... (`turbofacts/src/keys.rs`; the full list the validator trusts is `GAME_FACTS` in `src/validate/stories.rs`) |
 | Set by content | `ItemFound.<id>` (a `Key` item picked up), `CrawlFinished.<crawl id>` |
+| Zones (`[zones]`) | `Entered.<zone>` (a player has stood in it), `PlayersIn.<zone>`, `EnemiesIn.<zone>`, `NeighboursIn.<zone>` |
+| Named placements (`id:`) | `Destroyed.<id>` (dead, or removed) |
+| Kills per kind | `Killed.<def stem>` (`Killed.Brute`; the built-in alien is `Killed.Alien`) |
 | Infestation | `SpawnersTotal/Destroyed/Left`, `NeighboursTotal/Alive/Lost` |
 | Townsfolk (every level) | `TownsfolkTotal/Alive/Lost/Indoors` |
 | Effects the game acts on | `crawl:<id>`, `level_starting`, `level_complete`, `level_failed` |
@@ -186,11 +189,18 @@ consequences: [
 | `Music(Calm \| Tense \| Dread \| Bright \| Game)` | the band holds that mood; `Game` hands it back |
 | `Sting(Fanfare \| Alarm \| Chime)` | one musical hit on the beat |
 | `Shake(0-1)`, `Bark("line")` | screen shake; a line in the bark caption |
+| `Remove("<id>")` | the named placement goes (a barricade opens: its tile becomes walkable) |
 | `Win`, `Lose` | end the level on the spot |
 
 Places (`at`): `Spawn` (a random alien spawn point), `Goal`, `Players` (enemies 6-9 m
-away on open ground, things at arm's length), `Tile(x, y)` (map coordinates, checked to
-lie on the level).
+away on open ground, things at arm's length), `Zone("<name>")` (a random open tile in
+it), `Named("<id>")` (beside that placement), `Tile(x, y)` (the level as played: on a
+level cut from a base map, counted from its region's corner, so use a zone there).
+
+**Zones and names** live in the level's `.map`: `[zones]` lines
+`zone: shed | at: 3, 4 | size: 5, 2` (on a level cut from a base map in base map tiles,
+like its markers), and an `| id: barricade` on a `[placements]` line. `--validate`
+checks that every zone, id and `Killed.<kind>` a story names exists.
 
 **Waves that wait:** a `[waves]` line can end in `| wait: <bool fact>`; that wave's
 countdown doesn't run until the fact is true (`wait: ItemFound.generator`,

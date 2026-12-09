@@ -589,6 +589,7 @@ impl CampaignDoc {
             y,
             def_path: def_path.to_string(),
             rotation_steps: rotation_steps % 8,
+            id: String::new(),
         });
         let name = std::path::Path::new(def_path)
             .file_stem()

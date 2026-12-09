@@ -36,7 +36,11 @@ pub struct FactsGameIntegrationPlugin;
 
 impl Plugin for FactsGameIntegrationPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((super::StoryPanelPlugin, super::StoryActionsPlugin))
+        app.add_plugins((
+            super::StoryPanelPlugin,
+            super::StoryActionsPlugin,
+            super::WorldFactsPlugin,
+        ))
             .init_resource::<LevelClock>()
             .add_systems(OnEnter(GameState::InGame), activate_stories)
             .add_systems(OnExit(GameState::InGame), deactivate_stories)

@@ -569,7 +569,7 @@ mod tests {
             store.add(Story::new(
                 "complete",
                 vec![rule(vec![Criterion::BoolIs {
-                    key: keys::BOSS_IS_DEAD.into(),
+                    key: "Destroyed.queen".into(),
                     expected: true,
                 }])],
                 vec![
@@ -585,12 +585,12 @@ mod tests {
             let mut facts = Facts::default();
             store.activate(&mut facts);
         }
-        // trigger: boss dies
+        // trigger: the queen dies
         app.world_mut()
             .resource_mut::<Facts>()
-            .set_bool(keys::BOSS_IS_DEAD, true);
+            .set_bool("Destroyed.queen", true);
 
-        // frame 1: emit FactChanged(boss) + arm. frame 2: check_stories fires.
+        // frame 1: emit FactChanged(queen) + arm. frame 2: check_stories fires.
         app.update();
         app.update();
 
@@ -763,32 +763,6 @@ mod tests {
     }
 
     #[test]
-    fn ported_kill_count_story_uses_int_vs_int() {
-        let mut facts = Facts::default();
-        let mut store = StoryStore::<NoAction>::default();
-        store.add(stories::enemy_kill_count_story::<NoAction>());
-        store.activate(&mut facts); // seeds kill=0, target=3
-        facts.set_bool(keys::LEVEL_STARTED, true);
-
-        let mut effects = Vec::new();
-        // not enough kills yet
-        assert!(!store.stories[0].check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
-        facts.set_int(keys::ENEMY_KILL_COUNT, 5);
-        assert!(store.stories[0].check_and_apply(&mut facts, &mut effects, &mut Vec::new()));
-        assert!(facts.bool(keys::LEVEL_COMPLETE));
-    }
-
-    #[test]
-    fn ported_boss_story_seeds_init_facts() {
-        let mut facts = Facts::default();
-        let mut store = StoryStore::<NoAction>::default();
-        store.add(stories::boss_and_objectives_story::<NoAction>());
-        store.activate(&mut facts);
-        assert!(!facts.bool(keys::BOSS_IS_DEAD));
-        assert!(facts.contains(keys::ALL_OBJECTIVES_TOUCHED));
-    }
-
-    #[test]
     fn facts_persist_scalars_only_round_trip() {
         let mut facts = Facts::default();
         facts.set_bool("b", true);
@@ -846,7 +820,7 @@ mod tests {
 
     #[test]
     fn stories_round_trip_through_ron() {
-        let original = vec![stories::enemy_kill_count_story::<NoAction>()];
+        let original = vec![stories::level_start_story::<NoAction>()];
         let ron_str =
             ron::ser::to_string_pretty(&original, ron::ser::PrettyConfig::default()).unwrap();
         let parsed = persistence::stories_from_ron::<NoAction>(&ron_str).unwrap();

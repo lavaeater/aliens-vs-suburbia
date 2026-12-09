@@ -6,10 +6,12 @@
 pub mod actions;
 pub mod debug_panel;
 pub mod game_integration;
+pub mod world;
 
 pub use actions::{StoryAction, StoryActionsPlugin};
 pub use debug_panel::StoryPanelPlugin;
 pub use game_integration::FactsGameIntegrationPlugin;
+pub use world::{EnemyKind, StoryId, WorldFactsPlugin};
 pub use turbofacts::*;
 
 /// A story of this game: its consequences may `Act` ([`StoryAction`]).

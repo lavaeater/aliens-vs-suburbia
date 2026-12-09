@@ -61,7 +61,7 @@ Story enemies are counted in `LevelTracker::story_aliens` and don't eat into a w
 (`SpawnAlien::for_wave`). `OpenTiles` / `CloseTiles` moved to step 3: a barricade is a
 placement, so it wants named placements first (`Destroy(id)`).
 
-## Step 3: places and named things
+## Step 3: places and named things (done)
 
 - **Zones** in the `.map` (`[zones]`, a name and a rectangle, map coordinates; drawn and
   edited in the campaign editor): `Entered.<zone>` (bool, latched), `PlayersIn.<zone>` and
@@ -71,6 +71,14 @@ placement, so it wants named placements first (`Destroy(id)`).
   `Destroyed.<id>`, and actions can target it.
 - **Kills per kind**: `Killed.<def stem>` counts, so "kill the queen" needs no boss code.
   Then `BossIsDead` / `AllObjectivesAreTouched` and the two unused base stories go.
+
+As built: `MapFile::zones` (`Zone { name, area: Region }`, `[zones]`, cut and moved by
+`compose`), `TilePlacement::id` (`| id:`), `src/facts/world.rs` (`LevelZones`,
+`StoryId`, `EnemyKind`, the zone / destroyed / kill facts), `Remove(id)`,
+`Place::Zone` / `Place::Named`. The Kotlin leftovers (`BossIsDead`,
+`AllObjectivesAreTouched`, `TargetEnemyKillCount`, `WaveSize`, the `Map*Message` keys,
+the boss and kill-count stories) are gone. Not done: drawing zones in the campaign
+editor (they are typed into the `.map` for now).
 
 ## Step 4: campaign memory
 

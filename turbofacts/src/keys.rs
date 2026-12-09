@@ -9,9 +9,6 @@ pub const GOTO_NEXT_LEVEL: &str = "GotoNextLevel";
 /// modal crawls stop it). For timed stories: `IntCmp(key: "LevelSeconds", op: Ge, value: 180)`.
 pub const LEVEL_SECONDS: &str = "LevelSeconds";
 
-pub const BOSS_IS_DEAD: &str = "BossIsDead";
-pub const ALL_OBJECTIVES_TOUCHED: &str = "AllObjectivesAreTouched";
-
 /// Prefix of a level's own objectives: a bool fact `Objective.<name>` per objective, false
 /// until done. Clearing the aliens only wins once every one is true.
 pub const OBJECTIVE_PREFIX: &str = "Objective.";
@@ -21,7 +18,6 @@ pub const OBJECTIVES_DONE: &str = "ObjectivesDone";
 pub const OBJECTIVE_TEXT: &str = "ObjectiveText";
 
 pub const ENEMY_KILL_COUNT: &str = "EnemyKillCount";
-pub const TARGET_ENEMY_KILL_COUNT: &str = "TargetEnemyKillCount";
 pub const ENEMY_COUNT: &str = "EnemyCount";
 pub const ALIENS_TO_SPAWN: &str = "AliensToSpawn";
 
@@ -36,17 +32,12 @@ pub const ALIENS_ESCAPED_CUTOFF: &str = "AliensEscapedCutoff";
 pub const SHOTS_FIRED: &str = "ShotsFired";
 pub const SHOTS_HIT: &str = "ShotsHit";
 
-pub const WAVE_SIZE: &str = "WaveSize";
 pub const CURRENT_WAVE: &str = "CurrentWave";
 pub const WAVE_COUNT: &str = "WaveCount";
 pub const ALL_WAVES_DONE: &str = "AllWavesDone";
 
 pub const LIVING_PLAYER_COUNT: &str = "LivingPlayerCount";
 pub const COINS: &str = "Coins";
-
-pub const MAP_START_MESSAGE: &str = "MapStartMessage";
-pub const MAP_SUCCESS_MESSAGE: &str = "MapSuccessMessage";
-pub const MAP_FAIL_MESSAGE: &str = "MapFailMessage";
 
 /// Prefix of a [`StoryEffect`](crate::messages::StoryEffect) that shows a story crawl:
 /// `Emit(effect: "crawl:level_01_intro")` shows `assets/crawls/level_01_intro.ron`.
@@ -58,6 +49,37 @@ pub const CRAWL_SHOWING: &str = "CrawlShowing";
 /// on from it.
 pub fn crawl_finished(id: &str) -> String {
     format!("CrawlFinished.{id}")
+}
+
+/// True once a player has stood in zone `name` (a map's `[zones]`).
+pub fn entered(zone: &str) -> String {
+    format!("Entered.{zone}")
+}
+
+/// How many living players stand in zone `name` now.
+pub fn players_in(zone: &str) -> String {
+    format!("PlayersIn.{zone}")
+}
+
+/// How many enemies stand in zone `name` now.
+pub fn enemies_in(zone: &str) -> String {
+    format!("EnemiesIn.{zone}")
+}
+
+/// How many neighbours and townsfolk (out of doors) stand in zone `name` now.
+pub fn neighbours_in(zone: &str) -> String {
+    format!("NeighboursIn.{zone}")
+}
+
+/// True once the placement named `id` is dead or gone.
+pub fn destroyed(id: &str) -> String {
+    format!("Destroyed.{id}")
+}
+
+/// How many enemies of `kind` (their def's file stem; the built-in alien is `Alien`)
+/// have been killed.
+pub fn killed(kind: &str) -> String {
+    format!("Killed.{kind}")
 }
 
 /// Set true when a player picks up a story item (`ItemKind::Key { id }`).

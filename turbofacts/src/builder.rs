@@ -6,8 +6,8 @@
 //!     .exclusive(true)
 //!     .rule("win", |r| {
 //!         r.is_true(keys::LEVEL_STARTED)
-//!          .is_true(keys::BOSS_IS_DEAD)
-//!          .is_true(keys::ALL_OBJECTIVES_TOUCHED);
+//!          .is_true(&keys::destroyed("queen"))
+//!          .is_true(&keys::entered("shed"));
 //!     })
 //!     .set_true(keys::LEVEL_COMPLETE)
 //!     .emit("level_complete")

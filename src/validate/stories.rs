@@ -230,6 +230,30 @@ fn check_stories(
     }
     set.extend(keys_placed.iter().map(|id| keys::item_found(id)));
 
+    // The level's zones and named things, and every kind of enemy, have their facts.
+    if let Some((_, map)) = content.map {
+        for zone in &map.zones {
+            set.extend([
+                keys::entered(&zone.name),
+                keys::players_in(&zone.name),
+                keys::enemies_in(&zone.name),
+                keys::neighbours_in(&zone.name),
+            ]);
+        }
+        set.extend(
+            map.placements
+                .iter()
+                .filter(|p| !p.id.is_empty())
+                .map(|p| keys::destroyed(&p.id)),
+        );
+    }
+    set.insert(keys::killed(crate::facts::EnemyKind::BUILT_IN));
+    for (def_path, def) in content.defs {
+        if matches!(def.model_type, ModelType::Enemy(_)) {
+            set.insert(keys::killed(&crate::facts::world::kind_of(def_path)));
+        }
+    }
+
     // The level's waves may wait on a fact too.
     if let Some((map_file, map)) = content.map {
         for (i, wave) in map.waves.iter().enumerate() {
@@ -338,18 +362,23 @@ fn check_action(
             if *count == 0 {
                 report.warn(path, what("SpawnEnemies spawns nobody (count 0)"));
             }
-            check_place(report, path, &what("SpawnEnemies"), *at, content);
+            check_place(report, path, &what("SpawnEnemies"), at, content);
         }
         StoryAction::DropItem { def, at } => {
             defs::check_ref(report, path, &what("DropItem"), def, Kind::Item, defs);
-            check_place(report, path, &what("DropItem"), *at, content);
+            check_place(report, path, &what("DropItem"), at, content);
         }
         StoryAction::DropLoot { table, at } => {
             defs::check_table(report, path, &what("DropLoot"), table, tables);
-            check_place(report, path, &what("DropLoot"), *at, content);
+            check_place(report, path, &what("DropLoot"), at, content);
         }
         StoryAction::GiveWeapon { def } => {
             defs::check_ref(report, path, &what("GiveWeapon"), def, Kind::Weapon, defs);
+        }
+        StoryAction::Remove(id) => {
+            if let Some((_, map)) = content.map {
+                check_named(report, path, &what("Remove"), id, map);
+            }
         }
         StoryAction::GiveAmmo { rounds: 0, .. } => {
             report.warn(path, what("GiveAmmo gives 0 rounds"));
@@ -364,19 +393,50 @@ fn check_action(
     }
 }
 
-/// A `Tile` lies on the level the stories run on.
-fn check_place(report: &mut Report, path: &str, what: &str, place: Place, content: &Content) {
-    let (Place::Tile(x, y), Some((_, map))) = (place, content.map) else {
+/// A `Tile` lies on the level the stories run on, a `Zone` and a `Named` thing are on it.
+fn check_place(report: &mut Report, path: &str, what: &str, place: &Place, content: &Content) {
+    let Some((_, map)) = content.map else {
         return;
     };
-    let rows = map.tiles.len();
-    let cols = map.tiles.iter().map(Vec::len).max().unwrap_or(0);
-    let on_map = usize::try_from(x).is_ok_and(|x| x < cols)
-        && usize::try_from(y).is_ok_and(|y| y < rows);
-    if !on_map {
+    match place {
+        Place::Tile(x, y) => {
+            let rows = map.tiles.len();
+            let cols = map.tiles.iter().map(Vec::len).max().unwrap_or(0);
+            let on_map = usize::try_from(*x).is_ok_and(|x| x < cols)
+                && usize::try_from(*y).is_ok_and(|y| y < rows);
+            if !on_map {
+                report.error(
+                    path,
+                    format!("{what}: Tile({x}, {y}) is off the level ({cols} x {rows})"),
+                );
+            }
+        }
+        Place::Zone(name) => check_zone(report, path, what, name, map),
+        Place::Named(id) => check_named(report, path, what, id, map),
+        Place::Spawn | Place::Goal | Place::Players => {}
+    }
+}
+
+fn check_zone(report: &mut Report, path: &str, what: &str, name: &str, map: &MapFile) {
+    if !map.zones.iter().any(|z| z.name == name) {
         report.error(
             path,
-            format!("{what}: Tile({x}, {y}) is off the level ({cols} x {rows})"),
+            format!(
+                "{what}: the level has no zone '{name}'{}",
+                did_you_mean(name, map.zones.iter().map(|z| z.name.as_str()))
+            ),
+        );
+    }
+}
+
+fn check_named(report: &mut Report, path: &str, what: &str, id: &str, map: &MapFile) {
+    if !map.placements.iter().any(|p| p.id == id) {
+        report.error(
+            path,
+            format!(
+                "{what}: nothing on the level is named '{id}' (a placement's `id:`){}",
+                did_you_mean(id, map.placements.iter().map(|p| p.id.as_str()))
+            ),
         );
     }
 }
@@ -408,13 +468,16 @@ mod tests {
     use super::*;
 
     fn errors_for(actions: &str, map: Option<&MapFile>) -> Vec<String> {
+        errors_for_story(&format!("rules: [], consequences: [{actions}]"), map)
+    }
+
+    fn errors_for_story(body: &str, map: Option<&MapFile>) -> Vec<String> {
         let mut scratch = Report::default();
         let defs = defs::check_all(&mut scratch);
         let tables = defs::check_loot(&mut scratch, &defs);
-        let stories: Vec<Story> = turbofacts::persistence::stories_from_ron(&format!(
-            "[(name: \"s\", rules: [], consequences: [{actions}])]"
-        ))
-        .unwrap();
+        let stories: Vec<Story> =
+            turbofacts::persistence::stories_from_ron(&format!("[(name: \"s\", {body})]"))
+                .unwrap();
         let content = Content {
             defs: &defs,
             tables: &tables,
@@ -456,5 +519,66 @@ mod tests {
         assert!(all.contains("no weapon def at 'defs/Shotgn.ron'"), "{all}");
         assert!(all.contains("no loot table 'crates'"), "{all}");
         assert!(all.contains("Tile(10, 2) is off the level (10 x 8)"), "{all}");
+    }
+
+    fn yard() -> MapFile {
+        use crate::general::components::map_components::{Region, TilePlacement, Zone};
+        MapFile {
+            tiles: vec![vec![0; 10]; 8],
+            zones: vec![Zone {
+                name: "shed".into(),
+                area: Region::new(1, 1, 2, 2),
+            }],
+            placements: vec![TilePlacement {
+                x: 5,
+                y: 5,
+                def_path: "defs/Alien.ron".into(),
+                id: "barricade".into(),
+                ..TilePlacement::default()
+            }],
+            ..MapFile::default()
+        }
+    }
+
+    #[test]
+    fn zones_named_things_and_kills_are_facts_on_their_level() {
+        let errors = errors_for_story(
+            r#"rules: [(criteria: [
+                BoolIs(key: "Entered.shed", expected: true),
+                IntCmp(key: "PlayersIn.shed", op: Ge, value: 2),
+                BoolIs(key: "Destroyed.barricade", expected: true),
+                IntCmp(key: "Killed.Alien", op: Ge, value: 3),
+            ])],
+            consequences: [
+                Act(Remove("barricade")),
+                Act(SpawnEnemies(at: Zone("shed"))),
+                Act(DropLoot(table: "crate", at: Named("barricade"))),
+            ]"#,
+            Some(&yard()),
+        );
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    #[test]
+    fn unknown_zones_and_names_are_reported() {
+        let errors = errors_for_story(
+            r#"rules: [(criteria: [
+                BoolIs(key: "Entered.garage", expected: true),
+                BoolIs(key: "Destroyed.gate", expected: true),
+                IntCmp(key: "Killed.Dragon", op: Ge, value: 1),
+            ])],
+            consequences: [Act(Remove("gate")), Act(SpawnEnemies(at: Zone("sheds")))]"#,
+            Some(&yard()),
+        )
+        .join("\n");
+        for wanted in [
+            "'Entered.garage', which is never set",
+            "'Destroyed.gate', which is never set",
+            "'Killed.Dragon', which is never set",
+            "Remove: nothing on the level is named 'gate'",
+            "SpawnEnemies: the level has no zone 'sheds' (did you mean 'shed'?)",
+        ] {
+            assert!(errors.contains(wanted), "missing {wanted:?} in:\n{errors}");
+        }
     }
 }

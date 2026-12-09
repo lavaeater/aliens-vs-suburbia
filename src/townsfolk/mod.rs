@@ -427,6 +427,7 @@ fn plan_town(
                 continue;
             };
             spawn.write(SpawnNeighbour {
+                story_id: None,
                 def: def.clone(),
                 position: Vec3::new(home.0 as f32, 1.0, home.1 as f32),
                 yaw: (roll % 628) as f32 / 100.0,

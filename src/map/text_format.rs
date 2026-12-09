@@ -39,6 +39,9 @@
 //! [buildings]
 //! building: terrace | storeys: 2 | outline: 3,5 5.6,5 5.6,8.6 3,8.6
 //!
+//! [zones]
+//! zone: shed | at: 3, 4 | size: 5, 2
+//!
 //! [waves]
 //! enemy: defs/Alien.ron | count: 5 | rate: 10
 //! count: 8 | rate: 12 | wait: ItemFound.generator
@@ -57,6 +60,7 @@ use std::path::{Path, PathBuf};
 use crate::general::components::map_components::{
     BuildingKind, BuildingOutline, DecorationItem, HousePlacement, InfestationRules, LootSpread,
     MapFile, MapGenerator, Marker, MarkerKind, Region, RoadKind, RoadLine, TilePlacement, WaveDef,
+    Zone,
 };
 use crate::map::{BitFlags, MapFeatures, house};
 
@@ -123,6 +127,7 @@ enum Section {
     Buildings,
     Waves,
     Markers,
+    Zones,
 }
 
 impl Section {
@@ -135,6 +140,7 @@ impl Section {
             "elevation" => Self::Elevation,
             "decorations" => Self::Decorations,
             "placements" => Self::Placements,
+            "zones" => Self::Zones,
             "houses" => Self::Houses,
             "roads" => Self::Roads,
             "buildings" => Self::Buildings,
@@ -191,6 +197,7 @@ pub fn parse(text: &str) -> Result<MapFile, String> {
             Some(Section::Elevation) => elevation_row(line).map(|row| map.elevation.push(row)),
             Some(Section::Decorations) => decoration(line).map(|d| map.decorations.push(d)),
             Some(Section::Placements) => placement(line).map(|p| map.placements.push(p)),
+            Some(Section::Zones) => zone(line).map(|z| map.zones.push(z)),
             Some(Section::Houses) => house(line).map(|h| map.houses.push(h)),
             Some(Section::Roads) => road(line).map(|r| map.roads.push(r)),
             Some(Section::Buildings) => building(line).map(|b| map.buildings.push(b)),
@@ -527,12 +534,30 @@ fn placement(line: &str) -> Result<TilePlacement, String> {
         Some(value) => rotation_steps(number("rotation", value)?)?,
         None => 0,
     };
+    let id = fields.take("id").unwrap_or_default().to_string();
     fields.finish()?;
     Ok(TilePlacement {
         x,
         y,
         def_path,
         rotation_steps,
+        id,
+    })
+}
+
+/// `zone: shed | at: 3, 4 | size: 5, 2`
+fn zone(line: &str) -> Result<Zone, String> {
+    let mut fields = Fields::parse(line)?;
+    let name = fields.require("zone")?.to_string();
+    let (x, y) = coordinates(fields.require("at")?)?;
+    let (width, height) = coordinates(fields.require("size")?)?;
+    fields.finish()?;
+    if width < 1 || height < 1 {
+        return Err(format!("zone {name}: size must be at least 1, 1"));
+    }
+    Ok(Zone {
+        name,
+        area: Region::new(x, y, width, height),
     })
 }
 
@@ -758,7 +783,7 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
     lines.extend([
         String::new(),
         "[placements]".into(),
-        "# at: x, y | def: <def under assets/, e.g. defs/Barrel.ron> | rotation: <degrees, steps of 45>".into(),
+        "# at: x, y | def: <def under assets/, e.g. defs/Barrel.ron> | rotation: <degrees, steps of 45> | id: <name for stories, optional>".into(),
     ]);
     for p in &map.placements {
         let mut line = format!("at: {}, {} | def: {}", p.x, p.y, field_value(&p.def_path)?);
@@ -766,7 +791,29 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
             let degrees = u32::from(p.rotation_steps).saturating_mul(45);
             line = format!("{line} | rotation: {degrees}");
         }
+        if !p.id.is_empty() {
+            line = format!("{line} | id: {}", field_value(&p.id)?);
+        }
         lines.push(line);
+    }
+
+    // Only maps with zones get the section, so older maps write back unchanged.
+    if !map.zones.is_empty() {
+        lines.extend([
+            String::new(),
+            "[zones]".into(),
+            "# zone: <name> | at: x, y (top-left tile) | size: width, height".into(),
+        ]);
+        for z in &map.zones {
+            lines.push(format!(
+                "zone: {} | at: {}, {} | size: {}, {}",
+                field_value(&z.name)?,
+                z.area.x,
+                z.area.y,
+                z.area.width,
+                z.area.height
+            ));
+        }
     }
 
     // Only maps with houses get the section, so older maps write back unchanged.
@@ -1102,6 +1149,20 @@ count: 3
     fn an_unknown_tile_names_its_line_and_column() {
         let err = parse("[properties]\nname: x\n[tiles]\nwwz\n").unwrap_err();
         assert!(err.contains("line 4") && err.contains("column 3"), "{err}");
+    }
+
+    #[test]
+    fn zones_and_placement_ids_round_trip() {
+        let text = "[placements]\nat: 2, 3 | def: defs/Barrel.ron | id: barricade\n\
+                    [zones]\nzone: the shed | at: 3, 4 | size: 5, 2\n";
+        let map = parse(text).unwrap();
+        assert_eq!(map.placements[0].id, "barricade");
+        assert_eq!(map.zones[0].name, "the shed");
+        assert_eq!(map.zones[0].area, Region::new(3, 4, 5, 2));
+        let again = parse(&to_text(&map).unwrap()).unwrap();
+        assert_eq!(again.placements, map.placements);
+        assert_eq!(again.zones, map.zones);
+        assert!(parse("[zones]\nzone: x | at: 1, 1 | size: 0, 2\n").is_err());
     }
 
     #[test]

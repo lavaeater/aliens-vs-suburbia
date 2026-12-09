@@ -5,7 +5,7 @@
 //! do barks, `gore::barks::Say`). `--validate` checks every argument (`validate::stories`).
 //!
 //! Where things appear is a [`Place`]: a random alien spawn point, the goal, around the
-//! players, or a tile.
+//! players, a tile, a zone (`MapFile::zones`) or a named placement (`facts::world`).
 
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
@@ -27,7 +27,10 @@ use crate::items::SpawnItem;
 use crate::loot::{LootTables, scatter, unit_random};
 use crate::map::ground::GroundHeight;
 use crate::physics::prelude::Position;
-use crate::player::components::{Player, PlayerDead};
+use crate::player::components::{IsObstacle, Player, PlayerDead};
+use crate::player::events::building_events::AddTile;
+use crate::general::components::map_components::CurrentTile;
+use super::world::{LevelZones, StoryId};
 use turbofacts::facts_resource::Facts;
 use turbofacts::keys;
 use turbofacts::messages::{StoryAct, StoryEffect};
@@ -80,6 +83,9 @@ pub enum StoryAction {
     Shake(f32),
     /// A line in the bark caption over the players.
     Bark(String),
+    /// The placement named `id` goes (a barricade opens, a car is towed): its tile opens
+    /// for walking and `Destroyed.<id>` turns true.
+    Remove(String),
     /// The level is won on the spot (objectives or not).
     Win,
     /// The level is lost on the spot.
@@ -95,7 +101,7 @@ const fn near_players() -> Place {
 }
 
 /// Where a story puts something.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
     /// A random alien spawn point (each thing its own pick).
     #[default]
@@ -106,6 +112,10 @@ pub enum Place {
     Players,
     /// A tile, in map coordinates (as `[placements]` and the editors count them).
     Tile(i32, i32),
+    /// A random open tile in a zone of the map (`[zones]`).
+    Zone(String),
+    /// By the placement named `id`.
+    Named(String),
 }
 
 /// What the music does for a story.
@@ -153,7 +163,12 @@ impl Plugin for StoryActionsPlugin {
             .add_systems(OnExit(GameState::InGame), give_back_the_sky)
             .add_systems(
                 Update,
-                (spawn_story_enemies, drop_story_things, team_actions)
+                (
+                    spawn_story_enemies,
+                    drop_story_things,
+                    team_actions,
+                    remove_named,
+                )
                     .after(turbofacts::systems::check_stories::<StoryAction>)
                     .run_if(in_state(GameState::InGame)),
             );
@@ -177,6 +192,8 @@ pub struct Places<'w, 's> {
     spawn_points: Query<'w, 's, &'static Position, With<AlienSpawnPoint>>,
     goals: Query<'w, 's, &'static Transform, With<AlienGoal>>,
     players: Query<'w, 's, &'static Position, (With<Player>, Without<PlayerDead>)>,
+    named: Query<'w, 's, (&'static StoryId, &'static Transform)>,
+    zones: Option<Res<'w, LevelZones>>,
     tiles: Option<Res<'w, TileDefinitions>>,
     ground: Option<Res<'w, GroundHeight>>,
     graph: Option<Res<'w, MapGraph>>,
@@ -191,7 +208,7 @@ impl Places<'_, '_> {
     /// `n` spots for `place`. `ambush`: around the players means at a distance on open
     /// ground (enemies), not at their feet (things). Empty when the place has nothing in
     /// it (no spawn points, nobody alive).
-    fn spots(&self, place: Place, n: u32, ambush: bool, seed: &mut u32) -> Vec<Vec3> {
+    fn spots(&self, place: &Place, n: u32, ambush: bool, seed: &mut u32) -> Vec<Vec3> {
         let players: Vec<Vec3> = self.players.iter().map(|p| p.0).collect();
         let spawns: Vec<Vec3> = self.spawn_points.iter().map(|p| p.0).collect();
         let mut out = Vec::new();
@@ -199,7 +216,17 @@ impl Places<'_, '_> {
             let spot = match place {
                 Place::Spawn => pick(&spawns, seed),
                 Place::Goal => self.goals.iter().next().map(|t| t.translation),
-                Place::Tile(x, y) => self.tile_spot(x, y),
+                Place::Tile(x, y) => self.tile_spot(*x, *y),
+                Place::Zone(name) => self.zone_spot(name, seed),
+                Place::Named(id) => self
+                    .named
+                    .iter()
+                    .find(|(StoryId(named), _)| named == id)
+                    .map(|(_, t)| {
+                        // Beside it, not inside it.
+                        let angle = unit_random(seed) * std::f32::consts::TAU;
+                        t.translation + Vec3::new(angle.cos(), 0.0, angle.sin()) * DROP_RANGE
+                    }),
                 Place::Players => {
                     let Some(&player) = players.get(i as usize % players.len().max(1)) else {
                         continue;
@@ -226,6 +253,23 @@ impl Places<'_, '_> {
         Some(at + Vec3::Y * ground)
     }
 
+    /// A random open tile in the zone `name`; its middle when none is open.
+    fn zone_spot(&self, name: &str, seed: &mut u32) -> Option<Vec3> {
+        let area = self.zones.as_ref()?.get(name)?.area;
+        let open = |x: i32, y: i32| {
+            let padded = (usize::try_from(x + 1).ok()?, usize::try_from(y + 1).ok()?);
+            Some(self.graph.as_ref()?.path_finding_grid.has_vertex(padded))
+        };
+        for _ in 0..16 {
+            let x = area.x + (unit_random(seed) * area.width as f32) as i32;
+            let y = area.y + (unit_random(seed) * area.height as f32) as i32;
+            if open(x, y) == Some(true) {
+                return self.tile_spot(x, y);
+            }
+        }
+        self.tile_spot(area.x + area.width / 2, area.y + area.height / 2)
+    }
+
     /// Somewhere open `AMBUSH_RANGE` from `player`.
     fn ambush_spot(&self, player: Vec3, seed: &mut u32) -> Option<Vec3> {
         let (tiles, graph) = (self.tiles.as_ref()?, self.graph.as_ref()?);
@@ -243,7 +287,7 @@ impl Places<'_, '_> {
 }
 
 /// The padded-grid tile under `at` (as `update_current_tile_system` reckons it).
-fn tile_of(at: Vec3, tiles: &TileDefinitions) -> Option<(usize, usize)> {
+pub fn tile_of(at: Vec3, tiles: &TileDefinitions) -> Option<(usize, usize)> {
     let col = (at.x + tiles.tile_width / 2.0) / tiles.tile_size;
     let row = (at.z + tiles.tile_width / 2.0) / tiles.tile_size;
     (col >= 0.0 && row >= 0.0).then_some((col as usize, row as usize))
@@ -274,7 +318,7 @@ fn spawn_story_enemies(
         else {
             continue;
         };
-        let spots = places.spots(*at, *count, true, &mut seed);
+        let spots = places.spots(at, *count, true, &mut seed);
         if spots.is_empty() {
             warn!("story '{}': nowhere to spawn enemies {at:?}", act.story);
         }
@@ -313,13 +357,13 @@ fn drop_story_things(
                     warn!("story '{}': '{def}' is not an Item def", act.story);
                     continue;
                 };
-                (vec![(kind, 1)], *at, false)
+                (vec![(kind, 1)], at.clone(), false)
             }
             StoryAction::DropLoot { table, at } => {
                 let Some(tables) = tables.as_ref() else {
                     continue;
                 };
-                (tables.roll(table, &mut || unit_random(&mut seed)), *at, false)
+                (tables.roll(table, &mut || unit_random(&mut seed)), at.clone(), false)
             }
             StoryAction::GiveWeapon { def } => (
                 vec![(ItemKind::WeaponPickup { def: def.clone() }, 1)],
@@ -346,11 +390,39 @@ fn drop_story_things(
             }
             continue;
         }
-        let Some(origin) = places.spots(at, 1, false, &mut seed).pop() else {
+        let Some(origin) = places.spots(&at, 1, false, &mut seed).pop() else {
             warn!("story '{}': nowhere to drop {at:?}", act.story);
             continue;
         };
         items.write_batch(scatter(origin, kind, 0));
+    }
+}
+
+/// `Remove(id)`: the named placement goes, and an obstacle's tile opens for walking.
+fn remove_named(
+    mut commands: Commands,
+    mut acts: MessageReader<StoryAct<StoryAction>>,
+    named: Query<(Entity, &StoryId, Option<&CurrentTile>, Has<IsObstacle>)>,
+    mut open: MessageWriter<AddTile>,
+) {
+    for act in acts.read() {
+        let StoryAction::Remove(id) = &act.action else {
+            continue;
+        };
+        let mut found = false;
+        for (entity, StoryId(named), tile, obstacle) in &named {
+            if named != id {
+                continue;
+            }
+            found = true;
+            if obstacle && let Some(tile) = tile {
+                open.write(AddTile(tile.tile));
+            }
+            commands.entity(entity).despawn();
+        }
+        if !found {
+            warn!("story '{}': nothing named '{id}' to remove", act.story);
+        }
     }
 }
 

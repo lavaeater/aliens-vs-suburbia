@@ -238,6 +238,7 @@ fn check_map(report: &mut Report, file: &str, map: &MapFile, defs: &Defs, tables
             keys_placed.push(id.clone());
         }
     }
+    check_names(report, file, map);
     for (i, wave) in map.waves.iter().enumerate() {
         if !wave.enemy_def.is_empty() {
             let what = format!("wave {}'s enemy", i + 1);
@@ -288,7 +289,35 @@ fn check_map(report: &mut Report, file: &str, map: &MapFile, defs: &Defs, tables
     }
     if !map.stories.is_empty() {
         keys_placed.extend(defs::keys_in_loot(tables));
-        stories::check_level(report, file, map, &keys_placed, defs, tables);
+        // The stories run on the level as played: a level on a base map composed.
+        let composed = (!map.base.is_empty())
+            .then(|| text_format::read_map_file(disk_path(&map.base)).ok())
+            .flatten()
+            .and_then(|base| crate::map::compose::compose_level(&base, map).ok());
+        let played = composed.as_ref().unwrap_or(map);
+        stories::check_level(report, file, played, &keys_placed, defs, tables);
+    }
+}
+
+/// Placement ids and zone names are what stories find things by: each says one thing.
+fn check_names(report: &mut Report, file: &str, map: &MapFile) {
+    let mut ids = BTreeSet::new();
+    for p in map.placements.iter().filter(|p| !p.id.is_empty()) {
+        if !ids.insert(p.id.as_str()) {
+            report.error(
+                file,
+                format!("placement at ({}, {}): the id '{}' is taken", p.x, p.y, p.id),
+            );
+        }
+    }
+    let mut zones = BTreeSet::new();
+    for z in &map.zones {
+        if !zones.insert(z.name.as_str()) {
+            report.error(file, format!("zone '{}' is there twice", z.name));
+        }
+        if z.area.width < 1 || z.area.height < 1 {
+            report.error(file, format!("zone '{}' has no size", z.name));
+        }
     }
 }
 

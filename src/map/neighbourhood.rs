@@ -453,6 +453,7 @@ fn draw(
                 y: oy + y,
                 def_path: def.clone(),
                 rotation_steps: rng.range(0, 8) as u8,
+                id: String::new(),
             });
         }
         if let Some(&(x, y)) = spots.get(people) {

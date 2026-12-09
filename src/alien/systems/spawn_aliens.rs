@@ -76,6 +76,7 @@ fn spawn_from_def(
                 .file_stem()
                 .map_or_default(|s| s.to_string_lossy())
         )),
+        crate::facts::EnemyKind::of_def(path),
         Transform::from_translation(position),
         WorldAssetRoot(loaded.scene.clone()),
         // Same convention as players: unit root, the model scaled by its def.
@@ -184,6 +185,7 @@ pub fn spawn_aliens(
                 Alien,
                 Faction::Alien,
                 LootDrop("alien".to_string()),
+                crate::facts::EnemyKind(crate::facts::EnemyKind::BUILT_IN.to_string()),
                 alien_transform,
                 WorldAssetRoot(game_assets.alien_scene.clone()),
                 // WindWakerShaderBuilder::default().build(),
