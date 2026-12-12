@@ -155,12 +155,6 @@ fn check_choices(report: &mut Report, path: &str, spec: &lava_ui_builder::crawl:
                 format!("choice {n}: '{}' has letters the font can't draw", choice.text),
             );
         }
-        if choice.sets.is_empty() {
-            report.warn(
-                path,
-                format!("choice {n} ('{}') sets no fact, so no story can tell it was picked", choice.text),
-            );
-        }
     }
 }
 
@@ -174,7 +168,10 @@ fn choice_facts() -> &'static BTreeSet<String> {
                 let text = std::fs::read_to_string(path).ok()?;
                 parse_crawl(super::stem(&display(path)), &text).ok()
             })
-            .flat_map(|spec| spec.choices.into_iter().map(|c| c.sets))
+            .flat_map(|spec| {
+                let picked = (!spec.choices.is_empty()).then(|| keys::chose(&spec.id));
+                spec.choices.into_iter().map(|c| c.sets).chain(picked)
+            })
             .filter(|sets| !sets.is_empty())
             .collect()
     })
@@ -681,7 +678,7 @@ mod tests {
     }
 
     #[test]
-    fn choices_belong_on_a_modal_typewriter_and_set_a_fact() {
+    fn choices_belong_on_a_modal_typewriter() {
         let spec = crate::crawl::parse_crawl(
             "c",
             r#"(lines: ["Hinner vi?"], modal: false,
@@ -701,7 +698,6 @@ mod tests {
             "only a Typewriter crawl shows them",
             "isn't modal",
             "choice 2: 'Nej →' has letters the font can't draw",
-            "choice 2 ('Nej →') sets no fact",
         ] {
             assert!(all.contains(wanted), "missing {wanted:?} in:\n{all}");
         }

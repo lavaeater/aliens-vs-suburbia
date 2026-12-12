@@ -240,7 +240,8 @@ the run came from the save). `--validate` accepts a `Campaign.*` fact if a story
 campaign sets it. A playtest from the campaign editor saves nothing.
 
 Typewriter crawls can end on a **choice** that sets a fact (`choices: [(text, sets)]`,
-`docs/crawls.md`), so the player decides what a later level remembers.
+`docs/crawls.md`), so the player decides what a later level remembers. Every pick also
+sets `Chose.<crawl id>` to the option's number (from 1), for stories in the same level.
 
 ### Crawls (scrolls and dialogue boxes)
 

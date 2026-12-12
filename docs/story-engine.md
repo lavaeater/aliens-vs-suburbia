@@ -118,6 +118,10 @@ and ambushes on `Entered.square`.
 
 ## Later, if wanted
 
+- A choice also sets `Chose.<crawl id>` (which one, from 1), so `sets` is optional. A
+  choice that runs actions itself was left out: the crawl crate stays generic, and a story
+  on the fact does the same.
+
 - Zones and placement ids are drawn and named in the campaign editor (tools 4 and 5),
   on levels cut from a base map.
 

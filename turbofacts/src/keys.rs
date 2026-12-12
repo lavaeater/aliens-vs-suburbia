@@ -64,6 +64,12 @@ pub fn crawl_finished(id: &str) -> String {
     format!("CrawlFinished.{id}")
 }
 
+/// Which choice of crawl `id` was picked, counted from 1 (0 = none yet): every pick sets
+/// it, beside the choice's own `sets` fact.
+pub fn chose(id: &str) -> String {
+    format!("Chose.{id}")
+}
+
 /// True once a player has stood in zone `name` (a map's `[zones]`).
 pub fn entered(zone: &str) -> String {
     format!("Entered.{zone}")

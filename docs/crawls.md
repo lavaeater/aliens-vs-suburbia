@@ -89,11 +89,15 @@ choices: [
 
 Once the last page is typed, the options show under it; up / down (the move keys, the
 arrow keys or the d-pad) moves the highlight and the advance input picks one, which turns
-its `sets` bool fact true and closes the crawl. The last page never turns by itself.
+its `sets` bool fact true (`sets` may be left out), sets the int fact `Chose.<crawl id>`
+to the option's number (from 1; 0 until picked) and closes the crawl. The last page
+never turns by itself. `IntCmp(key: "Chose.level_02_crawl_door", op: Eq, value: 2)`
+reads the pick without a fact per option; `Chose.*` is not remembered across levels,
+so a choice a later level needs still sets a `Campaign.*` fact.
 Stories branch on the fact like on any other; name it `Campaign.<something>` and later
 levels remember it (`docs/content-creation-guide.md`, Campaign memory). `--validate`
 accepts these facts in stories, and reports choices on a scroll (ignored there), on a
-non-modal crawl (up / down would also walk the player), with no text or no fact.
+non-modal crawl (up / down would also walk the player), or with no text.
 
 The picking lives in `lava_ui_builder::crawl` (`CrawlSpec::choices`, `MoveCrawlChoice`,
 `CrawlChose`), the fact in `src/crawl/mod.rs` (`crawl_facts`).

@@ -150,7 +150,8 @@ fn show_story_crawls(
 }
 
 /// Finished crawls, the choices picked in them and the queue's state, as facts for the
-/// stories. A choice's `sets` turns that bool fact true.
+/// stories. A choice's `sets` turns that bool fact true, and `Chose.<crawl>` says which
+/// one was picked (from 1).
 fn crawl_facts(
     mut finished: MessageReader<CrawlFinished>,
     mut chose: MessageReader<CrawlChose>,
@@ -161,6 +162,8 @@ fn crawl_facts(
         if !choice.sets.is_empty() {
             facts.set_bool(&choice.sets, true);
         }
+        let picked = i64::try_from(choice.index).unwrap_or(0).saturating_add(1);
+        facts.set_int(&keys::chose(&choice.id), picked);
     }
     for done in finished.read() {
         facts.set_bool(&keys::crawl_finished(&done.id), true);
@@ -251,6 +254,25 @@ fn thaw_time(mut time: ResMut<Time<Virtual>>) {
 mod tests {
     use super::*;
     use lava_ui_builder::crawl::CrawlStyle;
+
+    #[test]
+    fn a_pick_sets_its_fact_and_which_one_it_was() {
+        let mut app = App::new();
+        app.add_message::<CrawlFinished>()
+            .add_message::<CrawlChose>()
+            .init_resource::<CrawlQueue>()
+            .init_resource::<Facts>()
+            .add_systems(Update, crawl_facts);
+        app.world_mut().write_message(CrawlChose {
+            id: "gate".into(),
+            index: 1,
+            sets: "Campaign.Left".into(),
+        });
+        app.update();
+        let facts = app.world().resource::<Facts>();
+        assert!(facts.bool("Campaign.Left"));
+        assert_eq!(facts.int(&keys::chose("gate")), 2);
+    }
 
     #[test]
     fn every_crawl_in_assets_parses() {
