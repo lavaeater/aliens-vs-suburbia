@@ -375,8 +375,13 @@ fn win_level_key(input: Res<ButtonInput<KeyCode>>, mut facts: ResMut<Facts>) {
     }
 }
 
-/// The card's heading, lines and prompt.
-pub fn card_text(campaign: &Campaign, kind: Intermission) -> (String, Vec<String>, String) {
+/// The card's heading, lines and prompt. `ending` is what the level's stories said about
+/// how it ended ([`ending_text`]); empty = the card's own words.
+pub fn card_text(
+    campaign: &Campaign,
+    kind: Intermission,
+    ending: &[String],
+) -> (String, Vec<String>, String) {
     let level = campaign.level();
     let title = level.map_or_else(String::new, |l| l.title.clone());
     let tagline = level.map_or_else(String::new, |l| l.tagline.clone());
@@ -388,23 +393,32 @@ pub fn card_text(campaign: &Campaign, kind: Intermission) -> (String, Vec<String
     match kind {
         Intermission::NextLevel => (
             campaign.progress().to_uppercase(),
-            [vec![title, tagline, String::new()], tally].concat(),
+            [
+                ending_block(ending),
+                vec![title, tagline, String::new()],
+                tally,
+            ]
+            .concat(),
             "Enter / Fire / Cross: continue      Esc / Circle: menu".into(),
         ),
         Intermission::Retry => (
             "THE ALIENS WIN THIS ONE".into(),
-            vec![
-                format!("{} - {}", campaign.progress(), title),
-                "The neighbourhood has fallen. For now.".into(),
-                String::new(),
+            [
+                vec![format!("{} - {}", campaign.progress(), title)],
+                if ending.is_empty() {
+                    vec!["The neighbourhood has fallen. For now.".into()]
+                } else {
+                    ending.to_vec()
+                },
+                vec![String::new()],
+                tally,
             ]
-            .into_iter()
-            .chain(tally)
-            .collect(),
+            .concat(),
             "Enter / Fire / Cross: try again      Esc / Circle: menu".into(),
         ),
         Intermission::Victory => {
-            let mut lines = campaign.file.victory_lines.clone();
+            let mut lines = ending_block(ending);
+            lines.extend(campaign.file.victory_lines.iter().cloned());
             lines.push(String::new());
             lines.extend(tally);
             (
@@ -416,14 +430,40 @@ pub fn card_text(campaign: &Campaign, kind: Intermission) -> (String, Vec<String
     }
 }
 
+/// The ending lines followed by a blank line, or nothing.
+fn ending_block(ending: &[String]) -> Vec<String> {
+    if ending.is_empty() {
+        Vec::new()
+    } else {
+        [ending.to_vec(), vec![String::new()]].concat()
+    }
+}
+
+/// What the level's stories said about its end: `LevelWonText` or `LevelLostText`, one
+/// entry per line (`\n`), blank lines at either end dropped.
+pub fn ending_text(facts: &Facts, won: bool) -> Vec<String> {
+    let key = if won {
+        keys::LEVEL_WON_TEXT
+    } else {
+        keys::LEVEL_LOST_TEXT
+    };
+    let text = facts.text(key).trim();
+    if text.is_empty() {
+        return Vec::new();
+    }
+    text.lines().map(|l| l.trim().to_owned()).collect()
+}
+
 fn spawn_intermission(
     commands: Commands,
     theme: Res<LavaTheme>,
     campaign: Res<Campaign>,
+    facts: Res<Facts>,
     intermission: Option<Res<Intermission>>,
 ) {
     let kind = intermission.map_or(Intermission::NextLevel, |i| *i);
-    let (heading, lines, prompt) = card_text(&campaign, kind);
+    let ending = ending_text(&facts, kind != Intermission::Retry);
+    let (heading, lines, prompt) = card_text(&campaign, kind, &ending);
     let heading_color = match kind {
         Intermission::NextLevel => Color::srgb(0.6, 1.0, 0.7),
         Intermission::Retry => Color::srgb(1.0, 0.45, 0.35),
@@ -511,6 +551,26 @@ mod tests {
             },
             ..Campaign::default()
         }
+    }
+
+    #[test]
+    fn the_card_tells_the_ending_the_stories_wrote() {
+        let mut facts = Facts::default();
+        assert!(ending_text(&facts, true).is_empty());
+        facts.set_text(keys::LEVEL_WON_TEXT, "She is safe.\n Coffee later. ");
+        facts.set_text(keys::LEVEL_LOST_TEXT, "Gone.");
+        let won = ending_text(&facts, true);
+        assert_eq!(won, ["She is safe.", "Coffee later."]);
+
+        let c = campaign(2);
+        let (_, lines, _) = card_text(&c, Intermission::NextLevel, &won);
+        assert_eq!(&lines[..3], ["She is safe.", "Coffee later.", ""]);
+
+        let lost = ending_text(&facts, false);
+        let (_, lines, _) = card_text(&c, Intermission::Retry, &lost);
+        assert_eq!(lines[1], "Gone.");
+        let (_, lines, _) = card_text(&c, Intermission::Retry, &[]);
+        assert!(lines[1].contains("fallen"), "the card's own words with none");
     }
 
     #[test]

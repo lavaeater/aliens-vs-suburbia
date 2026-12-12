@@ -24,6 +24,11 @@ pub const OBJECTIVE_PREFIX: &str = "Objective.";
 pub const OBJECTIVES_DONE: &str = "ObjectivesDone";
 /// Text the HUD shows as the current objective, set by a level's stories. Empty = none.
 pub const OBJECTIVE_TEXT: &str = "ObjectiveText";
+/// Text the card between levels shows when the level is won, set by a level's stories
+/// (a `\n` starts a new line). Empty = the card's own words.
+pub const LEVEL_WON_TEXT: &str = "LevelWonText";
+/// Text the card shows when the level is lost, in place of "The neighbourhood has fallen".
+pub const LEVEL_LOST_TEXT: &str = "LevelLostText";
 
 pub const ENEMY_KILL_COUNT: &str = "EnemyKillCount";
 pub const ENEMY_COUNT: &str = "EnemyCount";

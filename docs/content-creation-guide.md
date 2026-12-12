@@ -157,7 +157,10 @@ What you can hook into:
 **Objectives:** `init_facts` an `Objective.<name>` bool (false) per objective and set it
 true when it's done. The level is only won once every `Objective.*` is true
 (`ObjectivesDone`). **HUD objective line:** the `ObjectiveText` text fact. Change it with
-`SetFact` as the level goes on.
+`SetFact` as the level goes on. **The card between levels:** the `LevelWonText` and
+`LevelLostText` text facts say how the level ended (`\n` starts a new line); the card
+shows the one that fits over its own words. Set them as the story goes ("Mrs Berg is
+safe." once she is), or in `init_facts` for a default.
 
 **Firing:** a story fires once per level by default. `repeat: true` makes it fire again
 each time its rules pass anew: it re-arms once they stop passing, so a rule that stays

@@ -2,12 +2,14 @@
 // - zones: `gate` (in front of the barricade) and `yard` (map [zones])
 // - a named placement: `barricade`, taken away by Remove; `mrs_berg`, watched by Destroyed
 // - a choice in a crawl (story_01_crawl_gate.ron) setting Campaign.* facts for level 2
+// - the card between levels says what happened (LevelWonText / LevelLostText)
 // - a wave that waits (wave 2 waits for Objective.berg), kills per kind (Killed.Bunny)
 [
     (
         name: "Intro",
         init_facts: [
             ("ObjectiveText", Text("Get to Mrs Berg's gate, at the top of the street")),
+            ("LevelLostText", Text("The street is theirs now.\nSomewhere up the hill, Mrs Berg locks her door.")),
             ("Objective.berg", Bool(false)),
         ],
         rules: [(name: "started", criteria: [BoolIs(key: "LevelStarted", expected: true)])],
@@ -28,6 +30,7 @@
             Act(SpawnEnemies(def: "defs/Bunny.ron", count: 3, at: Zone("yard"))),
             SetFact(key: "Objective.berg", value: Bool(true)),
             SetFact(key: "ObjectiveText", value: Text("Keep Mrs Berg alive and hold the street")),
+            SetFact(key: "LevelWonText", value: Text("Mrs Berg is safe.\nShe says she owes you a coffee.")),
         ],
     ),
     (
@@ -38,6 +41,7 @@
             Act(GiveAmmo(kind: Shells, rounds: 12)),
             SetFact(key: "Objective.berg", value: Bool(true)),
             SetFact(key: "ObjectiveText", value: Text("Hold the street")),
+            SetFact(key: "LevelWonText", value: Text("Mrs Berg's curtains twitch.\nShe will not forget who left her behind the barricade.")),
         ],
     ),
     (
@@ -47,6 +51,7 @@
             Act(Bark("Mrs Berg! No!")),
             Act(Music(Dread)),
             SetFact(key: "Campaign.BergLost", value: Bool(true)),
+            SetFact(key: "LevelWonText", value: Text("The street held. Mrs Berg did not.")),
         ],
     ),
     (

@@ -50,8 +50,9 @@ every argument (enemy defs exist, markers exist, ...).
 - **Waves wait on facts**: `WaveDef::wait_for: Option<String>` (a bool fact), so "the
   next wave comes once `ItemFound.generator`" or "after the intro crawl" is data. The
   Kotlin game's `AcceleratingSpawns` (a fact the spawner read) is the same idea.
-- `MapStartMessage` / `MapSuccessMessage` / `MapFailMessage`: either wire them to the
-  intermission card or drop the keys (still open).
+- `MapStartMessage` / `MapSuccessMessage` / `MapFailMessage`: the Kotlin keys are gone;
+  the card between levels shows the `LevelWonText` / `LevelLostText` text facts instead
+  (`campaign::ending_text`). A start message is the intro crawl.
 
 As built: `Consequence::Act(A)` in `turbofacts` (generic over the game's action type,
 `NoAction` by default, delivered as `StoryAct<A>` messages), `StoryAction` + `Place` in
