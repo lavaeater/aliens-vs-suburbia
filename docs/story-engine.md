@@ -123,4 +123,5 @@ and ambushes on `Entered.square`.
 
 - A story editor in the campaign editor (today it edits only the intro crawl and the
   objective string).
-- OR inside a story (today: two stories).
+- OR inside a story: done, `Criterion::AnyOf` / `AllOf` / `Not` (nesting, checked by
+  `--validate`, shown as `(a or b)` in the F11 panel).

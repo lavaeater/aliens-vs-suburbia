@@ -145,6 +145,19 @@ pub enum Criterion {
         op: NumOp,
         value: usize,
     },
+
+    /// Passes when any of these passes (none = never): `AnyOf([BoolIs(..), IntCmp(..)])`.
+    AnyOf(Vec<Criterion>),
+    /// Passes when every one of these passes (none = always); for a group inside `AnyOf`.
+    AllOf(Vec<Criterion>),
+    /// Passes when this one doesn't: `Not(BoolIs(key: "Destroyed.gate", expected: true))`.
+    Not(Box<Criterion>),
+}
+
+/// `(a or b)`, `(a and b)`.
+fn group(list: &[Criterion], joint: &str) -> String {
+    let parts: Vec<String> = list.iter().map(Criterion::describe).collect();
+    format!("({})", parts.join(joint))
 }
 
 impl Criterion {
@@ -200,6 +213,20 @@ impl Criterion {
 
             Self::SetContains { key, value } => facts.text_set_contains(key, value),
             Self::SetSize { key, op, value } => op.apply_usize(facts.text_set_len(key), *value),
+
+            Self::AnyOf(any) => any.iter().any(|c| c.evaluate(facts)),
+            Self::AllOf(all) => all.iter().all(|c| c.evaluate(facts)),
+            Self::Not(not) => !not.evaluate(facts),
+        }
+    }
+
+    /// The criteria inside this one, for walking a nested criterion (`AnyOf`, `AllOf`,
+    /// `Not`); empty for the rest.
+    pub fn inner(&self) -> &[Criterion] {
+        match self {
+            Self::AnyOf(list) | Self::AllOf(list) => list,
+            Self::Not(one) => std::slice::from_ref(one.as_ref()),
+            _ => &[],
         }
     }
 
@@ -230,6 +257,48 @@ impl Criterion {
             Self::ListSize { key, op, value } | Self::SetSize { key, op, value } => {
                 format!("size of {key} {} {value}", op.symbol())
             }
+            Self::AnyOf(list) => group(list, " or "),
+            Self::AllOf(list) => group(list, " and "),
+            Self::Not(one) => format!("not {}", one.describe()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn is(key: &str) -> Criterion {
+        Criterion::BoolIs {
+            key: key.into(),
+            expected: true,
+        }
+    }
+
+    #[test]
+    fn any_of_all_of_and_not_combine() {
+        let mut facts = Facts::default();
+        facts.set_bool("a", true);
+        let either = Criterion::AnyOf(vec![is("a"), is("b")]);
+        let both = Criterion::AllOf(vec![is("a"), is("b")]);
+        assert!(either.evaluate(&facts));
+        assert!(!both.evaluate(&facts));
+        assert!(Criterion::Not(Box::new(both.clone())).evaluate(&facts));
+        assert!(!Criterion::AnyOf(Vec::new()).evaluate(&facts), "none = never");
+        assert!(Criterion::AllOf(Vec::new()).evaluate(&facts), "none = always");
+        assert_eq!(
+            Criterion::Not(Box::new(either)).describe(),
+            "not (a is true or b is true)"
+        );
+        assert_eq!(both.inner().len(), 2);
+    }
+
+    #[test]
+    fn nested_criteria_read_from_ron() {
+        let c: Criterion = ron::from_str(
+            r#"AnyOf([BoolIs(key: "a", expected: true), Not(IntCmp(key: "n", op: Ge, value: 2))])"#,
+        )
+        .unwrap();
+        assert!(c.evaluate(&Facts::default()), "n is 0, so not n >= 2");
     }
 }

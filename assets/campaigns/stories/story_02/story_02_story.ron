@@ -59,4 +59,16 @@
             Act(SpawnEnemies(count: 4, at: Zone("square"), hunt: true)),
         ],
     ),
+    (
+        // AnyOf: either way of getting here fires it (Not and AllOf nest the same way).
+        name: "A hand from the hardware store",
+        rules: [(name: "in the square or too long", criteria: [AnyOf([
+            BoolIs(key: "Entered.square", expected: true),
+            IntCmp(key: "LevelSeconds", op: Ge, value: 90),
+        ])])],
+        consequences: [
+            Act(Bark("Mr Lind from the hardware store throws you a box of shells.")),
+            Act(GiveAmmo(kind: Shells, rounds: 16)),
+        ],
+    ),
 ]

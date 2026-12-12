@@ -162,6 +162,11 @@ true when it's done. The level is only won once every `Objective.*` is true
 shows the one that fits over its own words. Set them as the story goes ("Mrs Berg is
 safe." once she is), or in `init_facts` for a default.
 
+**Either / not:** a story's criteria must all pass. `AnyOf([..])` passes when any one
+inside it does, `AllOf([..])` groups criteria inside an `AnyOf`, and `Not(..)` turns one
+round: `AnyOf([BoolIs(key: "Entered.square", expected: true), IntCmp(key:
+"LevelSeconds", op: Ge, value: 90)])`. They nest, and `--validate` checks the keys inside.
+
 **Firing:** a story fires once per level by default. `repeat: true` makes it fire again
 each time its rules pass anew: it re-arms once they stop passing, so a rule that stays
 true fires it once, not every frame ("every time a player goes down"). Comparisons (`op`)

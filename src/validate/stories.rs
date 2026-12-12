@@ -521,9 +521,13 @@ fn check_named(report: &mut Report, path: &str, what: &str, id: &str, map: &MapF
     }
 }
 
-/// The single fact keys a criterion reads (patterns are left alone).
+/// The single fact keys a criterion reads, inside `AnyOf` / `AllOf` / `Not` too
+/// (patterns are left alone).
 fn read_keys(criterion: &Criterion) -> Vec<&str> {
     match criterion {
+        Criterion::AnyOf(_) | Criterion::AllOf(_) | Criterion::Not(_) => {
+            criterion.inner().iter().flat_map(read_keys).collect()
+        }
         Criterion::BoolIs { key, .. }
         | Criterion::IntCmp { key, .. }
         | Criterion::FloatCmp { key, .. }
@@ -637,6 +641,20 @@ mod tests {
             Some(&yard()),
         );
         assert!(errors.is_empty(), "{errors:?}");
+    }
+
+    #[test]
+    fn keys_inside_any_of_and_not_are_checked() {
+        let errors = errors_for_story(
+            r#"rules: [(criteria: [AnyOf([
+                BoolIs(key: "Entered.shed", expected: true),
+                Not(BoolIs(key: "Entered.garage", expected: true)),
+            ])])]"#,
+            Some(&yard()),
+        )
+        .join("\n");
+        assert!(errors.contains("'Entered.garage', which is never set"), "{errors}");
+        assert!(!errors.contains("Entered.shed"), "{errors}");
     }
 
     #[test]
