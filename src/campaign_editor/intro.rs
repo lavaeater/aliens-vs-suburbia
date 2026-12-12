@@ -2,13 +2,18 @@
 //! (`<level>_crawl_intro.ron`, a `CrawlSpec`) and the objective line on the HUD (the
 //! `ObjectiveText` fact its story file sets, `("ObjectiveText", Text("..."))`).
 //!
-//! The crawl file is written whole. The story file is not: only the objective's string is
-//! swapped, so the rest of the story keeps its layout and comments.
+//! It also holds the level's stories as data ([`StoryList`], edited in `story_edit.rs`).
+//!
+//! The crawl file is written whole. The story file only when its stories were edited:
+//! when only the objective changed, its string is swapped in place, so the rest of the
+//! story keeps its layout and comments. An edited story list rewrites the file (keeping
+//! the comment lines at its top); [`IntroDoc::comments_inside`] warns that others go.
 
 use std::path::{Path, PathBuf};
 
 use lava_ui_builder::crawl::CrawlSpec;
 
+use super::story_edit::StoryList;
 use crate::assets::paths::disk_path;
 
 const OBJECTIVE: &str = "(\"ObjectiveText\", Text(";
@@ -22,6 +27,13 @@ pub struct IntroDoc {
     pub story_path: PathBuf,
     pub objective: Option<String>,
     objective_saved: Option<String>,
+    /// The stories, if the file parses.
+    pub stories: Option<StoryList>,
+    stories_saved: Option<StoryList>,
+    /// The comment lines at the top of the story file, kept when it is rewritten.
+    header: String,
+    /// The story file has comments below its top, which rewriting it drops.
+    pub comments_inside: bool,
 }
 
 /// The words, without where they come from: what undo keeps.
@@ -29,6 +41,22 @@ pub struct IntroDoc {
 pub struct IntroWords {
     pub crawl: Option<CrawlSpec>,
     pub objective: Option<String>,
+    pub stories: Option<StoryList>,
+}
+
+/// A story file's comment lines at the top, and whether there are comments further down.
+pub fn split_comments(story: &str) -> (String, bool) {
+    let mut header = String::new();
+    let mut lines = story.lines().peekable();
+    while let Some(line) = lines.next_if(|l| l.trim_start().starts_with("//")) {
+        header.push_str(line);
+        header.push('\n');
+    }
+    let inside = lines.any(|l| {
+        let t = l.trim_start();
+        t.starts_with("//") || t.contains(" //") || t.contains("/*")
+    });
+    (header, inside)
 }
 
 /// The objective in a story file's text: the first `ObjectiveText` string.
@@ -93,9 +121,12 @@ impl IntroDoc {
             .ok()
             .and_then(|t| ron::from_str::<CrawlSpec>(&t).ok());
         let story_path = disk_path(stories);
-        let objective = std::fs::read_to_string(&story_path)
+        let text = std::fs::read_to_string(&story_path).unwrap_or_default();
+        let objective = objective_in(&text);
+        let stories = turbofacts::persistence::stories_from_ron(&text)
             .ok()
-            .and_then(|t| objective_in(&t));
+            .map(StoryList);
+        let (header, comments_inside) = split_comments(&text);
         Some(Self {
             crawl_path,
             crawl_saved: crawl.clone(),
@@ -103,23 +134,60 @@ impl IntroDoc {
             story_path,
             objective_saved: objective.clone(),
             objective,
+            stories_saved: stories.clone(),
+            stories,
+            header,
+            comments_inside,
         })
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.crawl != self.crawl_saved || self.objective != self.objective_saved
+        self.crawl != self.crawl_saved
+            || self.objective != self.objective_saved
+            || self.stories != self.stories_saved
     }
 
     pub fn words(&self) -> IntroWords {
         IntroWords {
             crawl: self.crawl.clone(),
             objective: self.objective.clone(),
+            stories: self.stories.clone(),
         }
     }
 
     pub fn set_words(&mut self, words: IntroWords) {
         self.crawl = words.crawl;
         self.objective = words.objective;
+        self.stories = words.stories;
+    }
+
+    /// The objective line, kept in step with the stories that start with it.
+    pub fn set_objective(&mut self, objective: String) {
+        if let Some(stories) = self.stories.as_mut() {
+            stories.set_objective(&objective);
+        }
+        self.objective = Some(objective);
+    }
+
+    /// Edit the stories; the objective follows them.
+    pub fn edit_stories(&mut self, edit: impl FnOnce(&mut StoryList)) {
+        if let Some(stories) = self.stories.as_mut() {
+            edit(stories);
+            self.objective = stories.objective();
+        }
+    }
+
+    /// Whether the stories changed in more than their starting objective (which a swap
+    /// in the file's text can write).
+    fn stories_rewritten(&self) -> bool {
+        let (Some(now), Some(saved)) = (&self.stories, &self.stories_saved) else {
+            return false;
+        };
+        let mut only_objective = saved.clone();
+        if let Some(objective) = &self.objective {
+            only_objective.set_objective(objective);
+        }
+        &only_objective != now
     }
 
     /// Write what changed. How many files were written.
@@ -136,7 +204,17 @@ impl IntroDoc {
             self.crawl_saved = self.crawl.clone();
             written += 1;
         }
-        if self.objective != self.objective_saved
+        if self.stories_rewritten()
+            && let Some(stories) = &self.stories
+        {
+            let body = turbofacts::persistence::stories_to_ron(&stories.0)
+                .map_err(|e| e.to_string())?;
+            write(&self.story_path, &format!("{}{body}\n", self.header))?;
+            self.stories_saved = self.stories.clone();
+            self.objective_saved = self.objective.clone();
+            self.comments_inside = false;
+            written += 1;
+        } else if self.objective != self.objective_saved
             && let Some(objective) = &self.objective
         {
             let story = std::fs::read_to_string(&self.story_path)
@@ -145,6 +223,7 @@ impl IntroDoc {
                 .ok_or_else(|| format!("{} sets no ObjectiveText", self.story_path.display()))?;
             write(&self.story_path, &text)?;
             self.objective_saved = self.objective.clone();
+            self.stories_saved = self.stories.clone();
             written += 1;
         }
         Ok(written)
@@ -185,6 +264,55 @@ mod tests {
         assert!(turbofacts::persistence::stories_from_ron::<crate::facts::StoryAction>(&new).is_ok());
         assert!(objective_in("[]").is_none());
         assert!(with_objective("[]", "x").is_none());
+    }
+
+    #[test]
+    fn the_header_is_kept_and_comments_further_down_are_noticed() {
+        let (header, inside) = split_comments(STORY);
+        assert_eq!(header, "// a comment that has to survive\n");
+        assert!(!inside);
+        let (_, inside) = split_comments("// top\n[\n    // a note\n]\n");
+        assert!(inside);
+    }
+
+    #[test]
+    fn an_objective_edit_alone_is_a_swap_a_story_edit_a_rewrite() {
+        let dir = std::env::temp_dir().join(format!("intro-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("x_story.ron");
+        let with_note = STORY.replace("        repeat: false,", "        // keep me\n        repeat: false,");
+        std::fs::write(&path, &with_note).unwrap();
+        let stories = turbofacts::persistence::stories_from_ron(&with_note).ok().map(StoryList);
+        let (header, comments_inside) = split_comments(&with_note);
+        let mut intro = IntroDoc {
+            crawl_path: dir.join("x_crawl_intro.ron"),
+            crawl: None,
+            crawl_saved: None,
+            story_path: path.clone(),
+            objective: objective_in(&with_note),
+            objective_saved: objective_in(&with_note),
+            stories_saved: stories.clone(),
+            stories,
+            header,
+            comments_inside,
+        };
+        assert!(intro.comments_inside);
+        intro.set_objective("Hold".into());
+        assert!(intro.is_dirty());
+        intro.save().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("// keep me") && text.contains("Text(\"Hold\")"), "{text}");
+        assert!(!intro.is_dirty());
+
+        intro.edit_stories(|list| list.0.push(super::super::story_edit::new_story("More")));
+        intro.save().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("// a comment that has to survive\n"), "{text}");
+        assert!(!text.contains("// keep me"));
+        let back = turbofacts::persistence::stories_from_ron::<crate::facts::StoryAction>(&text).unwrap();
+        assert_eq!(back.len(), 2);
+        assert_eq!(objective_in(&text).as_deref(), Some("Hold"));
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

@@ -34,27 +34,32 @@ impl Rule {
 #[serde(bound(serialize = "A: Serialize", deserialize = "A: Deserialize<'de>"))]
 pub struct Story<A = NoAction> {
     pub name: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
     /// Fire again each time the rules pass anew: a repeating story re-arms once its rules
     /// stop passing (edge triggered, so rules that stay true fire it once). `false`, the
     /// default, fires once per level.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub repeat: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub exclusive: bool,
     pub rules: Vec<Rule>,
     #[serde(default)]
     pub consequences: Vec<Consequence<A>>,
     /// Facts seeded silently when the story is (re)initialized. The analog of the Kotlin
     /// `initializer` block's `silent { setFact... }` calls.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub init_facts: Vec<(String, FactValue)>,
 
     #[serde(skip, default = "default_true")]
     needs_init: bool,
     #[serde(skip)]
     finished: bool,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if hands a reference
+const fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 const fn default_true() -> bool {

@@ -217,6 +217,13 @@ placement, type its id).
 countdown doesn't run until the fact is true (`wait: ItemFound.generator`,
 `wait: CrawlFinished.level_02_crawl_intro`). The HUD says `Wave 2 / 4 waits`.
 
+**In the campaign editor:** the STORIES section under a selected level lists its
+stories; click one to open it, change its name, whether it repeats, its conditions and
+actions (`+ condition` / `+ action` offer what the level has: its zones, named
+placements, enemies, crawls and loot tables), step numbers with `<` `>`, type barks and
+texts. Ctrl+S saves with the level, Ctrl+Z undoes. Saving a changed story list rewrites
+the file and drops comments inside it (the ones at the top stay).
+
 **Debugging:** **F11** in a match shows every fact, every story (`[fired]` or `[wait]`,
 with each criterion of a waiting one marked `ok` / `no`) and the stories fired so far
 with the second they fired at.

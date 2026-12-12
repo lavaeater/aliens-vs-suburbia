@@ -125,7 +125,10 @@ and ambushes on `Entered.square`.
 - Zones and placement ids are drawn and named in the campaign editor (tools 4 and 5),
   on levels cut from a base map.
 
-- A story editor in the campaign editor (today it edits only the intro crawl and the
-  objective string).
+- A story editor in the campaign editor: done for what the menus offer (STORIES under a
+  level: add, rename, remove stories; conditions and actions from what the level has;
+  numbers and words edited in place). Anything else (`AnyOf`, `DropItem`, `Tile` places,
+  `init_facts`) is shown and kept, but written by hand. Editing rewrites the story file,
+  dropping comments inside it.
 - OR inside a story: done, `Criterion::AnyOf` / `AllOf` / `Not` (nesting, checked by
   `--validate`, shown as `(a or b)` in the F11 panel).

@@ -60,6 +60,15 @@ pub fn stories_from_ron<A: serde::de::DeserializeOwned>(
     ron::from_str(ron_str)
 }
 
+/// Writes a list of stories as RON a person can read and edit: a story per block, each
+/// criterion and consequence on a line of its own, default fields left out.
+pub fn stories_to_ron<A: serde::Serialize>(stories: &[Story<A>]) -> Result<String, ron::Error> {
+    let config = ron::ser::PrettyConfig::new()
+        .depth_limit(4)
+        .indentor("    ".to_string());
+    ron::ser::to_string_pretty(stories, config)
+}
+
 /// Loads stories from a RON file. Missing file yields an empty list.
 pub fn load_stories<A: serde::de::DeserializeOwned>(
     path: impl AsRef<Path>,
