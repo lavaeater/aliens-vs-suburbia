@@ -203,7 +203,10 @@ level cut from a base map, counted from its region's corner, so use a zone there
 **Zones and names** live in the level's `.map`: `[zones]` lines
 `zone: shed | at: 3, 4 | size: 5, 2` (on a level cut from a base map in base map tiles,
 like its markers), and an `| id: barricade` on a `[placements]` line. `--validate`
-checks that every zone, id and `Killed.<kind>` a story names exists.
+checks that every zone, id and `Killed.<kind>` a story names exists. On a level cut
+from a base map the campaign editor draws them: tool **4** (drag a zone, drag inside
+one to move it, right click removes it, then type its name) and tool **5** (click a
+placement, type its id).
 
 **Waves that wait:** a `[waves]` line can end in `| wait: <bool fact>`; that wave's
 countdown doesn't run until the fact is true (`wait: ItemFound.generator`,

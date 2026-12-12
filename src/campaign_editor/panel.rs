@@ -49,6 +49,10 @@ pub enum Field {
     /// The intro crawl's title, and one of its lines.
     CrawlTitle(usize),
     CrawlLine(usize, usize),
+    /// A zone's name: level, zone.
+    ZoneName(usize, usize),
+    /// A placement's id: level, placement.
+    PlacementId(usize, usize),
 }
 
 /// The field being typed into, if any.
@@ -83,7 +87,7 @@ pub fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
             "Wheel/+-: zoom  RMB/MMB drag, arrows: pan",
             "Click: select  drag: move  edges: resize",
             "Shift+drag (or drag on empty ground): new level",
-            "1 player  2 spawn  3 goal  Esc: select tool",
+            "1 player  2 spawn  3 goal  4 zone  5 name  Esc: select tool",
             "S: suggest spawns  A: auto markers  F: frame",
             "PgUp/PgDn: order",
             "Del: remove level  Ctrl+S: save  Esc: leave",
@@ -602,6 +606,8 @@ pub fn rebuild_panel(
                     ("1 Player", Tool::Marker(MarkerKind::Player)),
                     ("2 Spawn", Tool::Marker(MarkerKind::Spawn)),
                     ("3 Goal", Tool::Marker(MarkerKind::Goal)),
+                    ("4 Zone", Tool::Zone),
+                    ("5 Name", Tool::Name),
                 ] {
                     button(line, label, tool == t, move |_, tool, _| *tool = t);
                 }
@@ -749,6 +755,8 @@ pub fn rebuild_panel(
                 });
             }
 
+            names(p, i, level, &doc.name_clashes(i), focus);
+
             heading(p, "STORY");
             if level.map.stories.is_empty() {
                 strip(p).with_children(|line| {
@@ -816,6 +824,16 @@ fn field_value(doc: &CampaignDoc, field: Field) -> String {
         Field::Tagline(i) => doc.file.levels.get(i).map(|l| l.tagline.clone()),
         Field::VictoryTitle => Some(doc.file.victory_title.clone()),
         Field::Name(i) => doc.levels.get(i).map(|l| l.map.name.clone()),
+        Field::ZoneName(i, z) => doc
+            .levels
+            .get(i)
+            .and_then(|l| l.map.zones.get(z))
+            .map(|z| z.name.clone()),
+        Field::PlacementId(i, p) => doc
+            .levels
+            .get(i)
+            .and_then(|l| l.map.placements.get(p))
+            .map(|p| p.id.clone()),
     }
     .unwrap_or_default()
 }
@@ -826,6 +844,8 @@ fn set_field(doc: &mut CampaignDoc, field: Field, value: String) {
         Field::Tagline(i) => doc.set_tagline(i, value),
         Field::VictoryTitle => doc.set_victory_title(value),
         Field::Name(i) => doc.edit_map(i, |map| map.name = value),
+        Field::ZoneName(i, z) => doc.rename_zone(i, z, &value),
+        Field::PlacementId(i, p) => doc.set_placement_id(i, p, &value),
         Field::Objective(i) => doc.edit_intro(i, |x| x.objective = Some(value)),
         Field::CrawlTitle(i) => doc.edit_intro(i, |x| {
             if let Some(c) = x.crawl.as_mut() {
@@ -837,6 +857,68 @@ fn set_field(doc: &mut CampaignDoc, field: Field, value: String) {
                 *line = value;
             }
         }),
+    }
+}
+
+/// The level's zones and named placements, what its stories can point at.
+fn names(
+    parent: &mut ChildSpawnerCommands,
+    index: usize,
+    level: &super::doc::LevelDoc,
+    clashes: &[String],
+    focus: TextFocus,
+) {
+    heading(parent, "ZONES (4: drag to draw, right click removes)");
+    if level.map.zones.is_empty() {
+        text(
+            parent,
+            "None. A zone gives stories Entered.<zone>, PlayersIn.<zone>, ...",
+            10.0,
+            HELP,
+        );
+    }
+    for (z, zone) in level.map.zones.iter().enumerate() {
+        let a = zone.area;
+        field(
+            parent,
+            &format!("{} x {} at {}, {}", a.width, a.height, a.x, a.y),
+            &zone.name,
+            Field::ZoneName(index, z),
+            focus,
+        );
+        strip(parent).with_children(|line| {
+            button(line, "Remove", false, move |doc, _, _| doc.remove_zone(index, z));
+        });
+    }
+    heading(parent, "NAMED THINGS (5: click a placement)");
+    let mut any = false;
+    for (n, p) in level.map.placements.iter().enumerate() {
+        let typing = focus.0 == Some(Field::PlacementId(index, n));
+        if p.id.is_empty() && !typing {
+            continue;
+        }
+        any = true;
+        let stem = std::path::Path::new(&p.def_path)
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        field(
+            parent,
+            &format!("{stem} at {}, {}", p.x, p.y),
+            &p.id,
+            Field::PlacementId(index, n),
+            focus,
+        );
+    }
+    if !any {
+        text(
+            parent,
+            "None. An id gives stories Destroyed.<id>, Remove(\"<id>\"), at: Named(..).",
+            10.0,
+            HELP,
+        );
+    }
+    for clash in clashes {
+        text(parent, clash.clone(), 11.0, PROBLEM);
     }
 }
 
@@ -969,6 +1051,8 @@ pub fn handle_keys(
             KeyCode::Digit1 => *tool = Tool::Marker(MarkerKind::Player),
             KeyCode::Digit2 => *tool = Tool::Marker(MarkerKind::Spawn),
             KeyCode::Digit3 => *tool = Tool::Marker(MarkerKind::Goal),
+            KeyCode::Digit4 => *tool = Tool::Zone,
+            KeyCode::Digit5 => *tool = Tool::Name,
             KeyCode::KeyR => turn.0 = (turn.0 + 1) % 8,
             KeyCode::KeyA if !ctrl => {
                 if let Some(i) = selected {

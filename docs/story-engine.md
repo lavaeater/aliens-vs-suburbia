@@ -118,6 +118,9 @@ and ambushes on `Entered.square`.
 
 ## Later, if wanted
 
+- Zones and placement ids are drawn and named in the campaign editor (tools 4 and 5),
+  on levels cut from a base map.
+
 - A story editor in the campaign editor (today it edits only the intro crawl and the
   objective string).
 - OR inside a story (today: two stories).

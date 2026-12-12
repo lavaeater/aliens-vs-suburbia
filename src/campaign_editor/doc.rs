@@ -14,7 +14,7 @@ use super::intro::{IntroDoc, IntroWords};
 use crate::assets::paths::{content_ref, disk_path};
 use crate::campaign::{CampaignFile, CampaignLevel, campaign_file};
 use crate::general::components::map_components::{
-    ELEVATION_STEP, MapFile, Marker, MarkerKind, Region, TilePlacement,
+    ELEVATION_STEP, MapFile, Marker, MarkerKind, Region, TilePlacement, Zone,
 };
 use crate::map::compose::MIN_SIZE;
 use crate::map::text_format;
@@ -150,6 +150,22 @@ pub fn story_templates(stem: &str, title: &str) -> (String, String) {
 }
 
 /// The rectangle spanned by two tiles, both inside it.
+/// What a zone name or placement id may hold: letters, digits and `_` (a fact key is
+/// `Entered.<name>`; spaces and dots would break it). Others become `_`.
+pub fn story_name(name: &str) -> String {
+    name.chars()
+        .map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' })
+        .collect()
+}
+
+/// The part of `a` inside `b`, if any.
+pub fn overlap(a: Region, b: Region) -> Option<Region> {
+    let (x0, y0) = (a.x.max(b.x), a.y.max(b.y));
+    let x1 = (a.x + a.width).min(b.x + b.width);
+    let y1 = (a.y + a.height).min(b.y + b.height);
+    (x1 > x0 && y1 > y0).then(|| Region::new(x0, y0, x1 - x0, y1 - y0))
+}
+
 pub fn spanning(a: (i32, i32), b: (i32, i32)) -> Region {
     let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
     let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
@@ -611,6 +627,133 @@ impl CampaignDoc {
         removed
     }
 
+    /// Add a zone to level `index` over `area` (base tiles, cut to the region), named
+    /// `zone_1`, `zone_2`, ... Returns its place in the level's zones.
+    pub fn add_zone(&mut self, index: usize, area: Region) -> Option<usize> {
+        let region = self.region_of(index)?;
+        let Some(area) = overlap(area, region) else {
+            self.touch("Zones go inside the level's region");
+            return None;
+        };
+        let level = self.levels.get_mut(index)?;
+        let zones = &mut level.map.zones;
+        // One of the first len + 1 names is free.
+        let name = (1..=zones.len() + 1)
+            .map(|n| format!("zone_{n}"))
+            .find(|n| !zones.iter().any(|z| &z.name == n))
+            .unwrap_or_default();
+        zones.push(Zone {
+            name: name.clone(),
+            area,
+        });
+        let at = zones.len() - 1;
+        self.touch(format!(
+            "Zone {name}: {} x {} (stories see Entered.{name}, PlayersIn.{name}, ...)",
+            area.width, area.height
+        ));
+        Some(at)
+    }
+
+    /// The zone of level `index` under tile `(x, y)`: the smallest one there.
+    pub fn zone_at(&self, index: usize, x: i32, y: i32) -> Option<usize> {
+        self.levels
+            .get(index)?
+            .map
+            .zones
+            .iter()
+            .enumerate()
+            .filter(|(_, z)| z.area.contains(x, y))
+            .min_by_key(|(_, z)| z.area.width * z.area.height)
+            .map(|(at, _)| at)
+    }
+
+    /// Take zone `zone` off level `index`.
+    pub fn remove_zone(&mut self, index: usize, zone: usize) {
+        let Some(level) = self.levels.get_mut(index) else {
+            return;
+        };
+        if zone < level.map.zones.len() {
+            let gone = level.map.zones.remove(zone);
+            self.touch(format!("Removed zone {}", gone.name));
+        }
+    }
+
+    /// Move or resize zone `zone` of level `index` (cut to the region).
+    pub fn set_zone_area(&mut self, index: usize, zone: usize, area: Region) {
+        let Some(area) = self.region_of(index).and_then(|r| overlap(area, r)) else {
+            return;
+        };
+        if let Some(z) = self
+            .levels
+            .get_mut(index)
+            .and_then(|l| l.map.zones.get_mut(zone))
+            && z.area != area
+        {
+            z.area = area;
+            self.touch(String::new());
+        }
+    }
+
+    /// Rename zone `zone` of level `index`; the name is kept to what a fact key can hold
+    /// ([`story_name`]).
+    pub fn rename_zone(&mut self, index: usize, zone: usize, name: &str) {
+        let name = story_name(name);
+        if let Some(z) = self
+            .levels
+            .get_mut(index)
+            .and_then(|l| l.map.zones.get_mut(zone))
+        {
+            z.name = name;
+            self.touch(String::new());
+        }
+    }
+
+    /// The placement of level `index` on tile `(x, y)`.
+    pub fn placement_at(&self, index: usize, x: i32, y: i32) -> Option<usize> {
+        self.levels
+            .get(index)?
+            .map
+            .placements
+            .iter()
+            .position(|p| (p.x, p.y) == (x, y))
+    }
+
+    /// Give placement `placement` of level `index` the id stories know it by
+    /// (`Destroyed.<id>`, `Remove("<id>")`, `at: Named("<id>")`); empty = none.
+    pub fn set_placement_id(&mut self, index: usize, placement: usize, id: &str) {
+        let id = story_name(id);
+        if let Some(p) = self
+            .levels
+            .get_mut(index)
+            .and_then(|l| l.map.placements.get_mut(placement))
+        {
+            p.id = id;
+            self.touch(String::new());
+        }
+    }
+
+    /// Names the level's stories cannot tell apart: zones or placement ids used twice.
+    pub fn name_clashes(&self, index: usize) -> Vec<String> {
+        let Some(level) = self.levels.get(index) else {
+            return Vec::new();
+        };
+        let twice = |names: Vec<&str>| {
+            let mut seen = std::collections::BTreeSet::new();
+            names
+                .into_iter()
+                .filter(|n| !n.is_empty() && !seen.insert(*n))
+                .map(str::to_owned)
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let zones = twice(level.map.zones.iter().map(|z| z.name.as_str()).collect());
+        let ids = twice(level.map.placements.iter().map(|p| p.id.as_str()).collect());
+        zones
+            .into_iter()
+            .map(|n| format!("Two zones are called {n}"))
+            .chain(ids.into_iter().map(|n| format!("Two placements are called {n}")))
+            .collect()
+    }
+
     /// Put markers on level `index` where `analysis::auto_markers` says (all of its
     /// markers are replaced).
     pub fn auto_markers(&mut self, index: usize) {
@@ -838,6 +981,37 @@ mod tests {
         assert_eq!(placed[0].def_path, "defs/Crate.ron");
         assert!(doc.remove_placement(i, 12, 12));
         assert!(!doc.remove_placement(i, 12, 12));
+    }
+
+    #[test]
+    fn zones_are_drawn_inside_named_and_removed() {
+        let mut doc = doc();
+        let i = doc.add_level(Region::new(10, 10, 10, 10)).unwrap();
+        assert_eq!(doc.add_zone(i, Region::new(0, 0, 3, 3)), None, "outside");
+        let a = doc.add_zone(i, Region::new(8, 8, 5, 5)).unwrap();
+        assert_eq!(doc.levels[i].map.zones[a].area, Region::new(10, 10, 3, 3));
+        let b = doc.add_zone(i, Region::new(11, 11, 1, 1)).unwrap();
+        assert_eq!(doc.levels[i].map.zones[b].name, "zone_2");
+        assert_eq!(doc.zone_at(i, 11, 11), Some(b), "the smallest");
+        assert_eq!(doc.zone_at(i, 10, 10), Some(a));
+        doc.rename_zone(i, a, "the gate.");
+        assert_eq!(doc.levels[i].map.zones[a].name, "the_gate_");
+        doc.rename_zone(i, b, "the_gate_");
+        assert_eq!(doc.name_clashes(i).len(), 1);
+        doc.remove_zone(i, a);
+        assert_eq!(doc.levels[i].map.zones.len(), 1);
+        assert!(doc.name_clashes(i).is_empty());
+    }
+
+    #[test]
+    fn placements_get_ids_stories_can_name() {
+        let mut doc = doc();
+        let i = doc.add_level(Region::new(10, 10, 10, 10)).unwrap();
+        doc.place_def(i, "defs/Barrel.ron", (12, 12), 0);
+        let p = doc.placement_at(i, 12, 12).unwrap();
+        doc.set_placement_id(i, p, "big barrel");
+        assert_eq!(doc.levels[i].map.placements[p].id, "big_barrel");
+        assert_eq!(doc.placement_at(i, 13, 12), None);
     }
 
     #[test]
