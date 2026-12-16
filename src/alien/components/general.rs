@@ -17,6 +17,7 @@ const fn locked_axes() -> LockedAxes {
 }
 
 #[derive(Component, Default, Reflect, Clone, Copy, Debug, PartialEq, Eq)]
+#[reflect(Component, Default)]
 #[type_path = "avs"]
 #[require(
     Name::from("Alien"),
@@ -80,7 +81,9 @@ impl Default for AlienSightShape {
     }
 }
 
-#[derive(Resource, Clone, Debug)]
+#[derive(Resource, Clone, Debug, Reflect)]
+#[reflect(Resource)]
+#[type_path = "avs"]
 pub struct AlienCounter {
     pub count: i32,
     pub max_count: i32,

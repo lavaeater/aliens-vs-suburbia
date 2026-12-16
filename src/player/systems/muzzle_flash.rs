@@ -147,8 +147,18 @@ fn spawn_muzzle_flashes(
                 },
             );
             match flash.weapon {
+                // Checked when the command runs: a gun switched out in the frame it fired is
+                // despawned by then, and its flash would be a child of nothing. It flashes
+                // where the shot left instead.
                 Some((weapon, local)) => {
-                    commands.spawn((light, Transform::from_translation(local), ChildOf(weapon)));
+                    let at = flash.at;
+                    commands.queue(move |world: &mut World| {
+                        if world.get_entity(weapon).is_ok() {
+                            world.spawn((light, Transform::from_translation(local), ChildOf(weapon)));
+                        } else {
+                            world.spawn((light, Transform::from_translation(at)));
+                        }
+                    });
                 }
                 None => {
                     commands.spawn((light, Transform::from_translation(flash.at)));
@@ -169,7 +179,8 @@ fn fade_muzzle_flash_lights(
     for (entity, mut flash, mut light) in &mut lights {
         flash.timer.tick(time.delta());
         if flash.timer.is_finished() {
-            commands.entity(entity).despawn();
+            // `try_`: a gun switched out this frame takes its flash with it.
+            commands.entity(entity).try_despawn();
         } else {
             light.intensity = flash.peak * flash_falloff(flash.timer.fraction());
         }

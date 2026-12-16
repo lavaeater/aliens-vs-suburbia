@@ -10,9 +10,9 @@ use crate::general::components::Health;
 use crate::general::components::map_components::CurrentTile;
 use crate::physics::prelude::GamePhysicsPlugin;
 use crate::player_setup::state::{InputDevice, PlayerRoster};
+use bevy::log;
 use bevy::log::LogPlugin;
 use bevy::prelude::*;
-use bevy::{DefaultPlugins, log};
 use camera::components::CameraOffset;
 use control::components::CharacterControl;
 
@@ -52,8 +52,11 @@ pub(crate) mod physics;
 mod plain_look;
 pub(crate) mod player;
 pub(crate) mod player_setup;
+#[cfg(feature = "playtest")]
+mod playtest;
 pub(crate) mod poly_pizza;
 pub(crate) mod retro;
+mod run_seed;
 pub(crate) mod settings;
 mod shot;
 mod smoke;
@@ -280,6 +283,15 @@ fn print_help() {
         "  cargo run -- --no-intro                    Skip the campaign's copter intro before level 1"
     );
     println!(
+        "  cargo run -- --play --players 2           Keyboard plus a pad each for players 2-4"
+    );
+    println!(
+        "  cargo run -- --play --win-after <secs>    Win every level after <secs> of play"
+    );
+    println!(
+        "  cargo run -- --play --no-music            No soundtrack (sound effects stay)"
+    );
+    println!(
         "  cargo run -- --play --intro-at <secs>      ... start the intro's flight that far in"
     );
     println!(
@@ -318,6 +330,9 @@ fn print_help() {
         "  cargo run -- --play --smoke                Kill, blow up and build on their own (a crash / load test)"
     );
     println!(
+        "  cargo run -- --play --seed <n>             ... with every random choice made from <n>: the same run every time"
+    );
+    println!(
         "  cargo run -- --validate                    Check every content file and what it points at"
     );
     println!("  cargo run -- --create-map [OPTIONS]        Generate a map file");
@@ -345,8 +360,31 @@ fn print_help() {
     println!("  --output <path>  Output file path (default: assets/maps/map_N.ron)");
 }
 
+/// The plugin group: Bevy's own, or under the `playtest` feature bevy_playtest's pass-through
+/// of it, which swaps winit for a headless loop when a playtest scenario runs
+/// (`docs/bevy-playtest.md`).
+#[cfg(feature = "playtest")]
+fn default_plugins() -> bevy_playtest::PlaytestDefaultPlugins {
+    bevy_playtest::PlaytestDefaultPlugins
+}
+#[cfg(not(feature = "playtest"))]
+fn default_plugins() -> bevy::DefaultPlugins {
+    bevy::DefaultPlugins
+}
+
 fn main() -> std::process::ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    #[allow(unused_mut)]
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    #[cfg(feature = "playtest")]
+    args.extend(playtest::prepare());
+    run_seed::init(&args);
+    // A playtest has nobody listening, and the band plays on the audio clock: its entities
+    // would land on other frames in every run and shift the ids after them.
+    if args.iter().any(|a| a == "--no-music")
+        || std::env::var_os("BEVY_PLAYTEST_SCENARIO").is_some()
+    {
+        music::game_music_plugin::NO_MUSIC.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
 
     if args.iter().any(|a| a == "--help" || a == "-h") {
         print_help();
@@ -420,7 +458,7 @@ fn main() -> std::process::ExitCode {
         .register_type::<AvoidWallsData>()
         .register_type::<ApproachAndAttackPlayerData>()
         .add_plugins({
-            let plugins = DefaultPlugins.set(LogPlugin {
+            let plugins = default_plugins().set(LogPlugin {
                 filter: "wgpu_core=warn,wgpu_hal=warn".into(),
                 level: log::Level::INFO,
                 ..Default::default()
@@ -480,6 +518,14 @@ fn main() -> std::process::ExitCode {
 
     app.add_plugins(intro::IntroPlugin);
     app.add_plugins(ui::font::GameFontPlugin);
+    if let Some(secs) = args
+        .iter()
+        .position(|a| a == "--win-after")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.parse::<f32>().ok())
+    {
+        app.insert_resource(campaign::WinAfter(secs));
+    }
     if args.iter().any(|a| a == "--no-intro") {
         app.insert_resource(intro::NoIntro);
     }
@@ -572,10 +618,20 @@ fn main() -> std::process::ExitCode {
     }
 
     if straight_to_game && !straight_to_editor {
-        // The setup screen is skipped, so nobody picks a character.
+        // The setup screen is skipped, so nobody picks a character. `--players N`: the
+        // keyboard plus pads 1..N (co-op without the setup screen, for playtests).
+        let players = args
+            .iter()
+            .position(|a| a == "--players")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|n| n.parse::<usize>().ok())
+            .unwrap_or(1)
+            .clamp(1, 4);
         app.insert_resource(PlayerRoster {
-            def_paths: vec![PLAY_FLAG_CHARACTER.to_string()],
-            devices: vec![InputDevice::Keyboard],
+            def_paths: vec![PLAY_FLAG_CHARACTER.to_string(); players],
+            devices: std::iter::once(InputDevice::Keyboard)
+                .chain((0..players - 1).map(InputDevice::Gamepad))
+                .collect(),
             def_overrides: Vec::new(),
         });
         app.add_systems(
@@ -595,6 +651,13 @@ fn main() -> std::process::ExitCode {
             },
         );
     }
+
+    // Last: it takes over the runner when `BEVY_PLAYTEST_SCENARIO` is set, and the runner
+    // swap is last-set-wins. Inert otherwise.
+    #[cfg(feature = "playtest")]
+    app.add_plugins((playtest::TracePlugin, playtest::SyncLoadsPlugin));
+    #[cfg(feature = "playtest")]
+    app.add_plugins(bevy_playtest::PlaytestPlugin);
 
     app.run();
     std::process::ExitCode::SUCCESS

@@ -13,7 +13,8 @@ pub mod prelude {
         AngularDamping, AngularVelocity, Collider, CollidingEntities, CollisionEventsEnabled,
         CollisionLayers, CollisionStart, Friction, GravityScale, LayerMask, LinearDamping,
         LinearVelocity, LockedAxes, PhysicsGizmos, PhysicsLayer, Position, RigidBody, Rotation,
-        Sensor, ShapeCastConfig, SpatialQuery, SpatialQueryFilter, TransformInterpolation,
+        Sensor, ShapeCastConfig, SpatialQuery, SpatialQueryFilter, SweptCcd,
+        TransformInterpolation,
         local_size,
     };
     pub use super::{GamePhysicsPlugin, PhysicsStep};

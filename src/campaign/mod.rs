@@ -365,10 +365,24 @@ fn update_objective_hud(facts: Res<Facts>, mut label: Query<&mut Text, With<HudO
     }
 }
 
+/// `--win-after <secs>`: every level is won once it has run this long (level time, as
+/// `LevelSeconds`), as if End were pressed. For walking a whole campaign unattended (the
+/// campaign playtests, `tests/playtest.rs`).
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct WinAfter(pub f32);
+
 /// End wins the level on the spot, for testing the campaign (and for a playtest that has
-/// seen enough of a level): the stories take it from there, outro and all.
-fn win_level_key(input: Res<ButtonInput<KeyCode>>, mut facts: ResMut<Facts>) {
-    if input.just_pressed(KeyCode::End) && facts.bool(keys::LEVEL_STARTED) {
+/// seen enough of a level): the stories take it from there, outro and all. So does the
+/// level clock passing [`WinAfter`].
+fn win_level_key(
+    input: Res<ButtonInput<KeyCode>>,
+    win_after: Option<Res<WinAfter>>,
+    clock: Res<crate::facts::game_integration::LevelClock>,
+    mut facts: ResMut<Facts>,
+) {
+    let timed_out = win_after.is_some_and(|w| clock.elapsed.as_secs_f32() >= w.0)
+        && !facts.bool(keys::LEVEL_COMPLETE);
+    if (input.just_pressed(KeyCode::End) || timed_out) && facts.bool(keys::LEVEL_STARTED) {
         info!("End: level won");
         facts.set_bool(keys::OBJECTIVES_DONE, true);
         facts.set_bool(keys::LEVEL_COMPLETE, true);

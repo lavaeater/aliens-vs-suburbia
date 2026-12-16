@@ -108,6 +108,10 @@ bevy_behave = { path = "vendor/bevy_behave" }
 # Grass blades built on the GPU near the camera (`src/map/grass.rs`). No physics feature:
 # characters trample it through `GrassInteractor`, not their (Jolt) colliders.
 bevy_grass = "0.20.6"
+# A seeded bot plays the game headless under `cargo test` while oracles watch
+# (`docs/bevy-playtest.md`). Only behind the `playtest` feature:
+# `cargo test --features playtest --test playtest -- --ignored`.
+bevy_playtest = { version = "0.39", optional = true, features = ["input-readers"] }
 
 # Enabled here only for its features; bevy_seedling depends on the same cpal. `default_host`
 # then opens a native PipeWire stream, on a realtime thread via rtkit, and falls back to ALSA
@@ -119,6 +123,7 @@ cpal = { version = "0.18", default-features = false, features = ["pipewire", "re
 
 [features]
 map-editor = ["dep:ratatui", "dep:crossterm"]
+playtest = ["dep:bevy_playtest", "bevy_playtest/takeover"]
 
 # bevy_seedling has no crates.io release targeting Bevy 0.20; our fork's `bevy-0.20` branch does.
 # Pinned to a rev so builds stay reproducible. Drop this once 0.8 is published.
@@ -135,6 +140,10 @@ firewheel-rtaudio = { path = "vendor/firewheel-bevy-0.20/firewheel-rtaudio" }
 firewheel-symphonium = { path = "vendor/firewheel-bevy-0.20/firewheel-symphonium" }
 firewheel-macros = { path = "vendor/firewheel-bevy-0.20/firewheel-macros" }
 firewheel = { path = "vendor/firewheel-bevy-0.20/firewheel" }
+# bevy_playtest 0.39.0 as published, with one fix: its Windows symlink code matched a
+# `Result` as an `Option` and did not compile on Windows (`vendor/bevy_playtest/src/battery.rs`,
+# `populate_symlink_tree`). Drop once fixed upstream.
+bevy_playtest = { path = "vendor/bevy_playtest" }
 
 # Enable max optimisations for dependencies, but not for our code:h
 [profile.dev.package."*"]

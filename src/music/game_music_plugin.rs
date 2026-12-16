@@ -17,7 +17,7 @@ use crate::alien::components::general::AlienCounter;
 use crate::alien::wave_manager::WaveManager;
 use crate::camera::components::CameraFocus;
 use crate::facts::actions::{StingKind, StoryMood, StoryMusic};
-use crate::facts::{StoryAction, StoryAct};
+use crate::facts::{StoryAct, StoryAction};
 use crate::game_state::GameState;
 use crate::game_state::clear_game_entities_plugin::Persistent;
 use crate::game_state::score_keeper::{GameTrackingEvent, LevelState, LevelTracker};
@@ -51,8 +51,16 @@ struct MusicEar;
 
 pub struct GameMusicPlugin;
 
+/// `--no-music` (and every playtest): the audio engine and sound effects only, no band.
+pub static NO_MUSIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 impl Plugin for GameMusicPlugin {
     fn build(&self, app: &mut App) {
+        if NO_MUSIC.load(std::sync::atomic::Ordering::Relaxed) {
+            app.add_plugins(bevy_seedling::prelude::SeedlingPlugins)
+                .init_resource::<MusicMoods>();
+            return;
+        }
         app.add_plugins((
             MusicPlugin {
                 beats: 4,
@@ -411,7 +419,11 @@ fn game_stingers(
                 sting(band.alarm, Gesture::dissonant_hit(4.0), Quantize::Step);
             }
             StoryAction::Sting(StingKind::Chime) => {
-                sting(band.chime, Gesture::arpeggio_up(4, 1.0, 0.8), Quantize::Step);
+                sting(
+                    band.chime,
+                    Gesture::arpeggio_up(4, 1.0, 0.8),
+                    Quantize::Step,
+                );
             }
             _ => {}
         }

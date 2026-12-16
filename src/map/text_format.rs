@@ -999,9 +999,7 @@ pub fn load_level(path: impl AsRef<Path>) -> Result<(MapFile, PathBuf), String> 
 pub fn generate(map: MapFile) -> Result<MapFile, String> {
     use crate::map::{map_generator, neighbourhood};
     let seed = if map.seed == 0 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(1, |d| d.as_nanos() as u64)
+        crate::run_seed::fresh(0x6E4E).max(1)
     } else {
         map.seed
     };
@@ -1167,8 +1165,8 @@ count: 3
 
     #[test]
     fn a_wave_that_waits_round_trips() {
-        let map = parse("[waves]\ncount: 8 | rate: 12 | wait: ItemFound.generator\ncount: 3\n")
-            .unwrap();
+        let map =
+            parse("[waves]\ncount: 8 | rate: 12 | wait: ItemFound.generator\ncount: 3\n").unwrap();
         assert_eq!(map.waves[0].wait_for, "ItemFound.generator");
         assert_eq!(map.waves[1].wait_for, "");
         let again = parse(&to_text(&map).unwrap()).unwrap();

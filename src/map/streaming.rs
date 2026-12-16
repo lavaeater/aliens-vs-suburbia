@@ -132,10 +132,13 @@ pub fn to_load(
     chunks
 }
 
-/// The live chunks this view has left behind.
+/// The live chunks this view has left behind, sorted: they're despawned in this order, and
+/// the order entities are freed in decides the ids the next spawns get (a replay must match).
 pub fn to_unload(view: View, live: impl IntoIterator<Item = Chunk>) -> Vec<Chunk> {
     let kept = view.grown(KEEP_MARGIN);
-    live.into_iter().filter(|c| !kept.touches(*c)).collect()
+    let mut leaving: Vec<Chunk> = live.into_iter().filter(|c| !kept.touches(*c)).collect();
+    leaving.sort_unstable();
+    leaving
 }
 
 /// Drop the bags of a chunk that aren't lying there any more. A bag's id is its place in

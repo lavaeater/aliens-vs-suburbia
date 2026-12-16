@@ -97,12 +97,15 @@ pub fn spawn_gibs_on_death(
 
             let gib = commands
                 .spawn((
+                    Name::new("Gib"),
                     Mesh3d(gibs.mesh.clone()),
                     MeshMaterial3d(gibs.material.clone()),
                     Transform::from_translation(spawn).with_scale(scale),
                     RigidBody::Dynamic,
                     // Unit collider; the transform scale sizes both mesh and collider.
                     Collider::cuboid(1.0, 1.0, 1.0),
+                    // Small and fast: without it gibs fell through the terrain.
+                    crate::physics::prelude::SweptCcd,
                     // Gibs bounce off the world but don't shove aliens/players around.
                     CollisionLayers::new(
                         [CollisionLayer::Ball],

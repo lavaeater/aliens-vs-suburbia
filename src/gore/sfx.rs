@@ -153,14 +153,25 @@ pub fn emit_combat_sfx(
     }
 }
 
+/// No sound effects: a playtest (`crate::playtest`) has nobody listening, and a sound's
+/// voice is taken and given back on the audio thread's time, which shifts entity ids
+/// between runs that should be the same.
+#[derive(Resource)]
+pub struct SfxOff;
+
 /// Play requested sounds: random sample per kind, pitch/gain jitter, concurrency-capped.
 pub fn play_sfx(
+    off: Option<Res<SfxOff>>,
     mut msgs: MessageReader<PlaySfx>,
     bank: Res<SfxBank>,
     voices: Query<(), With<SfxVoice>>,
     mut commands: Commands,
     mut seed: Local<u32>,
 ) {
+    if off.is_some() {
+        msgs.clear();
+        return;
+    }
     let mut live = voices.iter().count();
 
     for msg in msgs.read() {

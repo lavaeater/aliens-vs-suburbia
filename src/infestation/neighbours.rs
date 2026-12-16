@@ -38,7 +38,9 @@ const RUN_SPEED: f32 = 2.2;
 const CALM_DOWN: f32 = 2.5;
 
 /// A neighbour, and how long until they stop running.
-#[derive(Component, Debug, Default)]
+#[derive(Component, Debug, Default, Reflect)]
+#[reflect(Component, Default)]
+#[type_path = "avs"]
 pub struct Neighbour {
     pub scared_for: f32,
 }

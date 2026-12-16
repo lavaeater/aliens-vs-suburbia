@@ -4,7 +4,9 @@
 use bevy::prelude::*;
 
 /// Shared team wallet — all players draw from and deposit into the same pool.
-#[derive(Resource, Default)]
+#[derive(Resource, Default, Reflect)]
+#[reflect(Resource, Default)]
+#[type_path = "avs"]
 pub struct TeamWallet {
     pub coins: u32,
 }

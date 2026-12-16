@@ -144,10 +144,8 @@ pub fn plan_spread(
         warn!("no loot bag defs could be read; no loot bags");
         return None;
     }
-    // A fresh spread every time the level is played.
-    let mut seed = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(1, |d| d.subsec_nanos());
+    // A fresh spread every time the level is played (the same one under a run seed).
+    let mut seed = (crate::run_seed::fresh(0xBA65) as u32).max(1);
     let mut rng = || unit_random(&mut seed);
     // Placements are in map coordinates, one tile in from the padded grid.
     let taken: HashSet<(usize, usize)> = map

@@ -34,7 +34,8 @@ impl Score {
 /// Seconds between a level's verdict (after its crawls) and the card between levels.
 const END_DELAY: f32 = 2.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bevy::reflect::Reflect)]
+#[type_path = "avs"]
 pub enum LevelState {
     NotStarted,
     InProgress,
@@ -42,7 +43,9 @@ pub enum LevelState {
     Failed,
 }
 
-#[derive(Debug, Resource)]
+#[derive(Debug, Resource, bevy::reflect::Reflect)]
+#[reflect(bevy::prelude::Resource)]
+#[type_path = "avs"]
 #[allow(dead_code)]
 pub struct LevelTracker {
     pub level_name: String,

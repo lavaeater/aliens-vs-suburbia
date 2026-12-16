@@ -360,7 +360,7 @@ pub fn resolve_legs(
             pending.tries += 1;
             if pending.tries >= RESOLVE_MAX_TRIES {
                 warn!("procedural legs disabled: no left/right foot bones on this rig");
-                commands.entity(character).remove::<PendingLegs>();
+                commands.entity(character).try_remove::<PendingLegs>();
             }
             continue;
         };
@@ -401,7 +401,7 @@ pub fn resolve_legs(
             pending.tries += 1;
             if pending.tries >= RESOLVE_MAX_TRIES {
                 warn!("procedural legs disabled: this rig's ankles never settled below its hips");
-                commands.entity(character).remove::<PendingLegs>();
+                commands.entity(character).try_remove::<PendingLegs>();
             }
             continue;
         }
@@ -410,9 +410,11 @@ pub fn resolve_legs(
             continue;
         };
 
+        // `try_`: the character can be despawned in the same frame (leaving a match or the
+        // editor right as it spawned), and a plain insert into a gone entity panics.
         commands
             .entity(character)
-            .insert(Legs {
+            .try_insert(Legs {
                 chains: [left, right],
                 gait: None,
                 last_position: body.translation,
@@ -423,7 +425,7 @@ pub fn resolve_legs(
                 lower_length,
                 frame: GaitFrame::default(),
             })
-            .remove::<PendingLegs>();
+            .try_remove::<PendingLegs>();
     }
 }
 

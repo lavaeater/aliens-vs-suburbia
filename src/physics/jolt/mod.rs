@@ -24,7 +24,7 @@ use bevy::prelude::*;
 pub use components::{
     AngularDamping, AngularVelocity, Collider, CollidingEntities, CollisionEventsEnabled,
     CollisionStart, Friction, GravityScale, LinearDamping, LinearVelocity, LockedAxes, Position,
-    RigidBody, Rotation, Sensor, TransformInterpolation,
+    RigidBody, Rotation, Sensor, SweptCcd, TransformInterpolation,
 };
 pub use debug::PhysicsGizmos;
 pub use layers::{CollisionLayers, LayerMask, PhysicsLayer};

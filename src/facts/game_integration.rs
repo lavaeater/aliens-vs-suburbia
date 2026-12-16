@@ -6,8 +6,8 @@
 
 use bevy::app::{App, Plugin};
 use bevy::prelude::{
-    Has, IntoScheduleConfigs, MessageReader, OnEnter, OnExit, Query, Res, ResMut, Resource, Time,
-    Update, With, in_state,
+    Has, IntoScheduleConfigs, MessageReader, OnEnter, OnExit, Query, Reflect, Res, ResMut,
+    Resource, Time, Update, With, in_state,
 };
 
 use crate::assets::asset_definition::ItemKind;
@@ -88,7 +88,9 @@ fn deactivate_stories(mut store: ResMut<StoryStore>) {
 
 /// How long the level has run, for `LevelSeconds`: virtual time (the pause menu and modal
 /// crawls stop it) while the stories run (the intro flight holds them, so it doesn't count).
-#[derive(Resource, Default, Debug)]
+#[derive(Resource, Default, Debug, Reflect)]
+#[reflect(bevy::prelude::Resource, bevy::prelude::Default)]
+#[type_path = "avs"]
 pub struct LevelClock {
     pub elapsed: std::time::Duration,
 }

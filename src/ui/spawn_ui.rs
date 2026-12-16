@@ -205,7 +205,9 @@ pub fn goto_state_system(
 
 pub fn cleanup_state(mut commands: Commands, entities: Query<Entity, With<StateMarker>>) {
     for entity in entities.iter() {
-        commands.entity(entity).despawn();
+        // `try_`: a marker nested under another goes with its parent, and on leaving a match the
+        // sweep (`clear_game_entities`) despawns the same entities in the same flush.
+        commands.entity(entity).try_despawn();
     }
 }
 

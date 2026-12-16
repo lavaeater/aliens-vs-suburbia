@@ -31,6 +31,16 @@ cargo run -- --play --campaign main
 # One look for the run: plain / retro / toon / toon-retro / psx (F12 and Ctrl+K switch live)
 cargo run -- --play --look toon
 
+# A seeded bot plays headless while bevy_playtest's oracles watch (docs/bevy-playtest.md);
+# scenarios in tests/playtest/, the game's args in <scenario>.args, reports in target/playtest/.
+# `campaigns` plays every level of every campaign. A playtest run replays exactly: no music or
+# sound effects, scene loads finished the next frame, every random seed from the run seed.
+cargo test --features playtest --test playtest -- --ignored --test-threads=1
+
+# The same game every run (src/run_seed.rs: loot bags, generated maps, townsfolk), no
+# soundtrack, every level won after 30 s (walks a campaign unattended), keyboard + one pad
+cargo run -- --play --seed 7 --no-music --win-after 30 --players 2
+
 # Playtest without our own looks: no retro look, fog, dread grade or outlines
 # (src/plain_look.rs; lighting, particles and grass stay)
 cargo run -- --play --plain
@@ -215,6 +225,12 @@ Each behavior has its own submodule under `src/ai/`. When the flow field has no 
 
 ### Bevy 0.20 Patterns
 
+- **Replays**: a playtest must replay frame for frame (`docs/bevy-playtest.md`,
+  *Determinism*). Entity ids are part of that (gameplay reads entity bits, queries run in id
+  order), so don't spawn or despawn in an order that varies by run: no iterating a std
+  `HashMap`/`HashSet` to spawn or despawn (use `BTreeMap`, sort, or Bevy's fixed-hash
+  collections), no wall-clock or audio-thread timing deciding when something spawns, and
+  random seeds from `run_seed::fresh(salt)`, not the clock.
 - **Messages not Events**: Custom event types derive `Message` and use `MessageReader`/`MessageWriter`. `add_message::<T>()` registers them.
 - **`IntoScheduleConfigs`** must be explicitly imported when using `.run_if()`, `.after()`, `.before()`.
 - **`ChildOf`** replaces `Parent` for parent traversal.

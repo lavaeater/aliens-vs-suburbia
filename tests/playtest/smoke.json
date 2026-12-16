@@ -1,0 +1,114 @@
+{
+  "name": "smoke",
+  "bot": {
+    "type": "synthetic_keyboard",
+    "seed": 42,
+    "key_presses": [
+      {
+        "frame": 30,
+        "key": "Enter"
+      },
+      {
+        "frame": 75,
+        "key": "Enter"
+      },
+      {
+        "frame": 120,
+        "key": "Enter"
+      },
+      {
+        "frame": 165,
+        "key": "Enter"
+      },
+      {
+        "frame": 210,
+        "key": "Enter"
+      },
+      {
+        "frame": 255,
+        "key": "Enter"
+      },
+      {
+        "frame": 300,
+        "key": "Enter"
+      },
+      {
+        "frame": 345,
+        "key": "Enter"
+      },
+      {
+        "frame": 390,
+        "key": "Enter"
+      },
+      {
+        "frame": 435,
+        "key": "Enter"
+      },
+      {
+        "frame": 480,
+        "key": "Enter"
+      },
+      {
+        "frame": 525,
+        "key": "Enter"
+      },
+      {
+        "frame": 570,
+        "key": "Enter"
+      },
+      {
+        "frame": 615,
+        "key": "Enter"
+      },
+      {
+        "frame": 660,
+        "key": "Enter"
+      },
+      {
+        "frame": 705,
+        "key": "Enter"
+      },
+      {
+        "frame": 750,
+        "key": "Enter"
+      },
+      {
+        "frame": 795,
+        "key": "Enter"
+      },
+      {
+        "frame": 840,
+        "key": "Enter"
+      },
+      {
+        "frame": 885,
+        "key": "Enter"
+      },
+      {
+        "frame": 930,
+        "key": "Enter"
+      },
+      {
+        "frame": 975,
+        "key": "Enter"
+      },
+      {
+        "frame": 1020,
+        "key": "Enter"
+      },
+      {
+        "frame": 1065,
+        "key": "Enter"
+      },
+      {
+        "frame": 1110,
+        "key": "Enter"
+      },
+      {
+        "frame": 1155,
+        "key": "Enter"
+      }
+    ]
+  },
+  "duration_s": 60.0
+}

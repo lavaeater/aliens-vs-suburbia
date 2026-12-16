@@ -1,0 +1,36 @@
+{
+  "name": "replay_level_01",
+  "bot": {
+    "type": "chaos",
+    "seed": 42,
+    "raw_surface": {
+      "keys": [
+        "KeyW",
+        "KeyA",
+        "KeyS",
+        "KeyD",
+        "Space",
+        "KeyR",
+        "Tab",
+        "Digit1",
+        "Digit2",
+        "Digit3",
+        "Digit4",
+        "KeyG",
+        "KeyQ",
+        "KeyE",
+        "KeyF",
+        "KeyB",
+        "ArrowLeft",
+        "ArrowRight",
+        "Enter"
+      ],
+      "mouse_buttons": [
+        "Left",
+        "Right"
+      ]
+    }
+  },
+  "duration_s": 30.0,
+  "verify_replay": true
+}

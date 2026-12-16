@@ -6,6 +6,7 @@ use crate::general::components::map_components::CoolDown;
 use crate::general::components::{Ball, CollisionLayer};
 use crate::physics::prelude::{
     Collider, CollisionEventsEnabled, CollisionLayers, LinearVelocity, Position, RigidBody,
+    SweptCcd,
 };
 use crate::player::components::{AutoAim, Player, PlayerDead};
 use crate::player::systems::abilities::AbilityCooldown;
@@ -49,6 +50,8 @@ pub fn throwing(
                     Transform::from_xyz(launch_p.x, launch_p.y, launch_p.z),
                     RigidBody::Dynamic,
                     Collider::sphere(1.0 / 16.0),
+                    // Small and fast: without it the ball fell through the terrain.
+                    SweptCcd,
                     CollisionEventsEnabled,
                     WindWakerShaderBuilder::default().build(),
                     LinearVelocity(auto_aim.0 * 12.0),
