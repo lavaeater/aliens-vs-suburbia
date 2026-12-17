@@ -38,7 +38,9 @@ const RUN_SPEED: f32 = 2.2;
 const CALM_DOWN: f32 = 2.5;
 
 /// A neighbour, and how long until they stop running.
-#[derive(Component, Debug, Default)]
+#[derive(Component, Debug, Default, Reflect)]
+#[reflect(Component, Default)]
+#[type_path = "avs"]
 pub struct Neighbour {
     pub scared_for: f32,
 }
@@ -53,6 +55,8 @@ pub struct SpawnNeighbour {
     /// A townsperson's front door (padded-grid tile) and their seed (`townsfolk`); `None`
     /// for someone placed on the map, who stays put.
     pub home: Option<((usize, usize), u64)>,
+    /// The placement's name for the stories (`TilePlacement::id`), if it has one.
+    pub story_id: Option<String>,
 }
 
 pub fn spawn_neighbours(
@@ -107,6 +111,11 @@ pub fn spawn_neighbours(
                 ),
             ))
             .id();
+        if let Some(story_id) = &request.story_id {
+            commands
+                .entity(id)
+                .insert(crate::facts::StoryId(story_id.clone()));
+        }
         if let Some((home, seed)) = request.home {
             commands
                 .entity(id)

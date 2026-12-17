@@ -21,7 +21,15 @@ pub struct UiPlugin;
 
 impl Plugin for UiPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((LavaUiPlugin, FeathersPlugins, MinimapPlugin))
+        // Without feathers' `TabNavigationPlugin`: lava's own Tab handling then takes over
+        // (`lava_ui_builder::focus`), which leaves Tab alone when nothing is focused. Bevy's
+        // warned on every Tab in a match ("No tab groups found"), where Tab switches guns.
+        app.add_plugins((
+            LavaUiPlugin,
+            bevy::app::PluginGroup::build(FeathersPlugins)
+                .disable::<bevy::input_focus::tab_navigation::TabNavigationPlugin>(),
+            MinimapPlugin,
+        ))
             .insert_resource(UiTheme(create_dark_theme()))
             .insert_resource(game_theme())
             .init_resource::<PickupToasts>()

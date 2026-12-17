@@ -44,7 +44,17 @@ pub fn adopt_walkers(
             &Transform,
             Option<&mut Position>,
         ),
-        (Or<(With<Player>, With<Alien>)>, Without<FollowsGround>),
+        // Townsfolk too: left out, they stood on the terrain collider as plain bodies, and
+        // most sank through it (found by the playtests: a level's people walking about 60 m
+        // under the map a minute in).
+        (
+            Or<(
+                With<Player>,
+                With<Alien>,
+                With<crate::infestation::neighbours::Neighbour>,
+            )>,
+            Without<FollowsGround>,
+        ),
     >,
 ) {
     for (entity, collider, layers, transform, position) in &mut walkers {

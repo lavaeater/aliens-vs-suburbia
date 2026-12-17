@@ -13,6 +13,19 @@ pub struct TilePlacement {
     /// Rotation in 45° steps (0–7).
     #[serde(default)]
     pub rotation_steps: u8,
+    /// A name stories know it by (`Destroyed.<id>`, `Remove("<id>")`, `at: Named("<id>")`).
+    /// Empty = none.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
+}
+
+/// A named rectangle of tiles stories watch (`Entered.<name>`, `PlayersIn.<name>`, ...)
+/// and put things in (`at: Zone("<name>")`). Map coordinates, like placements; on a level
+/// cut from a base map, base map tiles, like its markers.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Zone {
+    pub name: String,
+    pub area: Region,
 }
 
 /// A house from `assets/houses/<house>.ron` standing in a map. The game stamps it into
@@ -37,6 +50,10 @@ pub struct WaveDef {
     pub enemy_def: String,
     pub count: u32,
     pub spawn_rate_per_minute: f32,
+    /// A bool fact the wave waits for before its countdown runs (`ItemFound.generator`,
+    /// `CrawlFinished.level_02_crawl_intro`). Empty = no wait.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub wait_for: String,
 }
 
 impl Default for WaveDef {
@@ -45,6 +62,7 @@ impl Default for WaveDef {
             enemy_def: String::new(),
             count: 10,
             spawn_rate_per_minute: 20.0,
+            wait_for: String::new(),
         }
     }
 }
@@ -273,6 +291,9 @@ pub struct MapFile {
     /// tiles (so moving the region does not move them). Stamped into the tiles on load.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub markers: Vec<Marker>,
+    /// Named areas for stories ([`Zone`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zones: Vec<Zone>,
 }
 
 /// A rectangle of tiles: top-left `x`, `y`, and its size.

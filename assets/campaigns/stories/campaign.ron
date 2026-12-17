@@ -1,0 +1,21 @@
+// A small campaign that shows off the story engine (docs/story-engine.md): zones, a named
+// placement a story removes, a choice in a crawl, and campaign memory carrying that choice
+// into the next level. Pick it on the player setup screen, or `--campaign stories`.
+(
+    levels: [
+        (
+            map: "campaigns/stories/story_01/story_01.map",
+            title: "Mrs Berg's Gate",
+            tagline: "Someone is still in that yard.",
+        ),
+        (
+            map: "campaigns/stories/story_02/story_02.map",
+            title: "The Square",
+            tagline: "The morning after remembers what you did.",
+        ),
+    ],
+    victory_title: "THE STREET IS QUIET",
+    victory_lines: [
+        "Whatever you chose at the gate, the street will talk about it.",
+    ],
+)

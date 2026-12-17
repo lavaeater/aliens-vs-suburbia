@@ -13,7 +13,7 @@
 #![allow(clippy::indexing_slicing)]
 
 use crate::general::components::map_components::{
-    BuildingOutline, ELEVATION_STEP, MapFile, Marker, MarkerKind, Region, RoadLine,
+    BuildingOutline, ELEVATION_STEP, MapFile, Marker, MarkerKind, Region, RoadLine, Zone,
 };
 use crate::map::osm::geometry::clip_polyline;
 use crate::map::{BitFlags, MapFeatures};
@@ -255,7 +255,25 @@ pub fn compose_level(base: &MapFile, level: &MapFile) -> Result<MapFile, String>
         coins: level.coins,
         infestation: level.infestation.clone(),
         townsfolk: level.townsfolk,
+        zones: level
+            .zones
+            .iter()
+            .filter_map(|z| zone_in(z, region))
+            .collect(),
         ..MapFile::default()
+    })
+}
+
+/// A level's zone (base map tiles) in the composed level's tiles: cut to the region, moved
+/// to its origin. `None` when it lies outside.
+fn zone_in(zone: &Zone, region: Region) -> Option<Zone> {
+    let a = zone.area;
+    let (x0, y0) = (a.x.max(region.x), a.y.max(region.y));
+    let x1 = (a.x + a.width).min(region.x + region.width);
+    let y1 = (a.y + a.height).min(region.y + region.height);
+    (x1 > x0 && y1 > y0).then(|| Zone {
+        name: zone.name.clone(),
+        area: Region::new(x0 - region.x, y0 - region.y, x1 - x0, y1 - y0),
     })
 }
 
@@ -396,6 +414,7 @@ pub fn split_level(map: &MapFile, base_ref: &str) -> (MapFile, MapFile) {
         region: Some(full),
         markers,
         placements: map.placements.clone(),
+        zones: map.zones.clone(),
         waves: map.waves.clone(),
         stories: map.stories.clone(),
         loot: map.loot.clone(),
@@ -583,6 +602,39 @@ mod tests {
                 .points
                 .iter()
                 .all(|p| (p[1] - 6.0).abs() < 1e-4)
+        );
+    }
+
+    #[test]
+    fn zones_are_cut_to_the_region_and_move_with_it() {
+        let mut lvl = level(Region::new(4, 4, 10, 10), &[]);
+        lvl.zones = vec![
+            Zone {
+                name: "shed".into(),
+                area: Region::new(6, 6, 2, 3),
+            },
+            Zone {
+                name: "edge".into(),
+                area: Region::new(12, 2, 5, 5),
+            },
+            Zone {
+                name: "away".into(),
+                area: Region::new(0, 0, 2, 2),
+            },
+        ];
+        let map = compose_level(&base(), &lvl).unwrap();
+        assert_eq!(
+            map.zones,
+            vec![
+                Zone {
+                    name: "shed".into(),
+                    area: Region::new(2, 2, 2, 3),
+                },
+                Zone {
+                    name: "edge".into(),
+                    area: Region::new(8, 0, 2, 3),
+                },
+            ]
         );
     }
 

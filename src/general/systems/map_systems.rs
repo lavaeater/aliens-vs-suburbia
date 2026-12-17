@@ -484,7 +484,8 @@ pub fn map_loader(
 
             let tile_coord = (px as usize, py as usize);
 
-            match &def.model_type {
+            // What was spawned for it, to name for the stories (`TilePlacement::id`).
+            let spawned: Option<bevy::prelude::Entity> = match &def.model_type {
                 ModelType::Terrain(props) => {
                     let mut ec = commands.spawn((
                         Name::from(format!("Placement {}:{}", placement.x, placement.y)),
@@ -529,6 +530,7 @@ pub fn map_loader(
                             ec.insert(Indestructible);
                         }
                     }
+                    Some(ec.id())
                 }
                 ModelType::Tower(props) => {
                     let hp = props.health as i32;
@@ -558,6 +560,7 @@ pub fn map_loader(
                     }
                     spawn_tower_sensor(&mut ec, props, pos);
                     map_graph.path_finding_grid.remove_vertex(tile_coord);
+                    Some(ec.id())
                 }
                 ModelType::Item(props) => {
                     let mut ec = commands.spawn((
@@ -571,6 +574,7 @@ pub fn map_loader(
                     if props.kind.is_pickup() {
                         ec.insert((Item(props.kind.clone()), Pickup::default()));
                     }
+                    Some(ec.id())
                 }
                 ModelType::Player(_) => {
                     // A character placed on the map lives there: a neighbour.
@@ -579,18 +583,30 @@ pub fn map_loader(
                         position: Vec3::new(pos.x, 1.0, pos.z),
                         yaw: f32::from(placement.rotation_steps) * std::f32::consts::FRAC_PI_4,
                         home: None,
+                        story_id: (!placement.id.is_empty()).then(|| placement.id.clone()),
                     });
+                    None
                 }
                 ModelType::Enemy(_) | ModelType::Weapon(_) => {
                     // Weapons and decorative enemies just spawn as scenes.
-                    commands.spawn((
-                        Name::from(format!("Item {}:{}", placement.x, placement.y)),
-                        WorldAssetRoot(scene_handle),
-                        Transform::from_translation(pos)
-                            .with_rotation(rot)
-                            .with_scale(scale),
-                    ));
+                    let id = commands
+                        .spawn((
+                            Name::from(format!("Item {}:{}", placement.x, placement.y)),
+                            WorldAssetRoot(scene_handle),
+                            Transform::from_translation(pos)
+                                .with_rotation(rot)
+                                .with_scale(scale),
+                        ))
+                        .id();
+                    Some(id)
                 }
+            };
+            if let Some(entity) = spawned
+                && !placement.id.is_empty()
+            {
+                commands
+                    .entity(entity)
+                    .insert(crate::facts::StoryId(placement.id.clone()));
             }
         }
 

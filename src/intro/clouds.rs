@@ -104,8 +104,15 @@ pub fn finish_noise(mut noise: ResMut<CloudNoise>, mut images: ResMut<Assets<Ima
     let Some(task) = noise.task.as_mut() else {
         return;
     };
-    let Some(data) = block_on(poll_once(task)) else {
-        return;
+    // With a run seed the noise is waited for, so it lands on the same frame every run
+    // (`run_seed`): it's a resource, and when it lands shifts every entity id after it.
+    let data = if crate::run_seed::seed().is_some() {
+        block_on(task)
+    } else {
+        let Some(data) = block_on(poll_once(task)) else {
+            return;
+        };
+        data
     };
     noise.task = None;
     let side = NOISE_SIZE as u32;

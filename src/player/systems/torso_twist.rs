@@ -273,13 +273,15 @@ pub fn resolve_twist_bones(
         // without an explicit panicking path.
         let bones = resolved.into_iter().flatten().zip(weights).collect();
 
+        // `try_`: the character can be despawned in the same frame (the character editor
+        // swapping models right as the skeleton resolves), and a plain insert panics.
         commands
             .entity(character)
-            .insert(TorsoTwist {
+            .try_insert(TorsoTwist {
                 bones,
                 current: 0.0,
             })
-            .remove::<PendingTorsoTwist>();
+            .try_remove::<PendingTorsoTwist>();
     }
 }
 

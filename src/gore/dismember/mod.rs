@@ -140,6 +140,8 @@ pub fn dismember_the_dead(
     mut meshes: ResMut<Assets<Mesh>>,
     mut dismembered: ResMut<Dismembered>,
     mut budget: ResMut<GoreBudget>,
+    ground: Option<Res<crate::map::ground::GroundHeight>>,
+    tiles: Option<Res<crate::general::systems::map_systems::TileDefinitions>>,
     mut commands: Commands,
 ) {
     if !settings.style.limbs() {
@@ -188,13 +190,23 @@ pub fn dismember_the_dead(
             let speed = (2.5 + rng.unit() * 3.0) * force;
             let spin = Vec3::new(rng.signed(), rng.signed(), rng.signed()) * 8.0 * force;
 
+            // On a slope a posed limb can reach into the hill, and a body that starts under
+            // the terrain's heightfield falls through it: lift the part until its lowest point
+            // is on the ground.
+            let mut at = part.centre;
+            if let (Some(ground), Some(tiles)) = (&ground, &tiles) {
+                let lowest = part.points.iter().map(|p| p.y).fold(0.0f32, f32::min);
+                let floor = tiles.floor_level + ground.height(at.x, at.z);
+                at.y = at.y.max(floor - lowest + 0.02);
+            }
             let body = commands
                 .spawn((
                     Name::new("Body part"),
-                    Transform::from_translation(part.centre),
+                    Transform::from_translation(at),
                     Visibility::default(),
                     RigidBody::Dynamic,
                     hull(&part.points),
+                    crate::physics::prelude::SweptCcd,
                     CollisionLayers::new(
                         [CollisionLayer::Ball],
                         [CollisionLayer::Floor, CollisionLayer::ImpassableAll],
@@ -285,7 +297,10 @@ fn cut_up(
         .collect();
     let region = cut::regions(&nodes, cut::MIN_SHARE);
 
-    let mut by_region: HashMap<usize, Vec<(Piece, Material)>> = HashMap::new();
+    // Ordered, so the parts spawn in the same order every run (a std `HashMap` iterates in
+    // a different order per process, and the entity ids after them would differ).
+    let mut by_region: std::collections::BTreeMap<usize, Vec<(Piece, Material)>> =
+        std::collections::BTreeMap::new();
     for (skin, primitive) in &skins {
         let poses: Vec<Mat4> = primitive
             .joints

@@ -1,0 +1,11 @@
+// Shown when the level starts (story_01_story.ron, "Intro").
+(
+    title: "Radio",
+    lines: [
+        "They are coming up the street from the east. Hold them before they reach the west end.",
+        "One more thing: old Mrs Berg never left. Her yard is at the top of the street, behind a barricade.",
+    ],
+    style: Typewriter,
+    speed: 45.0,
+    hint: "Fire to continue",
+)

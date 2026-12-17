@@ -402,6 +402,7 @@ pub fn apply_house(
                 y: cell.y,
                 def_path,
                 rotation_steps: cell.facing.rotation_steps(),
+                id: String::new(),
             });
         }
     }

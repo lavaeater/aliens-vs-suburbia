@@ -15,7 +15,10 @@ impl Plugin for PlayerSetupPlugin {
             .init_resource::<PlayerRoster>()
             .add_systems(
                 OnEnter(GameState::PlayerSetup),
-                (spawn_player_setup_ui, spawn_setup_camera),
+                (
+                    spawn_player_setup_ui.after(crate::campaign::restart_campaign),
+                    spawn_setup_camera,
+                ),
             )
             .add_systems(OnExit(GameState::PlayerSetup), cleanup_state)
             .add_systems(

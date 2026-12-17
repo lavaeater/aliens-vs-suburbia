@@ -16,7 +16,7 @@ use crate::campaign_editor::CampaignEditorPlugin;
 use crate::character_editor::plugin::CharacterEditorPlugin;
 use crate::control::control_plugin::StatefulControlPlugin;
 use crate::control::gamepad_input::GamepadPlugin;
-use crate::facts::{FactsGameIntegrationPlugin, FactsPlugin};
+use crate::facts::{FactsGameIntegrationPlugin, FactsPlugin, StoryAction};
 use crate::game_state::GameState;
 use crate::game_state::clear_game_entities_plugin::ClearGameEntitiesPlugin;
 use crate::game_state::score_keeper::ScoreKeeperPlugin;
@@ -92,7 +92,7 @@ impl Plugin for GamePlugin {
                 MapEditorPlugin,
                 HouseEditorPlugin,
                 CharacterEditorPlugin,
-                FactsPlugin,
+                FactsPlugin::<StoryAction>::default(),
                 FactsGameIntegrationPlugin,
                 crate::crawl::CrawlsPlugin,
                 GameMusicPlugin,

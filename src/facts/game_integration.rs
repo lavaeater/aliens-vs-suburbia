@@ -6,7 +6,8 @@
 
 use bevy::app::{App, Plugin};
 use bevy::prelude::{
-    Has, IntoScheduleConfigs, MessageReader, OnEnter, Query, Res, ResMut, Update, With, in_state,
+    Has, IntoScheduleConfigs, MessageReader, OnEnter, OnExit, Query, Reflect, Res, ResMut,
+    Resource, Time, Update, With, in_state,
 };
 
 use crate::assets::asset_definition::ItemKind;
@@ -24,24 +25,32 @@ use crate::player::systems::death_revive::RespawnQueue;
 
 use turbofacts::facts_resource::Facts;
 use turbofacts::keys;
-use turbofacts::messages::StoryEffect;
-use turbofacts::persistence::load_stories;
+use turbofacts::messages::{StoryAct, StoryEffect, StoryFired};
 use turbofacts::stories;
-use turbofacts::story::StoryStore;
+use super::{GameStoryStore as StoryStore, StoryAction, load_game_stories};
 use turbofacts::systems::check_stories;
+
 
 /// Registers story activation, the derived-fact systems, and effect logging.
 pub struct FactsGameIntegrationPlugin;
 
 impl Plugin for FactsGameIntegrationPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(GameState::InGame), activate_stories)
+        app.add_plugins((
+            super::StoryPanelPlugin,
+            super::StoryActionsPlugin,
+            super::WorldFactsPlugin,
+        ))
+            .init_resource::<LevelClock>()
+            .add_systems(OnEnter(GameState::InGame), activate_stories)
+            .add_systems(OnExit(GameState::InGame), deactivate_stories)
             .add_systems(
                 Update,
                 (
                     // Before the first check, so a map story sees the level start like
                     // the base ones do.
-                    load_map_stories.before(check_stories),
+                    load_map_stories.before(check_stories::<StoryAction>),
+                    tick_level_clock.before(check_stories::<StoryAction>),
                     derive_world_facts,
                     story_item_facts,
                     log_story_effects,
@@ -54,11 +63,56 @@ impl Plugin for FactsGameIntegrationPlugin {
 /// Loads the built-in stories into the store and activates it (seeding their init facts).
 /// Starts from a fresh set each match, and fresh facts: the previous level's stories,
 /// items found and objectives must not linger into the next one (or a retry).
-fn activate_stories(mut store: ResMut<StoryStore>, mut facts: ResMut<Facts>) {
+fn activate_stories(
+    mut store: ResMut<StoryStore>,
+    mut facts: ResMut<Facts>,
+    mut clock: ResMut<LevelClock>,
+    campaign: Option<Res<crate::campaign::Campaign>>,
+) {
     *facts = Facts::default();
+    *clock = LevelClock::default();
     store.stories.clear();
-    store.add_all(stories::base_stories());
+    store.add_all(stories::base_stories::<StoryAction>());
     store.activate(&mut facts);
+    // What earlier levels left for this one, over the stories' own starting values.
+    if let Some(campaign) = campaign {
+        campaign.seed(&mut facts);
+    }
+}
+
+/// Stories don't run outside a match: nothing there writes the facts they wait on, and a
+/// stale verdict must not fire on the menu or the intermission card.
+fn deactivate_stories(mut store: ResMut<StoryStore>) {
+    store.deactivate();
+}
+
+/// How long the level has run, for `LevelSeconds`: virtual time (the pause menu and modal
+/// crawls stop it) while the stories run (the intro flight holds them, so it doesn't count).
+#[derive(Resource, Default, Debug, Reflect)]
+#[reflect(bevy::prelude::Resource, bevy::prelude::Default)]
+#[type_path = "avs"]
+pub struct LevelClock {
+    pub elapsed: std::time::Duration,
+}
+
+impl LevelClock {
+    /// Whole seconds, as the `LevelSeconds` fact holds them.
+    pub fn whole_secs(&self) -> i64 {
+        i64::try_from(self.elapsed.as_secs()).unwrap_or(i64::MAX)
+    }
+}
+
+fn tick_level_clock(
+    time: Res<Time>,
+    store: Res<StoryStore>,
+    mut clock: ResMut<LevelClock>,
+    mut facts: ResMut<Facts>,
+) {
+    if !store.active {
+        return;
+    }
+    clock.elapsed += time.delta();
+    set_if_changed(&mut facts, keys::LEVEL_SECONDS, clock.whole_secs());
 }
 
 /// Adds the loaded map's own stories (`MapFile::stories`) to the base set.
@@ -71,7 +125,7 @@ fn load_map_stories(
         if map.stories.is_empty() {
             continue;
         }
-        match load_stories(crate::assets::paths::disk_path(&map.stories)) {
+        match load_game_stories(crate::assets::paths::disk_path(&map.stories)) {
             Ok(level_stories) if level_stories.is_empty() => {
                 bevy::log::warn!("map stories '{}' are missing or empty", map.stories);
             }
@@ -209,10 +263,20 @@ fn set_bool_if_changed(facts: &mut Facts, key: &str, value: bool) {
     }
 }
 
-/// Logs story effects so the signal path is observable until gameplay handlers are added.
-fn log_story_effects(mut reader: MessageReader<StoryEffect>) {
+/// Logs what the stories do: each one fired, its effects and its actions.
+fn log_story_effects(
+    mut fired: MessageReader<StoryFired>,
+    mut reader: MessageReader<StoryEffect>,
+    mut acts: MessageReader<StoryAct<StoryAction>>,
+) {
+    for story in fired.read() {
+        bevy::log::info!("story fired: {}", story.story);
+    }
     for effect in reader.read() {
         bevy::log::info!("story effect: {}", effect.effect);
+    }
+    for act in acts.read() {
+        bevy::log::info!("story action ({}): {:?}", act.story, act.action);
     }
 }
 

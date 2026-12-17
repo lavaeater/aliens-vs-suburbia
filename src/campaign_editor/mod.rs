@@ -16,6 +16,8 @@ pub mod doc;
 pub mod intro;
 pub mod panel;
 pub mod play;
+pub mod story_edit;
+pub mod story_panel;
 pub mod view;
 
 use bevy::prelude::*;
@@ -38,6 +40,7 @@ impl Plugin for CampaignEditorPlugin {
             .init_resource::<panel::TextFocus>()
             .init_resource::<panel::FrameOn>()
             .init_resource::<panel::Confirm>()
+            .init_resource::<story_panel::StoryPanel>()
             .add_systems(
                 OnEnter(GameState::CampaignEditor),
                 (
@@ -87,7 +90,9 @@ fn open_campaign(
     mut frame: ResMut<panel::FrameOn>,
     open_at: Option<Res<OpenAtLevel>>,
     mut catalog: ResMut<catalog::Catalog>,
+    mut story_panel: ResMut<story_panel::StoryPanel>,
 ) {
+    *story_panel = story_panel::StoryPanel::default();
     *catalog = catalog::Catalog::load();
     *doc = doc::CampaignDoc::load(&choice.0)
         .unwrap_or_else(|e| doc::CampaignDoc::failed(&choice.0, e));

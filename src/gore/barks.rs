@@ -236,6 +236,33 @@ pub fn bark_on_events(
     }
 }
 
+/// A line for the bark caption from outside the combat chatter (a story's `Bark`). Shown
+/// straight away, over any cooldown, and holds the chatter off for the usual gap.
+#[derive(Message, Clone, Debug)]
+pub struct Say(pub String);
+
+/// Show the lines asked for with [`Say`].
+pub fn say_lines(
+    mut lines: MessageReader<Say>,
+    mut state: ResMut<BarkState>,
+    mut caption: Query<(&mut BarkCaption, &mut Text, &mut TextColor)>,
+    mut sfx: MessageWriter<PlaySfx>,
+) {
+    let Some(Say(line)) = lines.read().last() else {
+        return;
+    };
+    state.cooldown = BARK_COOLDOWN;
+    if let Ok((mut cap, mut text, mut text_color)) = caption.single_mut() {
+        text.0.clone_from(line);
+        *text_color = TextColor(Color::srgb(1.0, 0.95, 0.8));
+        cap.fade = Timer::from_seconds(3.2, TimerMode::Once);
+    }
+    sfx.write(PlaySfx {
+        kind: SfxKind::Bark,
+        gain_db: -2.0,
+    });
+}
+
 /// Fade the caption out over its lifetime.
 pub fn tick_bark_caption(time: Res<Time>, mut caption: Query<(&mut BarkCaption, &mut TextColor)>) {
     for (mut cap, mut color) in caption.iter_mut() {

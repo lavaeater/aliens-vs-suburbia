@@ -184,7 +184,7 @@ impl Plugin for IntroPlugin {
                     skip_intro,
                     run_intro,
                     backdrop::level_scenery,
-                    hold_stories.before(turbofacts::systems::check_stories),
+                    hold_stories.before(turbofacts::systems::check_stories::<crate::facts::StoryAction>),
                     intro_fog.after(crate::camera::fog::apply_fog),
                     letterbox,
                     stretch_background,
@@ -669,7 +669,7 @@ fn run_intro(
 
 /// The level does not start (no `LevelStarted`, so no crawl, waves or spawners) while the
 /// players are held back; once they are in, the stories look again.
-fn hold_stories(mut store: ResMut<turbofacts::story::StoryStore>, intro: Res<Intro>) {
+fn hold_stories(mut store: ResMut<crate::facts::GameStoryStore>, intro: Res<Intro>) {
     let hold = matches!(intro.stage, Stage::Waiting | Stage::Flying);
     if hold && store.active {
         store.active = false;

@@ -90,6 +90,8 @@ pub(super) struct BodyParts<'a> {
     pub linear_damping: Option<LinearDamping>,
     pub angular_damping: Option<AngularDamping>,
     pub gravity: Option<GravityScale>,
+    /// `SweptCcd`: integrated by a linear cast, not discretely.
+    pub swept: bool,
 }
 
 impl BodyParts<'_> {
@@ -137,6 +139,9 @@ pub(super) fn create_body(
         if let Some(locked) = parts.locked {
             settings = settings.allowed_dofs(locked.allowed());
         }
+        if parts.swept && !parts.sensor {
+            settings = settings.motion_quality(oxijolt::MotionQuality::LinearCast);
+        }
     }
     let scaled = parts.collider.scaled(parts.scale);
     let collider = scaled.as_ref().unwrap_or(parts.collider);
@@ -157,7 +162,11 @@ pub(super) fn create_body(
             Some(id)
         }
         Err(e) => {
-            warn!("Jolt refused the body of {entity}: {e}");
+            warn!(
+                "Jolt refused the body of {entity} at {} ({:?}): {e}",
+                parts.position,
+                parts.motion()
+            );
             None
         }
     }

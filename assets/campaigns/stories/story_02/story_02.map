@@ -1,0 +1,36 @@
+# Sample level 2: what Mrs Berg's Gate decided (Campaign.* facts) changes how it starts.
+[properties]
+name: The Square
+stories: campaigns/stories/story_02/story_02_story.ron
+escape_limit: 8
+coins: 40
+
+[tiles]
+wwwwwwwwwwwwwwwwwewwwwwwwwwwwwwwww
+wggggggggggggggggfgggggggggggggggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggggggggggggggggfgggggggggggggggw
+wggggggggggggfffffffffgggggggggggw
+wggggggggggggfwfffffwfgggggggggggw
+wggpgggggggggfffffffffgggggggggggw
+xffpfffffffffffffffffffffffffffffe
+wggggggggggggfffffffffgggggggggggw
+wggggggggggggfwfffffwfgggggggggggw
+wggggggggggggfffffffffgggggggggggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggwwwwwgggggggggfggggggggwwwwwggw
+wggggggggggggggggfgggggggggggggggw
+wwwwwwwwwwwwwwwwwewwwwwwwwwwwwwwww
+
+[zones]
+zone: square | at: 13, 7 | size: 9, 7
+
+[waves]
+count: 8 | rate: 25
+enemy: defs/Spider.ron | count: 6 | rate: 20
+count: 14 | rate: 30

@@ -122,7 +122,9 @@ pub mod keys {
 pub struct TownPlaces(pub Places);
 
 /// How the current level's townsfolk are doing; reset when a map loads.
-#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq, Reflect)]
+#[reflect(Resource, Default)]
+#[type_path = "avs"]
 pub struct TownCensus {
     /// The most seen alive at once: the level's count, once they have spawned.
     pub total: u32,
@@ -411,9 +413,7 @@ fn plan_town(
             );
             continue;
         }
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(1, |d| d.as_nanos() as u64);
+        let seed = crate::run_seed::fresh(0x7046);
         let homes = pick_homes(&places.0, count, seed);
         info!(
             "townsfolk: {} at home, {} doors and {} street spots",
@@ -427,6 +427,7 @@ fn plan_town(
                 continue;
             };
             spawn.write(SpawnNeighbour {
+                story_id: None,
                 def: def.clone(),
                 position: Vec3::new(home.0 as f32, 1.0, home.1 as f32),
                 yaw: (roll % 628) as f32 / 100.0,
@@ -437,9 +438,24 @@ fn plan_town(
 }
 
 // --- The tasks --------------------------------------------------------------------------
+/// On a task entity that has reported how it went. The tree despawns the entity a tick
+/// later, and until then the task's system would see it and report again: bevy_behave warns
+/// ("result for a non-spawned entity node"), and a late report could finish the node's next
+/// run instead.
+#[derive(Component)]
+struct Reported;
+
+/// Reports a task's result, once.
+fn report(commands: &mut Commands, ctx: &BehaveCtx, success: bool) {
+    if let Some(task) = ctx.task_entity() {
+        commands.entity(task).try_insert(Reported);
+    }
+    commands.trigger(if success { ctx.success() } else { ctx.failure() });
+}
+
 
 fn flee_until_calm(
-    tasks: Query<&BehaveCtx, With<Flee>>,
+    tasks: Query<&BehaveCtx, (With<Flee>, Without<Reported>)>,
     folk: Query<&Neighbour>,
     mut commands: Commands,
 ) {
@@ -448,7 +464,7 @@ fn flee_until_calm(
             .get(ctx.target_entity())
             .is_ok_and(|n| n.scared_for <= 0.0)
         {
-            commands.trigger(ctx.success());
+            report(&mut commands, ctx, true);
         }
     }
 }
@@ -458,7 +474,7 @@ fn flee_until_calm(
 fn walk(
     time: Res<Time>,
     map_graph: Res<MapGraph>,
-    mut tasks: Query<(&mut WalkTo, &BehaveCtx)>,
+    mut tasks: Query<(&mut WalkTo, &BehaveCtx), Without<Reported>>,
     mut folk: Query<
         (
             &Townsfolk,
@@ -491,7 +507,7 @@ fn walk(
         };
         let running = task.to == Dest::Shelter;
         if (neighbour.scared_for > 0.0 && !running) || health.health <= 0 {
-            commands.trigger(ctx.failure());
+            report(&mut commands, ctx, false);
             continue;
         }
         let dest = match task.to {
@@ -500,7 +516,7 @@ fn walk(
             Dest::Shelter => townsfolk.shelter,
         };
         let Some(dest) = dest else {
-            commands.trigger(ctx.failure());
+            report(&mut commands, ctx, false);
             continue;
         };
         let here = position.0.xz();
@@ -515,7 +531,7 @@ fn walk(
             .map(|(path, _)| path.into_iter().skip(1).collect());
             task.last = here;
             if task.path.is_none() {
-                commands.trigger(ctx.failure());
+                report(&mut commands, ctx, false);
                 continue;
             }
         }
@@ -523,7 +539,7 @@ fn walk(
         if here.distance(target) < 0.6 {
             velocity.0 = Vec3::new(0.0, velocity.0.y, 0.0);
             anim.set_if_neq(CreatureAnim(AnimationKey::Idle));
-            commands.trigger(ctx.success());
+            report(&mut commands, ctx, true);
             continue;
         }
         let path = task.path.get_or_insert_with(Vec::new);
@@ -562,7 +578,7 @@ fn walk(
         } else {
             task.stuck_for += dt;
             if task.stuck_for > STUCK_AFTER {
-                commands.trigger(ctx.failure());
+                report(&mut commands, ctx, false);
             }
         }
     }
@@ -591,7 +607,7 @@ fn stop_walking(
 
 fn linger(
     time: Res<Time>,
-    mut tasks: Query<(&mut Linger, &BehaveCtx)>,
+    mut tasks: Query<(&mut Linger, &BehaveCtx), Without<Reported>>,
     mut folk: Query<(
         &mut Townsfolk,
         &Neighbour,
@@ -607,7 +623,7 @@ fn linger(
             continue;
         };
         if neighbour.scared_for > 0.0 {
-            commands.trigger(ctx.failure());
+            report(&mut commands, ctx, false);
             continue;
         }
         let factor = townsfolk.temper.linger_factor();
@@ -618,7 +634,7 @@ fn linger(
         velocity.0 = Vec3::new(0.0, velocity.0.y, 0.0);
         anim.set_if_neq(CreatureAnim(AnimationKey::Idle));
         if *left <= 0.0 {
-            commands.trigger(ctx.success());
+            report(&mut commands, ctx, true);
         }
     }
 }
@@ -647,7 +663,7 @@ fn go_in(
 fn stay_in(
     time: Res<Time>,
     light: Option<Res<LightingPreset>>,
-    mut tasks: Query<(&mut StayIn, &BehaveCtx)>,
+    mut tasks: Query<(&mut StayIn, &BehaveCtx), Without<Reported>>,
     mut folk: Query<(
         &mut Townsfolk,
         &Position,
@@ -682,7 +698,7 @@ fn stay_in(
             *left -= time.delta_secs();
         }
         if *left <= 0.0 {
-            commands.trigger(ctx.success());
+            report(&mut commands, ctx, true);
         }
     }
 }
@@ -690,7 +706,7 @@ fn stay_in(
 #[allow(clippy::type_complexity)]
 fn hide(
     time: Res<Time>,
-    mut tasks: Query<(&mut Hide, &BehaveCtx)>,
+    mut tasks: Query<(&mut Hide, &BehaveCtx), Without<Reported>>,
     mut folk: Query<(
         &Townsfolk,
         &Position,
@@ -721,7 +737,7 @@ fn hide(
         }
         if task.clear_for >= HIDE_UNTIL_CLEAR * townsfolk.temper.stay_in_factor() {
             debug!("townsfolk: all clear at {}, out they come", position.0.xz());
-            commands.trigger(ctx.success());
+            report(&mut commands, ctx, true);
         }
     }
 }

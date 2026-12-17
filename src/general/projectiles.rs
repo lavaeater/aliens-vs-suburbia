@@ -190,6 +190,7 @@ pub fn launch(
             Transform::from_translation(origin),
             RigidBody::Dynamic,
             Collider::sphere(0.09),
+            crate::physics::prelude::SweptCcd,
             CollisionEventsEnabled,
             GravityScale(if props.gravity { 1.0 } else { 0.0 }),
             LinearVelocity(velocity),

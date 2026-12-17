@@ -12,6 +12,11 @@
 //! A level is a map like any other; its rules (`escape_limit`, `weapons`, `coins`) and its
 //! stories (`stories:`) come from the map file. This module applies the rules when the
 //! level starts and shows the stories' `ObjectiveText` on the HUD.
+//!
+//! `Campaign.*` facts carry from level to level, and the run is saved between levels
+//! ([`memory`]).
+
+pub mod memory;
 
 use bevy::input::gamepad::Gamepad;
 use bevy::prelude::*;
@@ -37,6 +42,21 @@ pub const DEFAULT_CAMPAIGN: &str = "gis";
 /// A campaign's file: `assets/campaigns/<name>/campaign.ron`.
 pub fn campaign_file(name: &str) -> String {
     format!("{}/{name}/campaign.ron", crate::assets::content::CAMPAIGNS)
+}
+
+/// Every campaign there is: the folders under `assets/campaigns/` with a `campaign.ron`,
+/// sorted.
+pub fn campaign_names() -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(crate::assets::content::CAMPAIGNS) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .filter(|e| e.path().join("campaign.ron").is_file())
+        .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+        .collect();
+    names.sort();
+    names
 }
 
 /// Which campaign is played (`--campaign <name>`; [`DEFAULT_CAMPAIGN`]).
@@ -116,6 +136,10 @@ pub struct Campaign {
     pub last_townsfolk: (u32, u32),
     /// The intro has played this campaign (a retry of the first level skips it).
     pub intro_seen: bool,
+    /// The `Campaign.*` facts the level being played started with ([`memory`]).
+    pub memory: std::collections::BTreeMap<String, turbofacts::fact_value::FactValue>,
+    /// This run was picked up from the save.
+    pub continued: bool,
 }
 
 /// What the card between levels says.
@@ -224,7 +248,7 @@ impl Plugin for CampaignPlugin {
             )
             .add_systems(
                 OnEnter(GameState::Intermission),
-                (spawn_ui_camera, spawn_intermission),
+                (spawn_ui_camera, spawn_intermission, memory::remember_the_level),
             )
             .add_systems(OnExit(GameState::Intermission), cleanup_state)
             .add_systems(
@@ -238,15 +262,25 @@ fn load_campaign(choice: Res<CampaignChoice>, mut campaign: ResMut<Campaign>) {
     *campaign = Campaign::load(&choice.0);
 }
 
-/// A new game starts at the first level, with an empty wallet. The campaign file is read
-/// again, so edits show up without a restart.
-fn restart_campaign(
+/// A new game starts at the first level, with an empty wallet; Continue at the saved
+/// level, with the saved coins and memory. The campaign file is read again, so edits show
+/// up without a restart.
+pub fn restart_campaign(
+    mut commands: Commands,
     choice: Res<CampaignChoice>,
+    continuing: Option<Res<memory::ContinueRun>>,
     mut campaign: ResMut<Campaign>,
     mut wallet: ResMut<TeamWallet>,
 ) {
     *campaign = Campaign::load(&choice.0);
     wallet.coins = 0;
+    if continuing.is_some() {
+        commands.remove_resource::<memory::ContinueRun>();
+        if let Some(save) = memory::CampaignSave::of(&choice.0) {
+            wallet.coins = save.coins;
+            campaign.resume(save);
+        }
+    }
 }
 
 /// Load the current level and apply its rules, from a clean slate: nothing the previous
@@ -331,18 +365,37 @@ fn update_objective_hud(facts: Res<Facts>, mut label: Query<&mut Text, With<HudO
     }
 }
 
+/// `--win-after <secs>`: every level is won once it has run this long (level time, as
+/// `LevelSeconds`), as if End were pressed. For walking a whole campaign unattended (the
+/// campaign playtests, `tests/playtest.rs`).
+#[derive(Resource, Debug, Clone, Copy)]
+pub struct WinAfter(pub f32);
+
 /// End wins the level on the spot, for testing the campaign (and for a playtest that has
-/// seen enough of a level): the stories take it from there, outro and all.
-fn win_level_key(input: Res<ButtonInput<KeyCode>>, mut facts: ResMut<Facts>) {
-    if input.just_pressed(KeyCode::End) && facts.bool(keys::LEVEL_STARTED) {
+/// seen enough of a level): the stories take it from there, outro and all. So does the
+/// level clock passing [`WinAfter`].
+fn win_level_key(
+    input: Res<ButtonInput<KeyCode>>,
+    win_after: Option<Res<WinAfter>>,
+    clock: Res<crate::facts::game_integration::LevelClock>,
+    mut facts: ResMut<Facts>,
+) {
+    let timed_out = win_after.is_some_and(|w| clock.elapsed.as_secs_f32() >= w.0)
+        && !facts.bool(keys::LEVEL_COMPLETE);
+    if (input.just_pressed(KeyCode::End) || timed_out) && facts.bool(keys::LEVEL_STARTED) {
         info!("End: level won");
         facts.set_bool(keys::OBJECTIVES_DONE, true);
         facts.set_bool(keys::LEVEL_COMPLETE, true);
     }
 }
 
-/// The card's heading, lines and prompt.
-pub fn card_text(campaign: &Campaign, kind: Intermission) -> (String, Vec<String>, String) {
+/// The card's heading, lines and prompt. `ending` is what the level's stories said about
+/// how it ended ([`ending_text`]); empty = the card's own words.
+pub fn card_text(
+    campaign: &Campaign,
+    kind: Intermission,
+    ending: &[String],
+) -> (String, Vec<String>, String) {
     let level = campaign.level();
     let title = level.map_or_else(String::new, |l| l.title.clone());
     let tagline = level.map_or_else(String::new, |l| l.tagline.clone());
@@ -354,23 +407,32 @@ pub fn card_text(campaign: &Campaign, kind: Intermission) -> (String, Vec<String
     match kind {
         Intermission::NextLevel => (
             campaign.progress().to_uppercase(),
-            [vec![title, tagline, String::new()], tally].concat(),
+            [
+                ending_block(ending),
+                vec![title, tagline, String::new()],
+                tally,
+            ]
+            .concat(),
             "Enter / Fire / Cross: continue      Esc / Circle: menu".into(),
         ),
         Intermission::Retry => (
             "THE ALIENS WIN THIS ONE".into(),
-            vec![
-                format!("{} - {}", campaign.progress(), title),
-                "The neighbourhood has fallen. For now.".into(),
-                String::new(),
+            [
+                vec![format!("{} - {}", campaign.progress(), title)],
+                if ending.is_empty() {
+                    vec!["The neighbourhood has fallen. For now.".into()]
+                } else {
+                    ending.to_vec()
+                },
+                vec![String::new()],
+                tally,
             ]
-            .into_iter()
-            .chain(tally)
-            .collect(),
+            .concat(),
             "Enter / Fire / Cross: try again      Esc / Circle: menu".into(),
         ),
         Intermission::Victory => {
-            let mut lines = campaign.file.victory_lines.clone();
+            let mut lines = ending_block(ending);
+            lines.extend(campaign.file.victory_lines.iter().cloned());
             lines.push(String::new());
             lines.extend(tally);
             (
@@ -382,14 +444,40 @@ pub fn card_text(campaign: &Campaign, kind: Intermission) -> (String, Vec<String
     }
 }
 
+/// The ending lines followed by a blank line, or nothing.
+fn ending_block(ending: &[String]) -> Vec<String> {
+    if ending.is_empty() {
+        Vec::new()
+    } else {
+        [ending.to_vec(), vec![String::new()]].concat()
+    }
+}
+
+/// What the level's stories said about its end: `LevelWonText` or `LevelLostText`, one
+/// entry per line (`\n`), blank lines at either end dropped.
+pub fn ending_text(facts: &Facts, won: bool) -> Vec<String> {
+    let key = if won {
+        keys::LEVEL_WON_TEXT
+    } else {
+        keys::LEVEL_LOST_TEXT
+    };
+    let text = facts.text(key).trim();
+    if text.is_empty() {
+        return Vec::new();
+    }
+    text.lines().map(|l| l.trim().to_owned()).collect()
+}
+
 fn spawn_intermission(
     commands: Commands,
     theme: Res<LavaTheme>,
     campaign: Res<Campaign>,
+    facts: Res<Facts>,
     intermission: Option<Res<Intermission>>,
 ) {
     let kind = intermission.map_or(Intermission::NextLevel, |i| *i);
-    let (heading, lines, prompt) = card_text(&campaign, kind);
+    let ending = ending_text(&facts, kind != Intermission::Retry);
+    let (heading, lines, prompt) = card_text(&campaign, kind, &ending);
     let heading_color = match kind {
         Intermission::NextLevel => Color::srgb(0.6, 1.0, 0.7),
         Intermission::Retry => Color::srgb(1.0, 0.45, 0.35),
@@ -477,6 +565,26 @@ mod tests {
             },
             ..Campaign::default()
         }
+    }
+
+    #[test]
+    fn the_card_tells_the_ending_the_stories_wrote() {
+        let mut facts = Facts::default();
+        assert!(ending_text(&facts, true).is_empty());
+        facts.set_text(keys::LEVEL_WON_TEXT, "She is safe.\n Coffee later. ");
+        facts.set_text(keys::LEVEL_LOST_TEXT, "Gone.");
+        let won = ending_text(&facts, true);
+        assert_eq!(won, ["She is safe.", "Coffee later."]);
+
+        let c = campaign(2);
+        let (_, lines, _) = card_text(&c, Intermission::NextLevel, &won);
+        assert_eq!(&lines[..3], ["She is safe.", "Coffee later.", ""]);
+
+        let lost = ending_text(&facts, false);
+        let (_, lines, _) = card_text(&c, Intermission::Retry, &lost);
+        assert_eq!(lines[1], "Gone.");
+        let (_, lines, _) = card_text(&c, Intermission::Retry, &[]);
+        assert!(lines[1].contains("fallen"), "the card's own words with none");
     }
 
     #[test]
@@ -595,7 +703,7 @@ mod tests {
                 level.map
             );
             if !map.stories.is_empty() {
-                let stories = turbofacts::persistence::load_stories(disk_path(&map.stories))
+                let stories = crate::facts::load_game_stories(disk_path(&map.stories))
                     .unwrap_or_else(|e| panic!("{}: {e}", map.stories));
                 assert!(!stories.is_empty(), "{}: no stories", map.stories);
             }

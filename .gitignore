@@ -8,3 +8,6 @@ assets/unitystuff/
 gis-raw/
 credentials.txt
 docs/gis-documentation
+
+# The campaign run saved between levels (src/campaign/memory.rs)
+campaign-save.ron

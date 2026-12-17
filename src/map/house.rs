@@ -577,12 +577,14 @@ mod tests {
                 y: 3,
                 def_path: "barrel.ron".into(),
                 rotation_steps: 0,
+                id: String::new(),
             },
             TilePlacement {
                 x: 2,
                 y: 3,
                 def_path: "barrel.ron".into(),
                 rotation_steps: 0,
+                id: String::new(),
             },
         ];
         let errors = bake_houses(&mut map, "wall.ron", |name| {

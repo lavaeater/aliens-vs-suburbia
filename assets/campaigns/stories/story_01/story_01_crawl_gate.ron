@@ -1,0 +1,15 @@
+// Shown on reaching the gate zone. The choice sets a Campaign.* fact, so level 2 knows.
+(
+    title: "Mrs Berg",
+    lines: [
+        "\"Is that you, dear? The gate is stuck, and my knees are not what they were.\"",
+        "Pulling the barricade down will take a moment, and it opens the yard to them too.",
+    ],
+    style: Typewriter,
+    speed: 45.0,
+    hint: "Up / down to choose, Fire to pick",
+    choices: [
+        (text: "Pull the barricade down", sets: "Campaign.BergSaved"),
+        (text: "Tell her to stay inside", sets: "Campaign.BergLeft"),
+    ],
+)

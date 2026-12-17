@@ -32,6 +32,7 @@ pub(super) struct BodyData {
     linear_damping: Option<&'static LinearDamping>,
     angular_damping: Option<&'static AngularDamping>,
     gravity: Option<&'static GravityScale>,
+    swept: Has<SweptCcd>,
 }
 
 fn parts<'a>(b: &'a BodyDataItem<'_, '_>, scale: Vec3) -> BodyParts<'a> {
@@ -50,6 +51,7 @@ fn parts<'a>(b: &'a BodyDataItem<'_, '_>, scale: Vec3) -> BodyParts<'a> {
         linear_damping: b.linear_damping.copied(),
         angular_damping: b.angular_damping.copied(),
         gravity: b.gravity.copied(),
+        swept: b.swept,
     }
 }
 

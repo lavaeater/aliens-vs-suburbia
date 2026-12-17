@@ -144,18 +144,111 @@ What you can hook into:
 
 | Kind | Names |
 |---|---|
-| Facts the game sets | `LevelStarted`, `LevelComplete`, `LevelFailed`, `EnemyKillCount`, `EnemyCount`, `CurrentWave`, `WaveCount`, `AllWavesDone`, `AliensEscaped`, `LivingPlayerCount`, `AllPlayersDead`, `Coins`, `ShotsFired`, `ShotsHit`, `CrawlShowing`, ... (`turbofacts/src/keys.rs`; the full list the validator trusts is `GAME_FACTS` in `src/validate/stories.rs`) |
+| Facts the game sets | `LevelStarted`, `LevelSeconds`, `LevelComplete`, `LevelFailed`, `EnemyKillCount`, `EnemyCount`, `CurrentWave`, `WaveCount`, `AllWavesDone`, `AliensEscaped`, `LivingPlayerCount`, `AllPlayersDead`, `Coins`, `ShotsFired`, `ShotsHit`, `CrawlShowing`, ... (`turbofacts/src/keys.rs`; the full list the validator trusts is `GAME_FACTS` in `src/validate/stories.rs`) |
 | Set by content | `ItemFound.<id>` (a `Key` item picked up), `CrawlFinished.<crawl id>` |
+| Zones (`[zones]`) | `Entered.<zone>` (a player has stood in it), `PlayersIn.<zone>`, `EnemiesIn.<zone>`, `NeighboursIn.<zone>` |
+| Named placements (`id:`) | `Destroyed.<id>` (dead, or removed) |
+| Kills per kind | `Killed.<def stem>` (`Killed.Brute`; the built-in alien is `Killed.Alien`) |
 | Infestation | `SpawnersTotal/Destroyed/Left`, `NeighboursTotal/Alive/Lost` |
 | Townsfolk (every level) | `TownsfolkTotal/Alive/Lost/Indoors` |
 | Effects the game acts on | `crawl:<id>`, `level_starting`, `level_complete`, `level_failed` |
+| Actions (`Act(..)`) | see *Story actions* below |
 
 **Objectives:** `init_facts` an `Objective.<name>` bool (false) per objective and set it
 true when it's done. The level is only won once every `Objective.*` is true
 (`ObjectivesDone`). **HUD objective line:** the `ObjectiveText` text fact. Change it with
-`SetFact` as the level goes on.
+`SetFact` as the level goes on. **The card between levels:** the `LevelWonText` and
+`LevelLostText` text facts say how the level ended (`\n` starts a new line); the card
+shows the one that fits over its own words. Set them as the story goes ("Mrs Berg is
+safe." once she is), or in `init_facts` for a default.
+
+**Either / not:** a story's criteria must all pass. `AnyOf([..])` passes when any one
+inside it does, `AllOf([..])` groups criteria inside an `AnyOf`, and `Not(..)` turns one
+round: `AnyOf([BoolIs(key: "Entered.square", expected: true), IntCmp(key:
+"LevelSeconds", op: Ge, value: 90)])`. They nest, and `--validate` checks the keys inside.
+
+**Firing:** a story fires once per level by default. `repeat: true` makes it fire again
+each time its rules pass anew: it re-arms once they stop passing, so a rule that stays
+true fires it once, not every frame ("every time a player goes down"). Comparisons (`op`)
+are `Lt`, `Gt`, `Eq`, `Le`, `Ge`, `Ne`. **Time:** `LevelSeconds` counts whole seconds of
+play since the level started (not the intro flight, the pause menu or modal crawls):
+`IntCmp(key: "LevelSeconds", op: Ge, value: 30)`.
+
+**Story actions:** a consequence can also be `Act(<action>)`, something the game does
+(`src/facts/actions.rs`, every argument checked by `--validate`):
+
+```ron
+consequences: [
+    Act(SpawnEnemies(def: "defs/Alien.ron", count: 4, at: Players)),
+    Act(Bark("Here they come!")),
+    Act(Music(Dread)),
+],
+```
+
+| Action | Does |
+|---|---|
+| `SpawnEnemies(def, count, at, hunt)` | enemies on top of the waves (`def` empty = the built-in alien, `count` 1, `at` Spawn); they must die for the level to clear. `hunt: true` sends them after people instead of the goal |
+| `DropItem(def, at)` | an Item def on the ground (`at` Players). Dropping a `Key` item makes its `ItemFound.<id>` reachable for the validator |
+| `DropLoot(table, at)` | a loot table rolled and spilled |
+| `GiveWeapon(def)`, `GiveAmmo(kind, rounds)` | to every living player, at their feet |
+| `GiveCoins(n)`, `Heal(hp)` | team wallet; every living player |
+| `NextWave` | the countdown to the next wave ends now (not a `wait:`) |
+| `Lighting(Night \| Dark \| Day)` | the sky |
+| `Music(Calm \| Tense \| Dread \| Bright \| Game)` | the band holds that mood; `Game` hands it back |
+| `Sting(Fanfare \| Alarm \| Chime)` | one musical hit on the beat |
+| `Shake(0-1)`, `Bark("line")` | screen shake; a line in the bark caption |
+| `Remove("<id>")` | the named placement goes (a barricade opens: its tile becomes walkable) |
+| `Win`, `Lose` | end the level on the spot |
+
+Places (`at`): `Spawn` (a random alien spawn point), `Goal`, `Players` (enemies 6-9 m
+away on open ground, things at arm's length), `Zone("<name>")` (a random open tile in
+it), `Named("<id>")` (beside that placement), `Tile(x, y)` (the level as played: on a
+level cut from a base map, counted from its region's corner, so use a zone there).
+
+**Zones and names** live in the level's `.map`: `[zones]` lines
+`zone: shed | at: 3, 4 | size: 5, 2` (on a level cut from a base map in base map tiles,
+like its markers), and an `| id: barricade` on a `[placements]` line. `--validate`
+checks that every zone, id and `Killed.<kind>` a story names exists. On a level cut
+from a base map the campaign editor draws them: tool **4** (drag a zone, drag inside
+one to move it, right click removes it, then type its name) and tool **5** (click a
+placement, type its id).
+
+**Waves that wait:** a `[waves]` line can end in `| wait: <bool fact>`; that wave's
+countdown doesn't run until the fact is true (`wait: ItemFound.generator`,
+`wait: CrawlFinished.level_02_crawl_intro`). The HUD says `Wave 2 / 4 waits`.
+
+**In the campaign editor:** the STORIES section under a selected level lists its
+stories; click one to open it, change its name, whether it repeats, its conditions and
+actions (`+ condition` / `+ action` offer what the level has: its zones, named
+placements, enemies, crawls and loot tables), step numbers with `<` `>`, type barks and
+texts. Ctrl+S saves with the level, Ctrl+Z undoes. Saving a changed story list rewrites
+the file and drops comments inside it (the ones at the top stay).
+
+**Debugging:** **F11** in a match shows every fact, every story (`[fired]` or `[wait]`,
+with each criterion of a waiting one marked `ok` / `no`) and the stories fired so far
+with the second they fired at.
 
 Facts are reset at the start of every match, so nothing leaks between levels or retries.
+What is planned next for stories (actions, zones, campaign memory, choices):
+`docs/story-engine.md`.
+
+A worked example of all of this is the `stories` campaign (`assets/campaigns/stories/`,
+`docs/story-engine.md`, The sample).
+
+### Campaign memory
+
+Facts are fresh on every level, except those named `Campaign.<something>`: a level that
+is won hands them on to the next (a lost one is retried from what it was given). Set
+`Campaign.DogSaved` in level 2 and wait on it in level 4. The run is saved to
+`campaign-save.ron` (project root) between levels, with the level reached and the coins;
+**Continue (level N)** on the menu picks it up, and winning the last level removes the
+save. Every level also has `CampaignLevel` (from 1) and `CampaignContinued` (true when
+the run came from the save). `--validate` accepts a `Campaign.*` fact if a story of any
+campaign sets it. A playtest from the campaign editor saves nothing.
+
+Typewriter crawls can end on a **choice** that sets a fact (`choices: [(text, sets)]`,
+`docs/crawls.md`), so the player decides what a later level remembers. Every pick also
+sets `Chose.<crawl id>` to the option's number (from 1), for stories in the same level.
 
 ### Crawls (scrolls and dialogue boxes)
 

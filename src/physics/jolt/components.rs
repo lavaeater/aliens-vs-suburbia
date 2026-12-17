@@ -440,6 +440,13 @@ pub struct AngularDamping(pub f32);
 #[reflect(Component)]
 pub struct GravityScale(pub f32);
 
+/// Continuous collision for a small, fast body (Avian's name): Jolt sweeps it along its path
+/// each step (`MotionQuality::LinearCast`), so it can't pass through a thin surface, the
+/// terrain's heightfield above all, between two steps. Read when the body is made.
+#[derive(Component, Reflect, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[reflect(Component)]
+pub struct SweptCcd;
+
 impl Default for GravityScale {
     fn default() -> Self {
         Self(1.0)

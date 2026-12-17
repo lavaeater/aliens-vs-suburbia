@@ -35,8 +35,10 @@ pub fn collision_handling_system(
                 continue;
             };
             ball.bounces += 1;
-            if ball.bounces >= ball.max_bounces {
-                commands.entity(ball_entity).despawn();
+            // Once: two contacts in one frame both counted past the limit and despawned the
+            // ball twice (found by the playtest sweep).
+            if ball.bounces == ball.max_bounces {
+                commands.entity(ball_entity).try_despawn();
             }
             (ball.bounces, ball.entity, ball.can_score)
         };

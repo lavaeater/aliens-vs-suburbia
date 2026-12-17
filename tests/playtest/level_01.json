@@ -1,0 +1,137 @@
+{
+  "name": "level_01",
+  "bot": {
+    "type": "chaos",
+    "seed": 42,
+    "raw_surface": {
+      "keys": [
+        "KeyW",
+        "KeyA",
+        "KeyS",
+        "KeyD",
+        "Space",
+        "KeyR",
+        "Tab",
+        "Digit1",
+        "Digit2",
+        "Digit3",
+        "Digit4",
+        "KeyG",
+        "KeyQ",
+        "KeyE",
+        "KeyF",
+        "KeyB",
+        "ArrowLeft",
+        "ArrowRight",
+        "Enter"
+      ],
+      "mouse_buttons": [
+        "Left",
+        "Right"
+      ]
+    }
+  },
+  "duration_s": 60.0,
+  "invariants": [
+    {
+      "name": "alien_count_never_negative",
+      "rule": "resource_check",
+      "resource": "AlienCounter",
+      "path": "count",
+      "check": "ge",
+      "value": 0
+    },
+    {
+      "name": "kills_never_negative",
+      "rule": "resource_check",
+      "resource": "LevelTracker",
+      "path": "aliens_killed",
+      "check": "ge",
+      "value": 0
+    },
+    {
+      "name": "spawns_never_overdrawn",
+      "rule": "resource_check",
+      "resource": "LevelTracker",
+      "path": "aliens_left_to_spawn",
+      "check": "ge",
+      "value": 0
+    },
+    {
+      "name": "nobody_under_the_world",
+      "rule": "forbidden_region",
+      "target_selector": {
+        "with_component_any": {
+          "names": [
+            "Alien",
+            "Player",
+            "Neighbour"
+          ]
+        }
+      },
+      "region": {
+        "center": [
+          0.0,
+          -5030.0,
+          0.0
+        ],
+        "half_extents": [
+          100000.0,
+          5000.0,
+          100000.0
+        ]
+      }
+    },
+    {
+      "name": "nobody_off_the_map_west",
+      "rule": "forbidden_region",
+      "target_selector": {
+        "with_component_any": {
+          "names": [
+            "Alien",
+            "Player",
+            "Neighbour"
+          ]
+        }
+      },
+      "region": {
+        "center": [
+          -5005.0,
+          0.0,
+          0.0
+        ],
+        "half_extents": [
+          5000.0,
+          100000.0,
+          100000.0
+        ]
+      }
+    },
+    {
+      "name": "nobody_off_the_map_north",
+      "rule": "forbidden_region",
+      "target_selector": {
+        "with_component_any": {
+          "names": [
+            "Alien",
+            "Player",
+            "Neighbour"
+          ]
+        }
+      },
+      "region": {
+        "center": [
+          0.0,
+          0.0,
+          -5005.0
+        ],
+        "half_extents": [
+          100000.0,
+          100000.0,
+          5000.0
+        ]
+      }
+    }
+  ],
+  "strict_warnings": true
+}

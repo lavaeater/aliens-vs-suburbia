@@ -8,7 +8,9 @@
 //! The mouse, by [`Tool`]: **Select** - click a region to select it, drag inside it to
 //! move it, drag its edges to resize it, Shift+drag (or drag on empty ground) to draw a
 //! new level. **Player / Spawn / Goal** - click inside the selected level to place one,
-//! drag a marker to move it, right click one to remove it.
+//! drag a marker to move it, right click one to remove it. **Zone** - drag to draw a zone
+//! (stories see `Entered.<zone>`, ...), drag inside one to move it, right click removes
+//! it. **Name** - click a placement to give it the id stories know it by.
 // Pixel buffers: indices come from their own sizes.
 #![allow(clippy::indexing_slicing)]
 
@@ -22,7 +24,7 @@ use bevy::window::PrimaryWindow;
 
 use super::analysis::Analysis;
 use super::doc::{CampaignDoc, spanning};
-use super::panel::{TextFocus, panel_px};
+use super::panel::{Field, TextFocus, panel_px};
 use crate::general::components::map_components::{
     ELEVATION_STEP, MapFile, MarkerKind, Region, RoadKind, RoadLine,
 };
@@ -40,7 +42,7 @@ pub struct CampaignCamera;
 #[derive(Component)]
 pub struct WorldSprite;
 
-/// A level's number and title, at its region's top-left corner.
+/// A level's number and title, at its region's top-left corner (or a zone's name).
 #[derive(Component)]
 pub struct RegionLabel;
 
@@ -52,6 +54,10 @@ pub enum Tool {
     Marker(MarkerKind),
     /// Place the catalog's def at this index.
     Place(usize),
+    /// Draw, move and remove the selected level's zones.
+    Zone,
+    /// Click a placement to name it.
+    Name,
 }
 
 /// Which way the place tool puts things, in eighths of a turn (R turns it).
@@ -64,6 +70,8 @@ impl Tool {
             Self::Select => "select",
             Self::Marker(kind) => kind.name(),
             Self::Place(_) => "place",
+            Self::Zone => "zone",
+            Self::Name => "name",
         }
     }
 }
@@ -98,6 +106,14 @@ pub enum Drag {
     Resize { edges: Edges, from: Region },
     /// Moving the selected level's marker on this tile.
     Marker((i32, i32)),
+    /// Drawing a new zone from this tile.
+    DrawZone((i32, i32)),
+    /// Moving zone `zone` of the selected level, grabbed at this tile, from where it was.
+    MoveZone {
+        zone: usize,
+        grab: (i32, i32),
+        from: Region,
+    },
 }
 
 /// The tile under the cursor, if the cursor is over the world (not the panel).
@@ -438,6 +454,18 @@ pub fn use_tool(
     turn: Res<PlaceTurn>,
 ) {
     let scale = cameras.single().map_or(1.0, projection_scale);
+    if let (Tool::Name, Some(i), Some((x, y))) = (*tool, doc.selected, hover.tile) {
+        if mouse.just_pressed(MouseButton::Left) {
+            focus.0 = doc
+                .placement_at(i, x, y)
+                .map(|p| Field::PlacementId(i, p));
+        }
+        return;
+    }
+    if let (Tool::Zone, Some(i)) = (*tool, doc.selected) {
+        zone_tool(&mouse, &keys, &hover, i, &mut doc, &mut drag, &mut focus);
+        return;
+    }
     if let (Tool::Place(def), Some(i), Some(tile)) = (*tool, doc.selected, hover.tile) {
         if mouse.just_pressed(MouseButton::Right) {
             doc.remove_placement(i, tile.0, tile.1);
@@ -473,9 +501,11 @@ pub fn use_tool(
                 }
                 Drag::None
             }
-            // With no level selected, the place tool selects like Select.
-            Tool::Select | Tool::Place(_) if shift => Drag::Draw(tile),
-            Tool::Select | Tool::Place(_) => {
+            // With no level selected, the place, zone and name tools select like Select.
+            Tool::Select | Tool::Place(_) | Tool::Zone | Tool::Name if shift => {
+                Drag::Draw(tile)
+            }
+            Tool::Select | Tool::Place(_) | Tool::Zone | Tool::Name => {
                 let selected = doc.selected.and_then(|i| doc.region_of(i).map(|r| (i, r)));
                 let edges =
                     selected.map(|(_, r)| edges_at(r, world, (6.0 * scale).max(TILE * 0.6)));
@@ -559,11 +589,72 @@ pub fn use_tool(
     }
 }
 
+/// The zone tool on level `i`: drag on open ground (or Shift+drag anywhere) draws a
+/// zone and puts its name up for typing, drag inside one moves it, right click removes it.
+fn zone_tool(
+    mouse: &ButtonInput<MouseButton>,
+    keys: &ButtonInput<KeyCode>,
+    hover: &Hover,
+    i: usize,
+    doc: &mut CampaignDoc,
+    drag: &mut Drag,
+    focus: &mut TextFocus,
+) {
+    let held = mouse.pressed(MouseButton::Left);
+    let Some(tile) = hover.tile else {
+        if !held {
+            end_drag(doc, drag);
+        }
+        return;
+    };
+    if mouse.just_pressed(MouseButton::Right)
+        && let Some(z) = doc.zone_at(i, tile.0, tile.1)
+    {
+        focus.0 = None;
+        doc.remove_zone(i, z);
+    }
+    if mouse.just_pressed(MouseButton::Left) {
+        focus.0 = None;
+        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+        let under = doc.zone_at(i, tile.0, tile.1).filter(|_| !shift);
+        *drag = match under.and_then(|z| doc.levels[i].map.zones.get(z).map(|zz| (z, zz.area))) {
+            Some((zone, from)) => {
+                doc.hold_history(true);
+                Drag::MoveZone {
+                    zone,
+                    grab: tile,
+                    from,
+                }
+            }
+            None => Drag::DrawZone(tile),
+        };
+    }
+    match *drag {
+        Drag::MoveZone { zone, grab, from } => {
+            let (dx, dy) = (tile.0 - grab.0, tile.1 - grab.1);
+            doc.set_zone_area(
+                i,
+                zone,
+                Region::new(from.x + dx, from.y + dy, from.width, from.height),
+            );
+        }
+        Drag::DrawZone(start) if !held => {
+            if let Some(z) = doc.add_zone(i, spanning(start, tile)) {
+                focus.0 = Some(Field::ZoneName(i, z));
+            }
+        }
+        _ => {}
+    }
+    if !held {
+        end_drag(doc, drag);
+    }
+}
+
 /// The button is up: a drag that edited becomes one undo step.
 fn end_drag(doc: &mut CampaignDoc, drag: &mut Drag) {
     if matches!(
         *drag,
-        Drag::Move { .. } | Drag::Resize { .. } | Drag::Marker(_)
+        Drag::Move { .. } | Drag::Resize { .. } | Drag::Marker(_) | Drag::MoveZone { .. }
     ) {
         doc.hold_history(false);
     }
@@ -577,6 +668,8 @@ const DRAWING: Color = Color::srgb(0.5, 1.0, 0.6);
 const HOVER: Color = Color::srgba(1.0, 1.0, 1.0, 0.6);
 const BAD: Color = Color::srgb(1.0, 0.15, 0.15);
 const PLACED: Color = Color::srgb(1.0, 0.6, 0.2);
+const ZONE: Color = Color::srgba(0.3, 1.0, 0.85, 0.8);
+const NAMED: Color = Color::srgb(1.0, 1.0, 1.0);
 
 fn kind_color(kind: Option<super::catalog::DefKind>) -> Color {
     use super::catalog::DefKind;
@@ -620,6 +713,19 @@ pub fn draw(
             let angle = f32::from(p.rotation_steps) * std::f32::consts::FRAC_PI_4;
             let tip = at + Vec2::new(angle.sin(), angle.cos()) * size * 0.6;
             gizmos.line_2d(at, tip, color);
+            if !p.id.is_empty() {
+                gizmos.circle_2d(at, size * 0.8, NAMED);
+            }
+        }
+        for zone in &level.map.zones {
+            let (centre, size) = region_rect(zone.area);
+            gizmos.rect_2d(Isometry2d::from_translation(centre), size, ZONE);
+            let inset = (2.0 * scale).min(TILE * 0.3);
+            gizmos.rect_2d(
+                Isometry2d::from_translation(centre),
+                (size - Vec2::splat(inset * 2.0)).max(Vec2::ONE),
+                ZONE.with_alpha(0.35),
+            );
         }
     }
     let (w, h) = doc.base_size();
@@ -706,15 +812,21 @@ pub fn draw(
         }
     }
 
-    if let (Drag::Draw(start), Some(tile)) = (*drag, hover.tile) {
+    if let (Drag::Draw(start) | Drag::DrawZone(start), Some(tile)) = (*drag, hover.tile) {
         let (centre, size) = region_rect(spanning(start, tile));
-        gizmos.rect_2d(Isometry2d::from_translation(centre), size, DRAWING);
+        let color = if matches!(*drag, Drag::DrawZone(_)) {
+            ZONE
+        } else {
+            DRAWING
+        };
+        gizmos.rect_2d(Isometry2d::from_translation(centre), size, color);
     }
     if let Some((x, y)) = hover.tile {
         let color = match *tool {
             Tool::Marker(kind) => marker_color(kind, 0),
             Tool::Place(_) => PLACED,
-            Tool::Select => HOVER,
+            Tool::Zone => ZONE,
+            Tool::Select | Tool::Name => HOVER,
         };
         gizmos.rect_2d(
             Isometry2d::from_translation(tile_to_world(x as f32 + 0.5, y as f32 + 0.5)),
@@ -758,6 +870,28 @@ pub fn draw_labels(
                 Anchor::BOTTOM_LEFT,
                 Transform::from_translation(tile_to_world(r.x as f32, r.y as f32).extend(5.0))
                     .with_scale(Vec3::splat(scale)),
+            ));
+        }
+        let named = doc.selected_level().into_iter().flat_map(|level| {
+            let zones = level.map.zones.iter().map(|z| {
+                let corner = tile_to_world(z.area.x as f32, (z.area.y + z.area.height) as f32);
+                (z.name.clone(), corner, ZONE.with_alpha(1.0), Anchor::BOTTOM_LEFT)
+            });
+            let ids = level.map.placements.iter().filter(|p| !p.id.is_empty()).map(|p| {
+                let at = tile_to_world(p.x as f32 + 0.5, p.y as f32 + 1.0);
+                (p.id.clone(), at, NAMED, Anchor::TOP_CENTER)
+            });
+            zones.chain(ids).collect::<Vec<_>>()
+        });
+        for (name, at, color, anchor) in named {
+            commands.spawn((
+                RegionLabel,
+                StateMarker,
+                Text2d::new(name),
+                TextFont::default().with_font_size(12.0),
+                TextColor(color),
+                anchor,
+                Transform::from_translation(at.extend(6.0)).with_scale(Vec3::splat(scale)),
             ));
         }
         return;

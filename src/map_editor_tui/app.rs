@@ -200,6 +200,7 @@ impl App {
             enemy_def: def.clone(),
             count,
             spawn_rate_per_minute: spawn_rate,
+            ..WaveDef::default()
         });
         self.wave_selected = self.map.waves.len() - 1;
         self.new_wave_scratch = (String::new(), String::new(), String::new());

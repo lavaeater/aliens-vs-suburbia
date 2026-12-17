@@ -30,6 +30,7 @@ impl Plugin for GorePlugin {
             .add_message::<EntityDied>()
             .add_message::<SpawnFire>()
             .add_message::<PlaySfx>()
+            .add_message::<crate::gore::barks::Say>()
             .init_resource::<GoreBudget>()
             .init_resource::<crate::gore::house_fire::Buildings>()
             .init_resource::<AtrocityMeter>()
@@ -70,6 +71,7 @@ impl Plugin for GorePlugin {
                     emit_combat_sfx,
                     play_sfx,
                     bark_on_events,
+                    crate::gore::barks::say_lines.after(bark_on_events),
                     tick_bark_caption,
                     apply_despair,
                     despair_heartbeat,

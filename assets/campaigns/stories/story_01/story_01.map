@@ -1,0 +1,44 @@
+# Sample level for the story engine (docs/story-engine.md): a zone, a named
+# placement removed by a story, a choice remembered by the campaign, kills per kind.
+[properties]
+name: Mrs Berg's Gate
+stories: campaigns/stories/story_01/story_01_story.ron
+escape_limit: 10
+coins: 60
+
+[tiles]
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+wgggggggggggwfgffgffwggggggggggggw
+wgggggggggggwgffgffgwggggggggggggw
+wgggggggggggwffgffgfwggggggggggggw
+wgggggggggggwfgffgffwgggggggggggge
+wgggggggggggwgffgffgwggggggggggggw
+wgggggggggggwwwwfwwwwggggggggggggw
+wggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggwwgggggggw
+wgggggggggggggggggggggggwwgggggggw
+xffpfffffffffffffffffffffffffffffw
+xffpfffffffffffffffffffffffffffffw
+wggggggggggggggggggggggggggggggggw
+wgggggggwggggggggggggggggggggggggw
+wgggggggwggggggggggggggggggwwwgggw
+wgggggggwgggggggggggggggggggggggge
+wggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggw
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+
+[placements]
+at: 16, 6 | def: defs/Barrier Fixed.ron | id: barricade
+at: 16, 3 | def: defs/people/old-lady.ron | rotation: 180 | id: mrs_berg
+at: 6, 7 | def: defs/Barrel.ron
+at: 22, 13 | def: defs/Barrel.ron
+
+[zones]
+zone: yard | at: 13, 1 | size: 7, 5
+zone: gate | at: 14, 7 | size: 5, 3
+
+[waves]
+count: 6 | rate: 20
+enemy: defs/Bunny.ron | count: 10 | rate: 40 | wait: Objective.berg
+count: 10 | rate: 25

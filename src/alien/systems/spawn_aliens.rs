@@ -50,6 +50,7 @@ pub fn alien_spawner_system(
                 enemy_def: enemy_def.clone(),
                 position: position.0,
                 hunts: false,
+                for_wave: true,
             });
         }
     }
@@ -75,6 +76,7 @@ fn spawn_from_def(
                 .file_stem()
                 .map_or_default(|s| s.to_string_lossy())
         )),
+        crate::facts::EnemyKind::of_def(path),
         Transform::from_translation(position),
         WorldAssetRoot(loaded.scene.clone()),
         // Same convention as players: unit root, the model scaled by its def.
@@ -131,7 +133,9 @@ pub fn spawn_aliens(
                 crate::infestation::make_hunter(&mut commands.entity(id), loaded);
             }
             game_tracking_mw.write(GameTrackingEvent::AlienSpawned);
-            if let Some(ref mut wm) = wave_manager {
+            if let Some(ref mut wm) = wave_manager
+                && spawn_alien.for_wave
+            {
                 wm.spawned_this_wave = wm.spawned_this_wave.saturating_add(1);
             }
             continue;
@@ -181,6 +185,7 @@ pub fn spawn_aliens(
                 Alien,
                 Faction::Alien,
                 LootDrop("alien".to_string()),
+                crate::facts::EnemyKind(crate::facts::EnemyKind::BUILT_IN.to_string()),
                 alien_transform,
                 WorldAssetRoot(game_assets.alien_scene.clone()),
                 // WindWakerShaderBuilder::default().build(),
@@ -197,7 +202,9 @@ pub fn spawn_aliens(
 
         game_tracking_mw.write(GameTrackingEvent::AlienSpawned);
 
-        if let Some(ref mut wm) = wave_manager {
+        if let Some(ref mut wm) = wave_manager
+            && spawn_alien.for_wave
+        {
             wm.spawned_this_wave = wm.spawned_this_wave.saturating_add(1);
         }
     }

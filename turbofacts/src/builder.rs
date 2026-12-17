@@ -6,40 +6,41 @@
 //!     .exclusive(true)
 //!     .rule("win", |r| {
 //!         r.is_true(keys::LEVEL_STARTED)
-//!          .is_true(keys::BOSS_IS_DEAD)
-//!          .is_true(keys::ALL_OBJECTIVES_TOUCHED);
+//!          .is_true(&keys::destroyed("queen"))
+//!          .is_true(&keys::entered("shed"));
 //!     })
 //!     .set_true(keys::LEVEL_COMPLETE)
 //!     .emit("level_complete")
 //!     .build();
 //! ```
 
-use super::consequence::Consequence;
+use super::consequence::{Consequence, NoAction};
 use super::criterion::{Criterion, NumOp};
 use super::fact_value::FactValue;
 use super::story::{Rule, Story};
 
-/// Entry point: start building a story with the given name.
-pub fn story(name: impl Into<String>) -> StoryBuilder {
+/// Entry point: start building a story with the given name. One without game actions;
+/// [`StoryBuilder::new`] builds one for any action type.
+pub fn story(name: impl Into<String>) -> StoryBuilder<NoAction> {
     StoryBuilder::new(name)
 }
 
-pub struct StoryBuilder {
+pub struct StoryBuilder<A = NoAction> {
     name: String,
     description: String,
     repeat: bool,
     exclusive: bool,
     rules: Vec<Rule>,
-    consequences: Vec<Consequence>,
+    consequences: Vec<Consequence<A>>,
     init_facts: Vec<(String, FactValue)>,
 }
 
-impl StoryBuilder {
+impl<A: Clone> StoryBuilder<A> {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
             description: String::new(),
-            repeat: true,
+            repeat: false,
             exclusive: false,
             rules: Vec::new(),
             consequences: Vec::new(),
@@ -150,7 +151,14 @@ impl StoryBuilder {
         self
     }
 
-    pub fn build(self) -> Story {
+    /// A game action (`Consequence::Act`).
+    #[must_use]
+    pub fn act(mut self, action: A) -> Self {
+        self.consequences.push(Consequence::Act(action));
+        self
+    }
+
+    pub fn build(self) -> Story<A> {
         let mut s = Story::new(self.name, self.rules, self.consequences);
         s.description = self.description;
         s.repeat = self.repeat;

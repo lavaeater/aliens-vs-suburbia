@@ -200,6 +200,11 @@ impl Plugin for StatefulMapPlugin {
                     .run_if(in_state(GameState::InGame)),
             )
             .add_systems(
+                Update,
+                crate::general::systems::out_of_world::despawn_fallen
+                    .run_if(in_state(GameState::InGame)),
+            )
+            .add_systems(
                 FixedUpdate,
                 (
                     crate::general::systems::ground_follow::adopt_walkers,

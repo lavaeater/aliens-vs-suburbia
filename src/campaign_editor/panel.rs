@@ -29,13 +29,13 @@ pub fn panel_px(ui_scale: &UiScale) -> f32 {
 }
 
 const PANEL_BG: Color = Color::srgba(0.04, 0.06, 0.08, 0.96);
-const HELP: Color = Color::srgba(0.6, 0.7, 0.75, 0.75);
-const HEADING: Color = Color::srgb(0.95, 0.8, 0.4);
-const LABEL: Color = Color::srgb(0.8, 0.85, 0.9);
-const VALUE: Color = Color::srgb(0.6, 0.85, 1.0);
-const BUTTON: Color = Color::srgb(0.88, 0.92, 0.95);
-const OK: Color = Color::srgb(0.45, 0.9, 0.5);
-const PROBLEM: Color = Color::srgb(1.0, 0.45, 0.4);
+pub(super) const HELP: Color = Color::srgba(0.6, 0.7, 0.75, 0.75);
+pub(super) const HEADING: Color = Color::srgb(0.95, 0.8, 0.4);
+pub(super) const LABEL: Color = Color::srgb(0.8, 0.85, 0.9);
+pub(super) const VALUE: Color = Color::srgb(0.6, 0.85, 1.0);
+pub(super) const BUTTON: Color = Color::srgb(0.88, 0.92, 0.95);
+pub(super) const OK: Color = Color::srgb(0.45, 0.9, 0.5);
+pub(super) const PROBLEM: Color = Color::srgb(1.0, 0.45, 0.4);
 
 /// A text the keyboard types into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +49,14 @@ pub enum Field {
     /// The intro crawl's title, and one of its lines.
     CrawlTitle(usize),
     CrawlLine(usize, usize),
+    /// A zone's name: level, zone.
+    ZoneName(usize, usize),
+    /// A placement's id: level, placement.
+    PlacementId(usize, usize),
+    /// A story's name: level, story.
+    StoryName(usize, usize),
+    /// The words of a story's consequence (a bark, a text): level, story, consequence.
+    StoryWords(usize, usize, usize),
 }
 
 /// The field being typed into, if any.
@@ -83,7 +91,7 @@ pub fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
             "Wheel/+-: zoom  RMB/MMB drag, arrows: pan",
             "Click: select  drag: move  edges: resize",
             "Shift+drag (or drag on empty ground): new level",
-            "1 player  2 spawn  3 goal  Esc: select tool",
+            "1 player  2 spawn  3 goal  4 zone  5 name  Esc: select tool",
             "S: suggest spawns  A: auto markers  F: frame",
             "PgUp/PgDn: order",
             "Del: remove level  Ctrl+S: save  Esc: leave",
@@ -103,7 +111,7 @@ pub fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
     ui.build();
 }
 
-fn text(parent: &mut ChildSpawnerCommands, s: impl Into<String>, size: f32, color: Color) {
+pub(super) fn text(parent: &mut ChildSpawnerCommands, s: impl Into<String>, size: f32, color: Color) {
     parent.spawn((
         Text::new(s.into()),
         TextFont::default().with_font_size(size),
@@ -111,7 +119,7 @@ fn text(parent: &mut ChildSpawnerCommands, s: impl Into<String>, size: f32, colo
     ));
 }
 
-fn heading(parent: &mut ChildSpawnerCommands, s: &str) {
+pub(super) fn heading(parent: &mut ChildSpawnerCommands, s: &str) {
     parent.spawn((
         Text::new(s),
         TextFont::default().with_font_size(12.0),
@@ -123,7 +131,7 @@ fn heading(parent: &mut ChildSpawnerCommands, s: &str) {
     ));
 }
 
-fn strip<'a>(parent: &'a mut ChildSpawnerCommands) -> EntityCommands<'a> {
+pub(super) fn strip<'a>(parent: &'a mut ChildSpawnerCommands) -> EntityCommands<'a> {
     parent.spawn(Node {
         display: Display::Flex,
         flex_direction: FlexDirection::Row,
@@ -136,7 +144,7 @@ fn strip<'a>(parent: &'a mut ChildSpawnerCommands) -> EntityCommands<'a> {
 }
 
 /// A field row: its label and its value, which takes the keyboard when clicked.
-fn field(
+pub(super) fn field(
     parent: &mut ChildSpawnerCommands,
     label: &str,
     value: &str,
@@ -161,7 +169,7 @@ fn field(
     });
 }
 
-fn button(
+pub(super) fn button(
     parent: &mut ChildSpawnerCommands,
     label: &str,
     selected: bool,
@@ -278,6 +286,7 @@ fn waves(
                 let next = map.waves.last().cloned().unwrap_or_default();
                 map.waves.push(WaveDef {
                     count: next.count.saturating_add(4),
+                    wait_for: String::new(),
                     ..next
                 });
             });
@@ -414,6 +423,7 @@ fn loot(
 /// What the panel shows; it rebuilds when this changes.
 #[derive(PartialEq, Default)]
 pub struct PanelKey {
+    stories: super::story_panel::StoryPanel,
     revision: u64,
     analysis: Analysis,
     tool: Option<Tool>,
@@ -433,12 +443,14 @@ pub fn rebuild_panel(
     catalog: Res<super::catalog::Catalog>,
     turn: Res<super::view::PlaceTurn>,
     body: Query<Entity, With<PanelBody>>,
+    story_panel: Res<super::story_panel::StoryPanel>,
     mut key: Local<PanelKey>,
 ) {
     let Ok(body) = body.single() else {
         return;
     };
     let now = PanelKey {
+        stories: *story_panel,
         revision: doc.revision,
         analysis: analysis.clone(),
         tool: Some(*tool),
@@ -601,6 +613,8 @@ pub fn rebuild_panel(
                     ("1 Player", Tool::Marker(MarkerKind::Player)),
                     ("2 Spawn", Tool::Marker(MarkerKind::Spawn)),
                     ("3 Goal", Tool::Marker(MarkerKind::Goal)),
+                    ("4 Zone", Tool::Zone),
+                    ("5 Name", Tool::Name),
                 ] {
                     button(line, label, tool == t, move |_, tool, _| *tool = t);
                 }
@@ -748,6 +762,8 @@ pub fn rebuild_panel(
                 });
             }
 
+            names(p, i, level, &doc.name_clashes(i), focus);
+
             heading(p, "STORY");
             if level.map.stories.is_empty() {
                 strip(p).with_children(|line| {
@@ -765,6 +781,14 @@ pub fn rebuild_panel(
             } else {
                 text(p, level.map.stories.clone(), 10.0, HELP);
                 story(p, i, level.intro.as_ref(), focus);
+                super::story_panel::stories(
+                    p,
+                    i,
+                    level,
+                    &super::story_panel::level_choices(level, &catalog),
+                    *story_panel,
+                    focus,
+                );
             }
         }
 
@@ -815,6 +839,21 @@ fn field_value(doc: &CampaignDoc, field: Field) -> String {
         Field::Tagline(i) => doc.file.levels.get(i).map(|l| l.tagline.clone()),
         Field::VictoryTitle => Some(doc.file.victory_title.clone()),
         Field::Name(i) => doc.levels.get(i).map(|l| l.map.name.clone()),
+        Field::ZoneName(i, z) => doc
+            .levels
+            .get(i)
+            .and_then(|l| l.map.zones.get(z))
+            .map(|z| z.name.clone()),
+        Field::PlacementId(i, p) => doc
+            .levels
+            .get(i)
+            .and_then(|l| l.map.placements.get(p))
+            .map(|p| p.id.clone()),
+        Field::StoryName(i, k) => super::story_panel::story_of(doc, i, k).map(|s| s.name.clone()),
+        Field::StoryWords(i, k, c) => super::story_panel::story_of(doc, i, k)
+            .and_then(|s| s.consequences.get(c))
+            .and_then(super::story_edit::words)
+            .map(str::to_owned),
     }
     .unwrap_or_default()
 }
@@ -825,7 +864,23 @@ fn set_field(doc: &mut CampaignDoc, field: Field, value: String) {
         Field::Tagline(i) => doc.set_tagline(i, value),
         Field::VictoryTitle => doc.set_victory_title(value),
         Field::Name(i) => doc.edit_map(i, |map| map.name = value),
-        Field::Objective(i) => doc.edit_intro(i, |x| x.objective = Some(value)),
+        Field::ZoneName(i, z) => doc.rename_zone(i, z, &value),
+        Field::PlacementId(i, p) => doc.set_placement_id(i, p, &value),
+        Field::StoryName(i, k) => doc.edit_intro(i, |x| {
+            x.edit_stories(|list| {
+                if let Some(s) = list.0.get_mut(k) {
+                    s.name = value;
+                }
+            });
+        }),
+        Field::StoryWords(i, k, c) => doc.edit_intro(i, |x| {
+            x.edit_stories(|list| {
+                if let Some(c) = list.0.get_mut(k).and_then(|s| s.consequences.get_mut(c)) {
+                    super::story_edit::set_words(c, value);
+                }
+            });
+        }),
+        Field::Objective(i) => doc.edit_intro(i, |x| x.set_objective(value)),
         Field::CrawlTitle(i) => doc.edit_intro(i, |x| {
             if let Some(c) = x.crawl.as_mut() {
                 c.title = value;
@@ -836,6 +891,68 @@ fn set_field(doc: &mut CampaignDoc, field: Field, value: String) {
                 *line = value;
             }
         }),
+    }
+}
+
+/// The level's zones and named placements, what its stories can point at.
+fn names(
+    parent: &mut ChildSpawnerCommands,
+    index: usize,
+    level: &super::doc::LevelDoc,
+    clashes: &[String],
+    focus: TextFocus,
+) {
+    heading(parent, "ZONES (4: drag to draw, right click removes)");
+    if level.map.zones.is_empty() {
+        text(
+            parent,
+            "None. A zone gives stories Entered.<zone>, PlayersIn.<zone>, ...",
+            10.0,
+            HELP,
+        );
+    }
+    for (z, zone) in level.map.zones.iter().enumerate() {
+        let a = zone.area;
+        field(
+            parent,
+            &format!("{} x {} at {}, {}", a.width, a.height, a.x, a.y),
+            &zone.name,
+            Field::ZoneName(index, z),
+            focus,
+        );
+        strip(parent).with_children(|line| {
+            button(line, "Remove", false, move |doc, _, _| doc.remove_zone(index, z));
+        });
+    }
+    heading(parent, "NAMED THINGS (5: click a placement)");
+    let mut any = false;
+    for (n, p) in level.map.placements.iter().enumerate() {
+        let typing = focus.0 == Some(Field::PlacementId(index, n));
+        if p.id.is_empty() && !typing {
+            continue;
+        }
+        any = true;
+        let stem = std::path::Path::new(&p.def_path)
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        field(
+            parent,
+            &format!("{stem} at {}, {}", p.x, p.y),
+            &p.id,
+            Field::PlacementId(index, n),
+            focus,
+        );
+    }
+    if !any {
+        text(
+            parent,
+            "None. An id gives stories Destroyed.<id>, Remove(\"<id>\"), at: Named(..).",
+            10.0,
+            HELP,
+        );
+    }
+    for clash in clashes {
+        text(parent, clash.clone(), 11.0, PROBLEM);
     }
 }
 
@@ -968,6 +1085,8 @@ pub fn handle_keys(
             KeyCode::Digit1 => *tool = Tool::Marker(MarkerKind::Player),
             KeyCode::Digit2 => *tool = Tool::Marker(MarkerKind::Spawn),
             KeyCode::Digit3 => *tool = Tool::Marker(MarkerKind::Goal),
+            KeyCode::Digit4 => *tool = Tool::Zone,
+            KeyCode::Digit5 => *tool = Tool::Name,
             KeyCode::KeyR => turn.0 = (turn.0 + 1) % 8,
             KeyCode::KeyA if !ctrl => {
                 if let Some(i) = selected {
