@@ -1,6 +1,6 @@
-// The Wash look (`src/retro/wash.rs`): two tones of the model's own colour, lit and
-// shadow, shade told by horizontal hatch lines instead of a dither, and a few watercolour
-// touches (blotchy pigment, darker turned-away edges, paper grain, a lifted lit tone).
+// The Wash look (`src/retro/wash.rs`): flat material colours in two lit/shadow tones,
+// irregular broken hatch strokes, and restrained watercolour touches (blotchy pigment,
+// darker turned-away edges, paper grain, a lifted lit tone).
 
 import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
@@ -41,7 +41,12 @@ struct WashParams {
     _pad: f32,
 };
 
+struct WashAlbedo {
+    flat_albedo: vec4<f32>,
+};
+
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wash: WashParams;
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var<uniform> albedo: WashAlbedo;
 
 const PAPER: vec3<f32> = vec3<f32>(0.93, 0.89, 0.8);
 
@@ -106,7 +111,7 @@ fn fragment(
     let up = view.world_from_view[1].xyz;
 
     // The pigment: the model's colour, a little less chroma, laid on unevenly.
-    var pigment = texture.rgb;
+    var pigment = albedo.flat_albedo.rgb;
     let grey = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
     pigment = mix(vec3<f32>(grey), pigment, wash.colour);
     let blot = blotches(vec2<f32>(dot(world, right), dot(world, up)) / wash.bleed_size) - 0.5;
@@ -126,10 +131,11 @@ fn fragment(
     let light_tone = mix(pigment * hue, PAPER, wash.lift);
     let tone = mix(shadow_tone, light_tone, lit);
 
-    // Hatching: horizontal on screen, spaced in metres, wavering a little.
+    // Hatching: short, hand-like strokes with stable irregular gaps and edges.
     let across = dot(world, right) / wash.spacing;
     var d = dot(world, up) / wash.spacing;
-    d = d + wash.wobble * (noise(vec2<f32>(across * 0.15, floor(d) * 7.0)) - 0.5);
+    let row = floor(d);
+    d = d + wash.wobble * 0.6 * (noise(vec2<f32>(across * 0.12, row * 0.37)) - 0.5);
     let darkness = clamp(1.0 - level / wash.split, 0.0, 1.0);
     let in_shadow = wash.cover * mix(0.2, 1.0, darkness);
     var on_lit = 0.0;
@@ -138,9 +144,19 @@ fn fragment(
         on_lit = wash.cover * 0.2 * (1.0 - past);
     }
     let cover = mix(in_shadow, on_lit, lit);
+    let row_id = floor(d);
+    let segment = floor(across / 6.0);
+    let segment_pos = fract(across / 6.0);
+    let seed = vec2<f32>(row_id, segment);
+    let start = 0.08 + hash(seed + 13.7) * 0.22;
+    let end = 0.68 + hash(seed + 29.1) * 0.26;
+    let ends = smoothstep(start, start + 0.06, segment_pos)
+        * (1.0 - smoothstep(end - 0.06, end, segment_pos));
     let t = abs(fract(d + 0.5) - 0.5) * 2.0;
     let w = max(fwidth(d) * 2.0, 0.001);
-    let line = 1.0 - smoothstep(cover - w, cover + w, t);
+    let roughness = noise(vec2<f32>(across * 0.7, row_id * 3.1));
+    let stroke_width = cover * mix(0.72, 1.25, roughness);
+    let line = (1.0 - smoothstep(stroke_width - w, stroke_width + w, t)) * ends;
     let line_tone = mix(shadow_tone * wash.line_shade, shadow_tone, lit);
     var colour = mix(tone, line_tone, line * step(0.001, cover));
 

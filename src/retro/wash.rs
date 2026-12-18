@@ -1,11 +1,10 @@
 //! The Wash look: flat ink-and-watercolour, full resolution, no canvas.
 //!
-//! Every mesh is drawn in two tones of its own colour, lit and shadow, with no highlights
-//! (no specular, no gradient). Shade below the split is told by horizontal lines a few
-//! shades darker instead of a dither: thin just past the split, thicker the less light
-//! there is, and a few faint ones on the lit side of the split as the soft edge. The lines
-//! are spaced in metres and laid along the camera's up axis, so they are horizontal on
-//! screen and stay on the world as the camera pans.
+//! Every mesh uses its material's flat glTF base colour; base-colour texture RGB is ignored
+//! while texture alpha is kept for cutouts. Surfaces are drawn in two tones, lit and shadow,
+//! with no highlights (no specular, no gradient). Shade below the split is marked by broken,
+//! gently warped strokes instead of a dither. Their uneven ends and widths stay stable as
+//! the camera moves, so the marks feel drawn without crawling across the surface.
 //!
 //! The watercolour is in small touches: pigment that pools in blotches (`bleed`), darker
 //! where a surface turns away (`edge`), paper grain fixed to the screen (`paper`), the lit
@@ -106,21 +105,21 @@ impl Default for WashLook {
     fn default() -> Self {
         Self {
             shadow: 0.55,
-            shadow_cool: 0.4,
+            shadow_cool: 0.25,
             split: 0.2,
-            soft: 0.6,
-            spacing: 0.12,
-            cover: 0.45,
-            line_shade: 0.7,
-            wobble: 0.25,
+            soft: 0.35,
+            spacing: 0.18,
+            cover: 0.22,
+            line_shade: 0.82,
+            wobble: 0.55,
             deep_at: 0.03,
             deep: 0.65,
-            bleed: 0.12,
-            bleed_size: 1.5,
-            edge: 0.25,
-            paper: 0.08,
-            lift: 0.15,
-            colour: 0.85,
+            bleed: 0.06,
+            bleed_size: 2.0,
+            edge: 0.15,
+            paper: 0.035,
+            lift: 0.12,
+            colour: 0.9,
             lamp_hue: 0.4,
             ink: InkColour::Sepia,
             flat_grass: true,
@@ -186,6 +185,9 @@ pub struct WashParams {
 pub struct WashShader {
     #[uniform(100)]
     pub params: WashParams,
+    /// The material's authored base colour; its texture contributes alpha only.
+    #[uniform(101)]
+    pub flat_albedo: Vec4,
 }
 
 impl MaterialExtension for WashShader {
