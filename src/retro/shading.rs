@@ -166,7 +166,6 @@ fn follow_base_edits(
                 }
                 if let Some(mut m) = shaded.wash.get(&id).and_then(|h| wash.get_mut(h)) {
                     m.base = base.clone();
-                    m.extension.flat_albedo = LinearRgba::from(base.base_color).to_vec4();
                 }
             }
             AssetEvent::Removed { id } | AssetEvent::Unused { id } => {
@@ -295,7 +294,6 @@ fn apply_shading(
                         base: material.clone(),
                         extension: WashShader {
                             params: wash_look.params(),
-                            flat_albedo: LinearRgba::from(material.base_color).to_vec4(),
                         },
                     });
                     shaded.wash.insert(base.id(), h.clone());

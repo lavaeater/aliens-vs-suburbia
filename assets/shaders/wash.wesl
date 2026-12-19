@@ -41,12 +41,7 @@ struct WashParams {
     _pad: f32,
 };
 
-struct WashAlbedo {
-    flat_albedo: vec4<f32>,
-};
-
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> wash: WashParams;
-@group(constants::MATERIAL_BIND_GROUP) @binding(101) var<uniform> albedo: WashAlbedo;
 
 const PAPER: vec3<f32> = vec3<f32>(0.93, 0.89, 0.8);
 
@@ -110,12 +105,10 @@ fn fragment(
     let right = view.world_from_view[0].xyz;
     let up = view.world_from_view[1].xyz;
 
-    // The pigment: the model's colour, a little less chroma, laid on unevenly.
-    var pigment = albedo.flat_albedo.rgb;
-@if(VERTEX_COLORS) {
-    // Procedural map meshes carry their authored terrain/wall colours here.
-    pigment *= in.color.rgb;
-}
+    // The pigment: authored texture colour (or vertex/material colour on procedural meshes).
+    // Keep broad color regions such as skin, gloves, and equipment; the Wash tones replace
+    // the texture's baked lighting while the restrained pigment variation remains.
+    var pigment = texture.rgb;
     let grey = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
     pigment = mix(vec3<f32>(grey), pigment, wash.colour);
     let blot = blotches(vec2<f32>(dot(world, right), dot(world, up)) / wash.bleed_size) - 0.5;

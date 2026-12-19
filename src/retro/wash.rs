@@ -1,10 +1,11 @@
 //! The Wash look: flat ink-and-watercolour, full resolution, no canvas.
 //!
-//! Every mesh uses its material's flat glTF base colour; base-colour texture RGB is ignored
-//! while texture alpha is kept for cutouts. Surfaces are drawn in two tones, lit and shadow,
-//! with no highlights (no specular, no gradient). Shade below the split is marked by broken,
-//! gently warped strokes instead of a dither. Their uneven ends and widths stay stable as
-//! the camera moves, so the marks feel drawn without crawling across the surface.
+//! Every mesh keeps its base-colour texture as pigment (or authored vertex/material colours
+//! on procedural meshes), including texture alpha for cutouts. The Wash tones replace baked
+//! lighting. Surfaces are drawn in two tones, lit and shadow, with no highlights (no specular,
+//! no gradient). Shade below the split is marked by broken, gently warped strokes instead of
+//! a dither. Their uneven ends and widths stay stable as the camera moves, so the marks feel
+//! drawn without crawling across the surface.
 //!
 //! The watercolour is in small touches: pigment that pools in blotches (`bleed`), darker
 //! where a surface turns away (`edge`), paper grain fixed to the screen (`paper`), the lit
@@ -185,9 +186,6 @@ pub struct WashParams {
 pub struct WashShader {
     #[uniform(100)]
     pub params: WashParams,
-    /// The material's authored base colour; its texture contributes alpha only.
-    #[uniform(101)]
-    pub flat_albedo: Vec4,
 }
 
 impl MaterialExtension for WashShader {
