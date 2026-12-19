@@ -309,7 +309,7 @@ mod tests {
         assert!(toon.shown_in(LookMode::ToonRetro) && retro.shown_in(LookMode::ToonRetro));
         assert!(!toon.shown_in(LookMode::Retro) && !psx.shown_in(LookMode::Toon));
         assert!(psx.shown_in(LookMode::Psx) && !retro.shown_in(LookMode::Psx));
-        let wash = Row::Wash(WashSetting::Cover);
+        let wash = Row::Wash(WashSetting::Ink);
         let outline = Row::Scene(SceneSetting::Outline);
         assert!(wash.shown_in(LookMode::Wash) && !wash.shown_in(LookMode::Toon));
         assert!(outline.shown_in(LookMode::Wash) && outline.shown_in(LookMode::Toon));

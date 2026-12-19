@@ -4,6 +4,9 @@
 name: playtest
 
 on:
+  pull_request:
+    branches: [main]
+  push:
   schedule:
     - cron: "17 2 * * *"
   workflow_dispatch:
@@ -12,6 +15,9 @@ jobs:
   playtest:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v4
       # The submodules are written as SSH URLs; fetch them over HTTPS. A private one needs
@@ -61,3 +67,5 @@ jobs:
         uses: mikepenz/action-junit-report@v5
         with:
           report_paths: target/playtest/*.junit.xml
+          # Fork PR tokens are read-only; still annotate their logs without creating a check.
+          annotate_only: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}

@@ -28,6 +28,8 @@ const MEDIA: &[&str] = &[
 
 /// The settings files at the project root, copied so the run's changes stay in the run.
 const SETTINGS: &[&str] = &[
+    "campaign-save.ron",
+    "editor-prefs.ron",
     "game-settings.ron",
     "player-settings.ron",
     "input-bindings.ron",

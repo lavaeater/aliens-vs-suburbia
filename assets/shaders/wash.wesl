@@ -1,6 +1,6 @@
-// The Wash look (`src/retro/wash.rs`): two tones of the model's own colour, lit and
-// shadow, shade told by horizontal hatch lines instead of a dither, and a few watercolour
-// touches (blotchy pigment, darker turned-away edges, paper grain, a lifted lit tone).
+// The Wash look (`src/retro/wash.rs`): material colours in two lit/shadow tones and
+// restrained watercolour touches (blotchy pigment, darker turned-away edges, paper grain,
+// a lifted lit tone).
 
 import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
@@ -24,11 +24,6 @@ import bevy_pbr::render::{
 struct WashParams {
     shadow: vec4<f32>,
     split: f32,
-    soft: f32,
-    spacing: f32,
-    cover: f32,
-    line_shade: f32,
-    wobble: f32,
     deep_at: f32,
     deep: f32,
     bleed: f32,
@@ -105,7 +100,9 @@ fn fragment(
     let right = view.world_from_view[0].xyz;
     let up = view.world_from_view[1].xyz;
 
-    // The pigment: the model's colour, a little less chroma, laid on unevenly.
+    // The pigment: authored texture colour (or vertex/material colour on procedural meshes).
+    // Keep broad color regions such as skin, gloves, and equipment; the Wash tones replace
+    // the texture's baked lighting while the restrained pigment variation remains.
     var pigment = texture.rgb;
     let grey = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
     pigment = mix(vec3<f32>(grey), pigment, wash.colour);
@@ -126,23 +123,7 @@ fn fragment(
     let light_tone = mix(pigment * hue, PAPER, wash.lift);
     let tone = mix(shadow_tone, light_tone, lit);
 
-    // Hatching: horizontal on screen, spaced in metres, wavering a little.
-    let across = dot(world, right) / wash.spacing;
-    var d = dot(world, up) / wash.spacing;
-    d = d + wash.wobble * (noise(vec2<f32>(across * 0.15, floor(d) * 7.0)) - 0.5);
-    let darkness = clamp(1.0 - level / wash.split, 0.0, 1.0);
-    let in_shadow = wash.cover * mix(0.2, 1.0, darkness);
-    var on_lit = 0.0;
-    if wash.soft > 0.0 {
-        let past = clamp((level - wash.split) / (wash.split * wash.soft), 0.0, 1.0);
-        on_lit = wash.cover * 0.2 * (1.0 - past);
-    }
-    let cover = mix(in_shadow, on_lit, lit);
-    let t = abs(fract(d + 0.5) - 0.5) * 2.0;
-    let w = max(fwidth(d) * 2.0, 0.001);
-    let line = 1.0 - smoothstep(cover - w, cover + w, t);
-    let line_tone = mix(shadow_tone * wash.line_shade, shadow_tone, lit);
-    var colour = mix(tone, line_tone, line * step(0.001, cover));
+    var colour = tone;
 
     // Paper grain, fixed to the screen like the sheet under the paint; the shadows,
     // where the pigment settles into it, take more.

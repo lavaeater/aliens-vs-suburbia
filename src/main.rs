@@ -270,7 +270,7 @@ fn print_help() {
         "  cargo run -- --fog <off|haze|thick>        Start with this much fog (Ctrl+O cycles it)"
     );
     println!(
-        "  cargo run -- --look <plain|retro|toon|toon-retro|psx>  This look for the run (F12 / Ctrl+K switch)"
+        "  cargo run -- --look <plain|retro|toon|pixel-toon|psx|wash>  This look for the run (F12 / Ctrl+K switch; toon-retro is an alias)"
     );
     println!("  cargo run -- --psx                         Same as --look psx");
     println!(

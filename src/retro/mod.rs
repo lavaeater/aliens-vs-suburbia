@@ -9,7 +9,7 @@
 //! camera's texel so it stays on the world too.
 //!
 //! The canvas is one part of the game's look ([`LookMode`], `mode.rs`): Plain, Retro, Toon,
-//! Toon + retro, PSX. The modes that shade the scene themselves swap the meshes' materials
+//! Pixel Toon, PSX. The modes that shade the scene themselves swap the meshes' materials
 //! (`shading.rs`); PSX also draws through this canvas, as a plain low-res upscale.
 //!
 //! **F12** opens the settings panel (`panel.rs`, rows in `rows.rs`): the mode, then the
