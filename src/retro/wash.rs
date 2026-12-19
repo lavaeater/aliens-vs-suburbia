@@ -3,9 +3,7 @@
 //! Every mesh keeps its base-colour texture as pigment (or authored vertex/material colours
 //! on procedural meshes), including texture alpha for cutouts. The Wash tones replace baked
 //! lighting. Surfaces are drawn in two tones, lit and shadow, with no highlights (no specular,
-//! no gradient). Shade below the split is marked by broken, gently warped strokes instead of
-//! a dither. Their uneven ends and widths stay stable as the camera moves, so the marks feel
-//! drawn without crawling across the surface.
+//! no gradient) or hatch marks.
 //!
 //! The watercolour is in small touches: pigment that pools in blotches (`bleed`), darker
 //! where a surface turns away (`edge`), paper grain fixed to the screen (`paper`), the lit
@@ -68,16 +66,6 @@ pub struct WashLook {
     pub shadow_cool: f32,
     /// The light level that splits lit from shadow.
     pub split: f32,
-    /// How far above the split faint lines still reach, as a share of it; 0 a hard edge.
-    pub soft: f32,
-    /// Metres between two hatch lines.
-    pub spacing: f32,
-    /// Share of each spacing that is line where there is no light at all; 0 no lines.
-    pub cover: f32,
-    /// Brightness of a line against the shadow tone.
-    pub line_shade: f32,
-    /// How far the lines waver, in spacings.
-    pub wobble: f32,
     /// Below this light level the shadow tone itself goes a step darker (night); 0 off.
     pub deep_at: f32,
     /// Brightness of that darker step against the shadow tone.
@@ -108,11 +96,6 @@ impl Default for WashLook {
             shadow: 0.55,
             shadow_cool: 0.25,
             split: 0.2,
-            soft: 0.35,
-            spacing: 0.18,
-            cover: 0.22,
-            line_shade: 0.82,
-            wobble: 0.55,
             deep_at: 0.03,
             deep: 0.65,
             bleed: 0.06,
@@ -140,11 +123,6 @@ impl WashLook {
         WashParams {
             shadow: self.shadow_tint(),
             split: self.split.max(0.001),
-            soft: self.soft,
-            spacing: self.spacing.max(0.01),
-            cover: self.cover,
-            line_shade: self.line_shade,
-            wobble: self.wobble,
             deep_at: self.deep_at,
             deep: self.deep,
             bleed: self.bleed,
@@ -164,11 +142,6 @@ impl WashLook {
 pub struct WashParams {
     pub shadow: Vec4,
     pub split: f32,
-    pub soft: f32,
-    pub spacing: f32,
-    pub cover: f32,
-    pub line_shade: f32,
-    pub wobble: f32,
     pub deep_at: f32,
     pub deep: f32,
     pub bleed: f32,
@@ -203,11 +176,6 @@ pub enum WashSetting {
     Shadow,
     ShadowCool,
     Split,
-    Soft,
-    Spacing,
-    Cover,
-    LineShade,
-    Wobble,
     DeepAt,
     Deep,
     Bleed,
@@ -221,15 +189,10 @@ pub enum WashSetting {
 }
 
 impl WashSetting {
-    pub const ALL: [WashSetting; 18] = [
+    pub const ALL: [WashSetting; 13] = [
         WashSetting::Shadow,
         WashSetting::ShadowCool,
         WashSetting::Split,
-        WashSetting::Soft,
-        WashSetting::Spacing,
-        WashSetting::Cover,
-        WashSetting::LineShade,
-        WashSetting::Wobble,
         WashSetting::DeepAt,
         WashSetting::Deep,
         WashSetting::Bleed,
@@ -247,11 +210,6 @@ impl WashSetting {
             WashSetting::Shadow => "Shadow",
             WashSetting::ShadowCool => "Cool",
             WashSetting::Split => "Split",
-            WashSetting::Soft => "Soft edge",
-            WashSetting::Spacing => "Lines",
-            WashSetting::Cover => "Line cover",
-            WashSetting::LineShade => "Line shade",
-            WashSetting::Wobble => "Wobble",
             WashSetting::DeepAt => "Night at",
             WashSetting::Deep => "Night",
             WashSetting::Bleed => "Bleed",
@@ -270,11 +228,6 @@ impl WashSetting {
             WashSetting::Shadow => w.shadow = nudge(w.shadow, 0.05, dir, 0.0, 1.0),
             WashSetting::ShadowCool => w.shadow_cool = nudge(w.shadow_cool, 0.1, dir, 0.0, 1.0),
             WashSetting::Split => w.split = nudge(w.split, 0.02, dir, 0.02, 2.0),
-            WashSetting::Soft => w.soft = nudge(w.soft, 0.1, dir, 0.0, 3.0),
-            WashSetting::Spacing => w.spacing = nudge(w.spacing, 0.02, dir, 0.04, 0.5),
-            WashSetting::Cover => w.cover = nudge(w.cover, 0.05, dir, 0.0, 0.9),
-            WashSetting::LineShade => w.line_shade = nudge(w.line_shade, 0.05, dir, 0.0, 1.0),
-            WashSetting::Wobble => w.wobble = nudge(w.wobble, 0.05, dir, 0.0, 1.0),
             WashSetting::DeepAt => w.deep_at = nudge(w.deep_at, 0.01, dir, 0.0, 0.5),
             WashSetting::Deep => w.deep = nudge(w.deep, 0.05, dir, 0.0, 1.0),
             WashSetting::Bleed => w.bleed = nudge(w.bleed, 0.02, dir, 0.0, 0.5),
@@ -296,11 +249,6 @@ impl WashSetting {
             WashSetting::Shadow => format!("{:.2}", w.shadow),
             WashSetting::ShadowCool => off_or(w.shadow_cool, format!("{:.1}", w.shadow_cool)),
             WashSetting::Split => format!("{:.2}", w.split),
-            WashSetting::Soft => off_or(w.soft, format!("{:.1}", w.soft)),
-            WashSetting::Spacing => format!("{:.0} cm", w.spacing * 100.0),
-            WashSetting::Cover => off_or(w.cover, format!("{:.2}", w.cover)),
-            WashSetting::LineShade => format!("{:.2}", w.line_shade),
-            WashSetting::Wobble => off_or(w.wobble, format!("{:.2}", w.wobble)),
             WashSetting::DeepAt => off_or(w.deep_at, format!("{:.2}", w.deep_at)),
             WashSetting::Deep => format!("{:.2}", w.deep),
             WashSetting::Bleed => off_or(w.bleed, format!("{:.2}", w.bleed)),
@@ -323,13 +271,9 @@ mod tests {
     fn wash_steps_stay_in_range() {
         let mut w = WashLook::default();
         for _ in 0..60 {
-            WashSetting::Cover.step(&mut w, 1);
-            WashSetting::Spacing.step(&mut w, -1);
-            WashSetting::Soft.step(&mut w, -1);
+            WashSetting::Shadow.step(&mut w, 1);
         }
-        assert_eq!(w.cover, 0.9);
-        assert_eq!(WashSetting::Spacing.value(&w), "4 cm");
-        assert_eq!(WashSetting::Soft.value(&w), "off");
+        assert_eq!(w.shadow, 1.0);
         WashSetting::Ink.step(&mut w, 1);
         assert_eq!(w.ink, InkColour::Indigo);
         WashSetting::Ink.step(&mut w, 1);
@@ -356,8 +300,8 @@ mod tests {
 
     #[test]
     fn a_partial_wash_fills_in_the_defaults() {
-        let w: WashLook = ron::from_str("(cover: 0.3, ink: Black)").unwrap_or_default();
-        assert_eq!((w.cover, w.ink), (0.3, InkColour::Black));
-        assert_eq!(w.spacing, WashLook::default().spacing);
+        let w: WashLook = ron::from_str("(ink: Black)").unwrap_or_default();
+        assert_eq!(w.ink, InkColour::Black);
+        assert_eq!(w.split, WashLook::default().split);
     }
 }

@@ -47,19 +47,13 @@ inserting a new `MeshMaterial3d<StandardMaterial>`.
   material's base-colour texture supplies its pigment, with authored vertex/material colours
   used on procedural meshes. The Wash lighting replaces baked texture shading, so simplify
   model textures into broad colour regions while retaining features such as faces, gloves and
-  equipment; keep texture alpha for cutouts. The shader then adds two
-  lighting tones, hatching and restrained paper/pigment variation. Lighting splits the
-  colours into lit and shadow tones (`split`), without specular highlights. Shade is marked
-  by horizontal hatch strokes a little darker (`line_shade`) instead of a dither: `spacing`
-  metres apart, laid along the camera's up axis (horizontal on screen, fixed to the world),
-  thicker in deeper shadow (`cover`), wavering a little (`wobble`), with a few faint marks on
-  the lit side of the split (`soft`). Below `deep_at` the shadow tone steps darker (`deep`,
-  night). Watercolour touches: blotchy pigment (`bleed`, `bleed_size`), darker where a
+  equipment; keep texture alpha for cutouts. The shader then adds two lighting tones and
+  restrained paper/pigment variation. Lighting splits the colours into lit and shadow tones
+  (`split`), without specular highlights or hatching. Below `deep_at` the shadow tone steps
+  darker (`deep`, night). Watercolour touches: blotchy pigment (`bleed`, `bleed_size`), darker where a
   surface turns away (`edge`), paper grain fixed to the screen (`paper`), the lit tone lifted
-  towards the paper (`lift`), less chroma (`colour`). Hatch strokes have uneven, broken ends
-  and gently warped paths; their pattern is stable in world space so it does not crawl as the
-  camera moves. The Scene outline row controls contour width and ink colour (black / sepia /
-  indigo); the lawn uses two greens
+  towards the paper (`lift`), less chroma (`colour`). The Scene outline row controls contour
+  width and ink colour (black / sepia / indigo); the lawn uses two greens
   (`flat_grass`: `bevy_grass` toon bands, no sheen; unlit blades at night go black). The
   shader is an asset, so it hot-reloads.
 - **Scanlines** (`crt.rs` + `assets/shaders/crt.wesl`; Plain, Toon and Wash, not under the

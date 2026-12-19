@@ -25,7 +25,7 @@ pub enum LookMode {
     ToonRetro,
     /// PlayStation 1 materials (vertex snapping, colour steps) in a low-res picture.
     Psx,
-    /// Flat ink and watercolour (`WashLook`): two tones, line hatching, full resolution.
+    /// Flat ink and watercolour (`WashLook`): two tones and paper texture, full resolution.
     Wash,
 }
 
