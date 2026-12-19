@@ -112,6 +112,10 @@ fn fragment(
 
     // The pigment: the model's colour, a little less chroma, laid on unevenly.
     var pigment = albedo.flat_albedo.rgb;
+@if(VERTEX_COLORS) {
+    // Procedural map meshes carry their authored terrain/wall colours here.
+    pigment *= in.color.rgb;
+}
     let grey = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
     pigment = mix(vec3<f32>(grey), pigment, wash.colour);
     let blot = blotches(vec2<f32>(dot(world, right), dot(world, up)) / wash.bleed_size) - 0.5;

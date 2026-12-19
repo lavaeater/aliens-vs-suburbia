@@ -44,9 +44,10 @@ inserting a new `MeshMaterial3d<StandardMaterial>`.
   `src/retro/psx_material.wesl`, under the handle the material asks for. Copy it again
   when the `bevy_psx` rev changes.
 - **Wash** (the authored illustrated look; flat ink and watercolour, no pixels): each
-  material's glTF base colour supplies a flat pigment colour. Base-colour texture RGB is
-  ignored, while texture alpha still cuts out foliage and other masked materials. Set the
-  material's Base Color in Blender to choose its flat colour; the Wash shader then adds two
+  material's glTF base colour supplies a flat pigment colour, multiplied by authored vertex
+  colours on map meshes. Base-colour texture RGB is ignored, while texture alpha still cuts
+  out foliage and other masked materials. Set a model material's Base Color in Blender to
+  choose its flat colour; the Wash shader then adds two
   lighting tones, hatching and restrained paper/pigment variation. Lighting splits the
   colours into lit and shadow tones (`split`), without specular highlights. Shade is marked
   by horizontal hatch strokes a little darker (`line_shade`) instead of a dither: `spacing`
