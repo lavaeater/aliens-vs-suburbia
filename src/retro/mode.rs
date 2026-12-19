@@ -65,17 +65,24 @@ impl LookMode {
             LookMode::Plain => "Plain",
             LookMode::Retro => "Retro",
             LookMode::Toon => "Toon",
-            LookMode::ToonRetro => "Toon + retro",
+            LookMode::ToonRetro => "Pixel Toon",
             LookMode::Psx => "PSX",
             LookMode::Wash => "Wash",
         }
     }
 
-    /// `plain`, `retro`, `toon`, `toon-retro` or `psx` (`--look <name>`).
+    /// `plain`, `retro`, `toon`, `pixel-toon` (or legacy `toon-retro`), `psx` or `wash`.
     pub fn from_name(name: &str) -> Option<Self> {
+        let name = name.to_lowercase();
+        if name == "toon-retro" {
+            return Some(Self::ToonRetro);
+        }
         Self::ALL
             .into_iter()
-            .find(|m| m.name().to_lowercase().replace(" + ", "-") == name.to_lowercase())
+            .find(|m| match m {
+                LookMode::ToonRetro => name == "pixel-toon",
+                _ => m.name().to_lowercase().replace(" + ", "-") == name,
+            })
     }
 
     pub fn shading(self) -> Shading {
@@ -515,10 +522,11 @@ mod tests {
 
     #[test]
     fn modes_go_by_their_flag_names() {
-        let names = ["plain", "retro", "toon", "toon-retro", "psx", "wash"];
+        let names = ["plain", "retro", "toon", "pixel-toon", "psx", "wash"];
         for (name, mode) in names.into_iter().zip(LookMode::ALL) {
             assert_eq!(LookMode::from_name(name), Some(mode));
         }
+        assert_eq!(LookMode::from_name("toon-retro"), Some(LookMode::ToonRetro));
         assert_eq!(LookMode::from_name("sepia"), None);
     }
 

@@ -13,14 +13,14 @@ Return of the Obra Dinn. Built in layers, each one switchable on its own.
 ## Looks (`mode.rs`, `shading.rs`)
 
 The canvas is one part of the game's look. `LookMode` (the top row of the F12 panel,
-**Ctrl+K** / Shift+Ctrl+K, `--look <plain|retro|toon|toon-retro|psx|wash>` for one run):
+**Ctrl+K** / Shift+Ctrl+K, `--look <plain|retro|toon|pixel-toon|psx|wash>` for one run):
 
 | Look | Meshes drawn with | Picture |
 |---|---|---|
 | Plain | `StandardMaterial` | straight to the window |
 | Retro | `StandardMaterial` | the retro canvas (below) |
 | Toon | flat toon shader (`bevy_wind_waker_shader::flat`) | straight to the window |
-| Toon + retro | flat toon shader | the retro canvas |
+| Pixel Toon | flat toon shader | the retro canvas |
 | PSX | `bevy_psx`'s material (vertex snapping, colour steps) | the canvas as a plain low-res upscale |
 | Wash | the Wash shader (`wash.rs`, `assets/shaders/wash.wesl`) | straight to the window |
 
@@ -118,7 +118,7 @@ Wayland stops drawing hidden windows).
 
 ## Next
 
-1. Flat shading underneath: in, as the Toon + retro look. Tune it.
+1. Tune Pixel Toon against the in-game models and environments.
 2. Edge pass: depth + normal prepass on the game camera, a post pass at low res that
    draws a dark line on depth jumps and a light one on normal creases. Then try dropping
    `bevy_mod_outline`.
