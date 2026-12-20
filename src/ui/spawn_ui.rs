@@ -97,6 +97,16 @@ pub fn spawn_menu(
         },
     );
 
+    ui.add_button_observe(
+        "Music Lab",
+        |btn| {
+            btn.size_px(220.0, 52.0).font_size(20.0);
+        },
+        |_: On<Activate>, mut next_state: ResMut<NextState<GameState>>| {
+            next_state.set(GameState::MusicLab);
+        },
+    );
+
     // ui.add_button_observe(
     //     "Model Showcase",
     //     |btn| { btn.size_px(220.0, 52.0).font_size(20.0); },

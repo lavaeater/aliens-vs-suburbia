@@ -56,6 +56,7 @@ pub static NO_MUSIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 impl Plugin for GameMusicPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<crate::music::lab::MusicLabState>();
         if NO_MUSIC.load(std::sync::atomic::Ordering::Relaxed) {
             app.add_plugins(bevy_seedling::prelude::SeedlingPlugins)
                 .init_resource::<MusicMoods>();
@@ -87,10 +88,17 @@ impl Plugin for GameMusicPlugin {
         .init_resource::<MusicMoods>()
         .add_systems(Startup, setup_band)
         .add_systems(
+            OnEnter(GameState::MusicLab),
+            crate::music::lab::reset_music_lab,
+        )
+        .add_systems(
             Update,
             (
                 (describe_game, game_stingers).run_if(in_state(GameState::InGame)),
                 describe_menu.run_if(not(in_state(GameState::InGame))),
+                crate::music::lab::apply_soundscape
+                    .run_if(in_state(GameState::MusicLab))
+                    .after(describe_menu),
                 smooth_danger,
                 shape_mix,
                 follow_camera_focus,
@@ -365,7 +373,14 @@ const fn story_mood(mood: StoryMood) -> Option<[f32; 4]> {
 }
 
 /// Menus, editors and showcase screens: gentle, slow and fairly bright.
-fn describe_menu(mut state: ResMut<MusicState>, mut moods: ResMut<MusicMoods>) {
+fn describe_menu(
+    game_state: Res<State<GameState>>,
+    mut state: ResMut<MusicState>,
+    mut moods: ResMut<MusicMoods>,
+) {
+    if *game_state.get() == GameState::MusicLab {
+        return;
+    }
     moods.target_danger = 0.0;
     let mood = &mut state.target;
     mood.intensity = 0.2;

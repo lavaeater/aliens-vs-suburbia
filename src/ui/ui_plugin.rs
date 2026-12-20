@@ -30,44 +30,49 @@ impl Plugin for UiPlugin {
                 .disable::<bevy::input_focus::tab_navigation::TabNavigationPlugin>(),
             MinimapPlugin,
         ))
-            .insert_resource(UiTheme(create_dark_theme()))
-            .insert_resource(game_theme())
-            .init_resource::<PickupToasts>()
-            .add_message::<GotoState>()
-            .add_systems(OnEnter(GameState::InGame), spawn_ui_camera)
-            .add_systems(
-                OnEnter(GameState::InGame),
-                (spawn_ui, spawn_player_bar).run_if(crate::character_editor::state::in_normal_game),
+        .insert_resource(UiTheme(create_dark_theme()))
+        .insert_resource(game_theme())
+        .init_resource::<PickupToasts>()
+        .add_message::<GotoState>()
+        .add_systems(OnEnter(GameState::InGame), spawn_ui_camera)
+        .add_systems(
+            OnEnter(GameState::InGame),
+            (spawn_ui, spawn_player_bar).run_if(crate::character_editor::state::in_normal_game),
+        )
+        .add_systems(OnEnter(GameState::Menu), (spawn_ui_camera, spawn_menu))
+        .add_systems(
+            OnEnter(GameState::MusicLab),
+            (spawn_ui_camera, crate::music::lab::spawn_music_lab),
+        )
+        .add_systems(
+            OnEnter(GameState::ModelShowcase),
+            (spawn_ui_camera, spawn_showcase_ui),
+        )
+        .add_systems(OnExit(GameState::Menu), cleanup_state)
+        .add_systems(OnExit(GameState::MusicLab), cleanup_state)
+        .add_systems(OnExit(GameState::InGame), cleanup_state)
+        .add_systems(OnExit(GameState::ModelShowcase), cleanup_state)
+        .add_systems(
+            Update,
+            (
+                goto_state_system,
+                update_hud,
+                update_alien_meter,
+                update_wave_hud,
+                update_coin_hud,
+                track_pickup_toasts,
+                update_player_bar,
+                update_build_cost_hud,
+                toggle_settings_panel,
+                toggle_gait_panel,
+                update_gait_panel,
+                toggle_model_panel,
+                update_camera_panel,
+                update_model_labels,
+                update_anim_mapping_labels,
             )
-            .add_systems(OnEnter(GameState::Menu), (spawn_ui_camera, spawn_menu))
-            .add_systems(
-                OnEnter(GameState::ModelShowcase),
-                (spawn_ui_camera, spawn_showcase_ui),
-            )
-            .add_systems(OnExit(GameState::Menu), cleanup_state)
-            .add_systems(OnExit(GameState::InGame), cleanup_state)
-            .add_systems(OnExit(GameState::ModelShowcase), cleanup_state)
-            .add_systems(
-                Update,
-                (
-                    goto_state_system,
-                    update_hud,
-                    update_alien_meter,
-                    update_wave_hud,
-                    update_coin_hud,
-                    track_pickup_toasts,
-                    update_player_bar,
-                    update_build_cost_hud,
-                    toggle_settings_panel,
-                    toggle_gait_panel,
-                    update_gait_panel,
-                    toggle_model_panel,
-                    update_camera_panel,
-                    update_model_labels,
-                    update_anim_mapping_labels,
-                )
-                    .run_if(in_state(GameState::InGame)),
-            );
+                .run_if(in_state(GameState::InGame)),
+        );
     }
 }
 

@@ -8,6 +8,7 @@ use bevy::prelude::{States, SubStates};
 pub enum GameState {
     #[default]
     Menu,
+    MusicLab,
     PlayerSetup,
     InGame,
     ModelShowcase,
