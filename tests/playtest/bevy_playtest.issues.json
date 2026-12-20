@@ -7,7 +7,7 @@
       "scenario_key": "level_01",
       "rule": "log_warn",
       "target": "aliens_vs_suburbia::general::systems::out_of_world",
-      "status": "open",
+      "status": "resolved",
       "summary": "Body part (5223v1) fell out of the world at [48.56283, -59.26283, 43.867004]; despawned",
       "shape_note": "Body part (#v#) fell out of the world at [#.#, -#.#, #.#]; despawned",
       "first_seen_frame": 1729,
