@@ -267,10 +267,8 @@ pub fn summary(snap: &LookSnapshot, palettes: &Palettes) -> String {
             PsxSetting::Colours.value(&snap.psx),
         ),
         LookMode::Wash => format!(
-            "shadow {}   lines {}   cover {}   outline {}",
+            "shadow {}   outline {}",
             WashSetting::Shadow.value(&snap.wash),
-            WashSetting::Spacing.value(&snap.wash),
-            WashSetting::Cover.value(&snap.wash),
             snap.outline.value(),
         ),
     };

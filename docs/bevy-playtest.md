@@ -1,7 +1,7 @@
 # bevy_playtest: a bot that plays the game under `cargo test`
 
 Status: **steps 0-4 in place** (2026-12-15, branch `bevy-playtest`): replays, campaign-wide
-runs, match rules, co-op, a seed sweep, a CI workflow (not yet run on GitHub). See *The
+runs, match rules, co-op, a seed sweep, a CI workflow. See *The
 playtests*, *Determinism* and *Findings fixed*. Crate:
 <https://github.com/mcanevet/bevy_playtest>, read at 0.39.0 (last commit 2026-12-15, built for
 Bevy 0.20.1).
@@ -272,7 +272,8 @@ precondition).
 
 **Reports**: `target/playtest/<name>.json`, plus `<name>.junit.xml` for CI.
 
-**CI**: `.github/workflows/playtest.yml`, nightly and by hand, on Ubuntu with Mesa's lavapipe:
+**CI**: `.github/workflows/playtest.yml`, on pull requests to `main`, every push, nightly and
+by hand, on Ubuntu with Mesa's lavapipe:
 the release purity check (`cargo tree -e normal` has no `bevy_playtest`), `--validate`, the
 playtests, reports uploaded, JUnit published. **It has not run on GitHub yet**: the submodules
 are SSH URLs (rewritten to HTTPS; a private one needs a token), and there's no sound device on a

@@ -13,14 +13,14 @@ Return of the Obra Dinn. Built in layers, each one switchable on its own.
 ## Looks (`mode.rs`, `shading.rs`)
 
 The canvas is one part of the game's look. `LookMode` (the top row of the F12 panel,
-**Ctrl+K** / Shift+Ctrl+K, `--look <plain|retro|toon|toon-retro|psx|wash>` for one run):
+**Ctrl+K** / Shift+Ctrl+K, `--look <plain|retro|toon|pixel-toon|psx|wash>` for one run):
 
 | Look | Meshes drawn with | Picture |
 |---|---|---|
 | Plain | `StandardMaterial` | straight to the window |
 | Retro | `StandardMaterial` | the retro canvas (below) |
 | Toon | flat toon shader (`bevy_wind_waker_shader::flat`) | straight to the window |
-| Toon + retro | flat toon shader | the retro canvas |
+| Pixel Toon | flat toon shader | the retro canvas |
 | PSX | `bevy_psx`'s material (vertex snapping, colour steps) | the canvas as a plain low-res upscale |
 | Wash | the Wash shader (`wash.rs`, `assets/shaders/wash.wesl`) | straight to the window |
 
@@ -43,16 +43,17 @@ inserting a new `MeshMaterial3d<StandardMaterial>`.
   converts every material for good); its material shader is loaded from a copy,
   `src/retro/psx_material.wesl`, under the handle the material asks for. Copy it again
   when the `bevy_psx` rev changes.
-- **Wash** (flat ink and watercolour, no pixels): two tones of each model's own colour, lit
-  and shadow, split at a light level (`split`), no specular. Shade is told by horizontal
-  hatch lines a few shades darker (`line_shade`) instead of a dither: `spacing` metres
-  apart, laid along the camera's up axis (horizontal on screen, fixed to the world), thicker
-  the less light there is (`cover`), wavering a little (`wobble`), and a few faint ones on
-  the lit side of the split (`soft`). Below `deep_at` the shadow tone steps darker (`deep`,
-  night). Watercolour touches: blotchy pigment (`bleed`, `bleed_size`), darker where a
+- **Wash** (the authored illustrated look; flat ink and watercolour, no pixels): each
+  material's base-colour texture supplies its pigment, with authored vertex/material colours
+  used on procedural meshes. The Wash lighting replaces baked texture shading, so simplify
+  model textures into broad colour regions while retaining features such as faces, gloves and
+  equipment; keep texture alpha for cutouts. The shader then adds two lighting tones and
+  restrained paper/pigment variation. Lighting splits the colours into lit and shadow tones
+  (`split`), without specular highlights or hatching. Below `deep_at` the shadow tone steps
+  darker (`deep`, night). Watercolour touches: blotchy pigment (`bleed`, `bleed_size`), darker where a
   surface turns away (`edge`), paper grain fixed to the screen (`paper`), the lit tone lifted
-  towards the paper (`lift`), less chroma (`colour`). The Scene outline row's width in its own
-  ink (`ink`: black / sepia / indigo), and the lawn in two greens
+  towards the paper (`lift`), less chroma (`colour`). The Scene outline row controls contour
+  width and ink colour (black / sepia / indigo); the lawn uses two greens
   (`flat_grass`: `bevy_grass` toon bands, no sheen; unlit blades at night go black). The
   shader is an asset, so it hot-reloads.
 - **Scanlines** (`crt.rs` + `assets/shaders/crt.wesl`; Plain, Toon and Wash, not under the
@@ -117,7 +118,7 @@ Wayland stops drawing hidden windows).
 
 ## Next
 
-1. Flat shading underneath: in, as the Toon + retro look. Tune it.
+1. Tune Pixel Toon against the in-game models and environments.
 2. Edge pass: depth + normal prepass on the game camera, a post pass at low res that
    draws a dark line on depth jumps and a light one on normal creases. Then try dropping
    `bevy_mod_outline`.

@@ -33,6 +33,8 @@ use cut::{JointNode, Piece, Skin};
 const PART_LIFETIME: f32 = 8.0;
 /// Most points a part's convex-hull collider is built from.
 const HULL_POINTS: usize = 128;
+/// A little collision skin keeps thin, skinned triangles from making paper-thin rigid bodies.
+const HULL_SKIN: f32 = 0.05;
 
 /// What a kill bursts into.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -195,7 +197,7 @@ pub fn dismember_the_dead(
             // is on the ground.
             let mut at = part.centre;
             if let (Some(ground), Some(tiles)) = (&ground, &tiles) {
-                let lowest = part.points.iter().map(|p| p.y).fold(0.0f32, f32::min);
+                let lowest = part.points.iter().map(|p| p.y).fold(0.0f32, f32::min) - HULL_SKIN;
                 let floor = tiles.floor_level + ground.height(at.x, at.z);
                 at.y = at.y.max(floor - lowest + 0.02);
             }
@@ -209,7 +211,10 @@ pub fn dismember_the_dead(
                     crate::physics::prelude::SweptCcd,
                     CollisionLayers::new(
                         [CollisionLayer::Ball],
-                        [CollisionLayer::Floor, CollisionLayer::ImpassableAll],
+                        // Wall blockers extend below the floor; colliding with both can wedge
+                        // a thin limb hull into the floor at wall edges. Limbs are cosmetic, so
+                        // let them pass through blockers and only keep their ground contact.
+                        [CollisionLayer::Floor],
                     ),
                     LinearVelocity(dir * speed),
                     AngularVelocity(spin),
@@ -458,7 +463,14 @@ fn cap_mesh(cap: &[[Vec3; 3]], centre: Vec3) -> Mesh {
 
 /// A convex hull around the part, or a small box if the points are degenerate.
 fn hull(points: &[Vec3]) -> Collider {
-    Collider::convex_hull(points.to_vec()).unwrap_or_else(|| {
+    // Thin limbs and cut surfaces can yield a hull only a few millimetres thick. Thicken its
+    // support points slightly so a rotating body keeps a stable ground contact.
+    let directions = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
+    let expanded: Vec<Vec3> = points
+        .iter()
+        .flat_map(|p| directions.map(|direction| *p + direction * HULL_SKIN))
+        .collect();
+    Collider::convex_hull(expanded).unwrap_or_else(|| {
         let (min, max) = points.iter().fold(
             (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
             |(lo, hi), p| (lo.min(*p), hi.max(*p)),
