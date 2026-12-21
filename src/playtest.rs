@@ -13,6 +13,8 @@ use std::path::Path;
 /// MB, and nothing in the game writes there). Everything else under `assets/` is copied.
 const MEDIA: &[&str] = &[
     "packs",
+    "monsters",
+    "npcs",
     "people",
     "new-models",
     "quaternius",

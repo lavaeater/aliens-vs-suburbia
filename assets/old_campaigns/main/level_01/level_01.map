@@ -38,4 +38,4 @@ at: 7, 10 | def: defs/story_letter.ron | rotation: 0
 [waves]
 # enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute>
 count: 5 | rate: 5
-enemy: defs/Bunny.ron | count: 8 | rate: 10
+enemy: defs/clown_devil.ron | count: 8 | rate: 10

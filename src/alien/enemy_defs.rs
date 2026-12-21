@@ -22,9 +22,13 @@ use crate::animation::animation_plugin::{
 use crate::assets::asset_definition::{AssetDefinition, EnemyAttack, EnemyProps, ModelType};
 use crate::general::components::{CollisionLayer, Health};
 use crate::general::damage::ApplyDamage;
+use crate::general::events::map_events::LoadMap;
 use crate::gore::components::{DamageKind, Ephemeral};
 use crate::model_settings::plugin::build_graph;
 use crate::player::components::{Player, PlayerDead};
+
+/// What a wave without an `enemy:` sends: the built-in alien (`EnemyKind::BUILT_IN`).
+pub const DEFAULT_ENEMY_DEF: &str = "defs/clatter_mouth.ron";
 
 /// A loaded enemy def with the handles spawning needs.
 pub struct LoadedEnemyDef {
@@ -108,6 +112,25 @@ impl EnemyDefCache {
 
     fn contains(&self, path: &str) -> bool {
         self.0.contains_key(path) || self.1.contains_key(path)
+    }
+}
+
+/// Start loading a level's monsters with the level, so the first of each kind doesn't walk
+/// in before its model is there.
+pub fn preload_enemy_defs(
+    mut loads: MessageReader<LoadMap>,
+    mut cache: ResMut<EnemyDefCache>,
+    asset_server: Res<AssetServer>,
+) {
+    for load in loads.read() {
+        for wave in &load.map.waves {
+            let path = if wave.enemy_def.is_empty() {
+                DEFAULT_ENEMY_DEF
+            } else {
+                &wave.enemy_def
+            };
+            cache.get_or_load(path, &asset_server);
+        }
     }
 }
 
@@ -289,6 +312,12 @@ pub fn ranged_attacks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_default_enemy_is_an_enemy_def() {
+        let def = AssetDefinition::load_from_def_path(DEFAULT_ENEMY_DEF).expect("the def");
+        assert!(matches!(def.model_type, ModelType::Enemy(_)));
+    }
 
     #[test]
     fn melee_enemies_have_no_ranged_component() {

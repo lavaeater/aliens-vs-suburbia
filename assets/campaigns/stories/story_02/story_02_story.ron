@@ -39,7 +39,7 @@
             Act(Bark("Her door was open this morning. The yard was empty.")),
             Act(Lighting(Dark)),
             Act(Music(Dread)),
-            Act(SpawnEnemies(def: "defs/Spider.ron", count: 3, at: Players)),
+            Act(SpawnEnemies(def: "defs/nurse_satan.ron", count: 3, at: Players)),
         ],
     ),
     (

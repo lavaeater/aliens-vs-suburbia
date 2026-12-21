@@ -1,8 +1,7 @@
 use crate::control::components::{CharacterState, Stride};
 use crate::game_state::GameState;
-use bevy::animation::AnimationClip;
 use bevy::app::{App, Plugin, Update};
-use bevy::asset::{AssetServer, Handle};
+use bevy::asset::Handle;
 use bevy::ecs::component::Mutable;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -539,41 +538,17 @@ pub fn preview_animation_handler(
     }
 }
 
-pub fn load_animations(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-    mut animation_graphs: ResMut<Assets<AnimationGraph>>,
-) {
-    // --- Aliens ---
-    let mut alien_graph = AnimationGraph::new();
-    let mut alien_anims: HashMap<AnimationKey, KeyNodes> = HashMap::new();
-
-    let alien_walking_clip: Handle<AnimationClip> =
-        asset_server.load("quaternius/alien.glb#Animation13"); // AlienArmature|Alien_Walk
-    let alien_idle_clip: Handle<AnimationClip> =
-        asset_server.load("quaternius/alien.glb#Animation2"); // AlienArmature|Alien_Idle
-
-    alien_anims.insert(
-        AnimationKey::Walk,
-        vec![alien_graph.add_clip(alien_walking_clip, 1.0, alien_graph.root)],
-    );
-    alien_anims.insert(
-        AnimationKey::Idle,
-        vec![alien_graph.add_clip(alien_idle_clip, 1.0, alien_graph.root)],
-    );
-
-    let alien_graph_handle = animation_graphs.add(alien_graph);
-
+pub fn load_animations(mut commands: Commands) {
     // Player animations are built dynamically from the character GLTF by
     // build_player_anim_graph in model_settings/plugin.rs once the asset loads.
     let mut anims = HashMap::new();
-    anims.insert("aliens".to_string(), alien_anims);
     anims.insert("players".to_string(), HashMap::new());
 
-    let mut graphs = HashMap::new();
-    graphs.insert("aliens".to_string(), alien_graph_handle);
-
-    commands.insert_resource(AnimationStore { anims, graphs });
+    // Enemies' and neighbours' come from their defs (`alien::enemy_defs`).
+    commands.insert_resource(AnimationStore {
+        anims,
+        graphs: HashMap::new(),
+    });
 }
 
 pub fn start_some_animations(

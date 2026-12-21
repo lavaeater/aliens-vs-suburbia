@@ -84,19 +84,6 @@ pub fn make_hunter(entity: &mut EntityCommands, loaded: &LoadedEnemyDef) {
         ));
 }
 
-/// The built-in alien as a hunter: its own body, the hunting brain.
-pub fn make_builtin_hunter(entity: &mut EntityCommands) {
-    entity
-        .remove::<(KinematicMovement, AvoidWallsData, MoveTowardsGoalData)>()
-        .insert((
-            Hunter {
-                speed: 1.5,
-                ..Hunter::default()
-            },
-            CreatureAnim(AnimationKey::Walk),
-        ));
-}
-
 /// The padded-grid tile a world position is on (as `update_current_tile_system` works it
 /// out, for one-metre tiles).
 pub fn tile_of(at: Vec3) -> (usize, usize) {

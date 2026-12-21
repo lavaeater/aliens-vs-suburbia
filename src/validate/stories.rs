@@ -572,7 +572,7 @@ mod tests {
     #[test]
     fn good_actions_pass() {
         let errors = errors_for(
-            r#"Act(SpawnEnemies(def: "defs/Alien.ron", count: 2, at: Players)),
+            r#"Act(SpawnEnemies(def: "defs/clatter_mouth.ron", count: 2, at: Players)),
                Act(DropItem(def: "defs/story_letter.ron")),
                Act(DropLoot(table: "crate")),
                Act(GiveWeapon(def: "defs/Shotgun.ron")),
@@ -613,7 +613,7 @@ mod tests {
             placements: vec![TilePlacement {
                 x: 5,
                 y: 5,
-                def_path: "defs/Alien.ron".into(),
+                def_path: "defs/clatter_mouth.ron".into(),
                 id: "barricade".into(),
                 ..TilePlacement::default()
             }],

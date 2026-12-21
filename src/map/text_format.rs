@@ -43,7 +43,7 @@
 //! zone: shed | at: 3, 4 | size: 5, 2
 //!
 //! [waves]
-//! enemy: defs/Alien.ron | count: 5 | rate: 10
+//! enemy: defs/clatter_mouth.ron | count: 5 | rate: 10
 //! count: 8 | rate: 12 | wait: ItemFound.generator
 //! ```
 //!
@@ -1064,7 +1064,7 @@ at: 2, 2 | model: packs/nature/Rock 2.glb
 at: 3, 1 | def: assets/defs/door.ron | rotation: 90
 
 [waves]
-enemy: assets/defs/Alien.ron | count: 5 | rate: 10
+enemy: assets/defs/clatter_mouth.ron | count: 5 | rate: 10
 count: 3
 ";
 
@@ -1090,7 +1090,7 @@ count: 3
         assert_eq!(map.decorations[1].scale, 1.0);
 
         assert_eq!(map.placements[0].rotation_steps, 2);
-        assert_eq!(map.waves[0].enemy_def, "assets/defs/Alien.ron");
+        assert_eq!(map.waves[0].enemy_def, "assets/defs/clatter_mouth.ron");
         assert_eq!(map.waves[0].count, 5);
         // A bare wave takes the built-in alien and the default rate.
         assert_eq!(map.waves[1].enemy_def, "");

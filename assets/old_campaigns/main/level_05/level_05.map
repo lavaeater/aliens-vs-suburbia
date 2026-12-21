@@ -42,8 +42,8 @@ at: 19, 17 | def: defs/Barrel.ron
 [waves]
 # enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute>
 count: 12 | rate: 12
-enemy: defs/Blue Demon.ron | count: 6 | rate: 6
-enemy: defs/Demon-LnfIziKv4o.ron | count: 2 | rate: 2
-enemy: defs/Alpaking.ron | count: 10 | rate: 12
-enemy: defs/Alpaking Evolved.ron | count: 1 | rate: 1
+enemy: defs/slender_man.ron | count: 6 | rate: 6
+enemy: defs/marilyn_handsome.ron | count: 2 | rate: 2
+enemy: defs/man_bear_pig.ron | count: 10 | rate: 12
+enemy: defs/nurse_void.ron | count: 1 | rate: 1
 count: 10 | rate: 10

@@ -1,12 +1,12 @@
-// A neighbour (Old man): stands in a yard (`infestation::neighbours`), runs from monsters.
+// A neighbour (Man in an orange t-shirt): stands in a yard (`infestation::neighbours`), runs from monsters.
 // Kept out of assets/defs itself so it is not offered as a player character.
 (
-    model_path: "people/old-man.glb",
+    model_path: "npcs/man_orange_t-shirt.glb",
     scale: 1.0,
     model_type: Player(()),
     hidden_nodes: [],
     animations: {
-        Idle: "Idle_Listening",
+        Idle: "Idle_TalkingPhone",
         Walk: "Walk",
         Run: "Sprint",
         Wave: "Help_Two_Arms",

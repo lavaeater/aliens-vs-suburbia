@@ -1,4 +1,6 @@
-use crate::alien::enemy_defs::{EnemyDefCache, build_enemy_anim_graphs, ranged_attacks};
+use crate::alien::enemy_defs::{
+    EnemyDefCache, build_enemy_anim_graphs, preload_enemy_defs, ranged_attacks,
+};
 use crate::alien::systems::spawn_aliens::{alien_spawner_system, spawn_aliens};
 use crate::alien::wave_manager::{WaveManager, wave_system};
 use crate::game_state::GameState;
@@ -14,6 +16,7 @@ impl Plugin for StatefulAlienPlugin {
             .add_systems(
                 Update,
                 (
+                    preload_enemy_defs,
                     wave_system,
                     alien_spawner_system,
                     spawn_aliens,

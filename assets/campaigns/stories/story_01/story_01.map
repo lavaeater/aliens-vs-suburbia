@@ -30,7 +30,7 @@ wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 
 [placements]
 at: 16, 6 | def: defs/Barrier Fixed.ron | id: barricade
-at: 16, 3 | def: defs/people/old-lady.ron | rotation: 180 | id: mrs_berg
+at: 16, 3 | def: defs/people/nana_blue_shirt.ron | rotation: 180 | id: mrs_berg
 at: 6, 7 | def: defs/Barrel.ron
 at: 22, 13 | def: defs/Barrel.ron
 
@@ -40,5 +40,5 @@ zone: gate | at: 14, 7 | size: 5, 3
 
 [waves]
 count: 6 | rate: 20
-enemy: defs/Bunny.ron | count: 10 | rate: 40 | wait: Objective.berg
+enemy: defs/clown_devil.ron | count: 10 | rate: 40 | wait: Objective.berg
 count: 10 | rate: 25

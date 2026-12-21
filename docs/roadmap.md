@@ -460,10 +460,11 @@ enemy_def` now flows `WaveManager::from_map` -> `SpawnAlien.enemy_def` -> `spawn
 with `EnemyDef`. Animation graphs are per def (`src/alien/enemy_defs.rs`,
 `build_enemy_anim_graphs`, sharing `build_graph` with the player). `attack: Ranged { .. }`
 adds `RangedAttack` (shoots the nearest player in range + line of sight while walking).
-Defs: Bunny = swarm, Alien = baseline, Blue Demon = ranged, Demon = brute (bullet
-resistant), Alpaking = exploder, Alpaking Evolved = boss. `level_01.ron` cycles through
-them. Health bars scale with `max_health`. A wave with no `enemy_def` still spawns the
-built-in quaternius alien. `prefers: Players | Goal | Structures` (step 3) is **not**
+Defs: clown_devil = swarm, clatter_mouth = baseline, nurse_satan = fast, slender_man =
+ranged, marilyn_handsome = brute (bullet resistant), giant_bunny = tank, alien_offspring =
+bruiser, man_bear_pig = exploder, nurse_void = boss. `level_01.ron` cycles through
+them. Health bars scale with `max_health`. A wave with no `enemy_def` spawns
+`DEFAULT_ENEMY_DEF` (clatter_mouth). `prefers: Players | Goal | Structures` (step 3) is **not**
 done - it needs AI changes beyond flags.
 
 **Steps**

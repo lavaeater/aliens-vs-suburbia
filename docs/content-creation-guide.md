@@ -38,7 +38,7 @@ loaders. It reports missing files, broken references and facts nothing ever sets
 | Music samples / synth patches | `.wav`, `.glicol` | `assets/instruments/`, `assets/synths/` | Yes (to wire them into the band) |
 | A 3D model | `.glb` / `.gltf` | `assets/packs/<pack>/` | No |
 | A character, enemy, weapon, item, prop | `<name>.ron` (a def) | `assets/defs/` | No |
-| Townsfolk / neighbours | def | `assets/defs/people/` (models in `assets/people/`) | No |
+| Townsfolk / neighbours | def | `assets/defs/people/` (models in `assets/npcs/`) | No |
 | A story item (letter, key, part) | Item def with `Key(id)` | `assets/defs/story_*.ron` | No |
 | A loot table | `<table>.ron` | `assets/loot/` | No |
 | A house | `<name>.ron` | `assets/houses/` (house editor) | No |
@@ -98,7 +98,7 @@ is its whole file stem, and ids are global, so a level-prefixed name keeps them 
   infestation keys (`spawners`, ...) and `base`/`region` for a level cut from a base map.
 - `[tiles]`, `[legend]`, `[storeys]`, `[elevation]`.
 - `[decorations]` (bare models), `[placements]` (defs), `[houses]`, `[roads]`, `[waves]`
-  (`enemy: defs/Spider.ron | count: 10 | rate: 20`), `[markers]`.
+  (`enemy: defs/nurse_satan.ron | count: 10 | rate: 20`), `[markers]`.
 
 Ways to make one:
 
@@ -179,7 +179,7 @@ play since the level started (not the intro flight, the pause menu or modal craw
 
 ```ron
 consequences: [
-    Act(SpawnEnemies(def: "defs/Alien.ron", count: 4, at: Players)),
+    Act(SpawnEnemies(def: "defs/clatter_mouth.ron", count: 4, at: Players)),
     Act(Bark("Here they come!")),
     Act(Music(Dread)),
 ],
@@ -360,7 +360,7 @@ the editable stats, and it writes the `.ron`.
 | `model_type` | What it is | Example |
 |---|---|---|
 | `Player(..)` | a playable character: ability, weapon + `extra_weapons`, `starting_ammo`, throw rate | `male-hazmat.ron` |
-| `Enemy(..)` | a monster: health, speed, coins, `resistances`, `reactions` (e.g. `{ Burning: Ignore }`), melee/ranged attack, `loot_table` | `Stone Golem.ron` |
+| `Enemy(..)` | a monster: health, speed, coins, `resistances`, `reactions` (e.g. `{ Burning: Ignore }`), melee/ranged attack, `loot_table` | `giant_bunny.ron` |
 | `Weapon(..)` | a gun: damage, fire rate, spread, pellets, `ammo` kind, magazine, reload, optional `projectile` or `flame` | `Pistol.ron`, `Flamethrower.ron`, `Snowball.ron` |
 | `Item(..)` | a pickup: `HealthPickup`, `AmmoPickup`, `WeaponPickup`, `Coins`, `Key`, `Loot`, `Decorative` | `story_letter.ron`, `Trash Bag.ron` |
 | `Terrain(..)` | a placeable obstacle: blocks enemies/players, health, `explodes_on_death`, `loot_table` | `Barrel.ron`, `Barrier *.ron` |
@@ -371,10 +371,10 @@ the editable stats, and it writes the `.ron`.
   key resolves to. External clips go in `animation_sources`.
 - **Weapons:** `grip`/`muzzle` hardpoints, set in the character editor. A character's
   `grip` sits on its hand bone.
-- **Enemies in a level:** name the def in a wave (`enemy: defs/Spider.ron`).
+- **Enemies in a level:** name the def in a wave (`enemy: defs/nurse_satan.ron`).
 - **Neighbours / townsfolk:** any `Player`-type def placed on a map becomes a neighbour.
   The townsfolk and generated yards draw from **`assets/defs/people/`** (models in
-  `assets/people/`), kept apart so the player setup doesn't list them.
+  `assets/npcs/`), kept apart so the player setup doesn't list them.
 
 ### Loot tables
 

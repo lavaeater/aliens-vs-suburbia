@@ -35,7 +35,7 @@
     // Empty = the game's default waves.
     waves: [
         (enemy_def: "", count: 8, spawn_rate_per_minute: 8.0),
-        (enemy_def: "defs/Bunny.ron", count: 12, spawn_rate_per_minute: 12.0),
+        (enemy_def: "defs/clown_devil.ron", count: 12, spawn_rate_per_minute: 12.0),
         (enemy_def: "", count: 20, spawn_rate_per_minute: 15.0),
     ],
     loot: Some((min: 1, max: 3, per_tiles: 40)),

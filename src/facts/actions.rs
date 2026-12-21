@@ -491,7 +491,7 @@ mod tests {
                 name: "ambush",
                 rules: [(criteria: [IntCmp(key: "LevelSeconds", op: Ge, value: 30)])],
                 consequences: [
-                    Act(SpawnEnemies(def: "defs/Alien.ron", count: 3, at: Players)),
+                    Act(SpawnEnemies(def: "defs/clatter_mouth.ron", count: 3, at: Players)),
                     Act(SpawnEnemies()),
                     Act(DropItem(def: "defs/story_letter.ron", at: Tile(4, 5))),
                     Act(DropLoot(table: "trash_bag")),
@@ -545,7 +545,7 @@ mod tests {
         app.world_mut().write_message(StoryAct {
             story: "ambush".into(),
             action: StoryAction::SpawnEnemies {
-                def: "defs/Alien.ron".into(),
+                def: "defs/clatter_mouth.ron".into(),
                 count: 2,
                 at: Place::Spawn,
                 hunt: false,
@@ -565,7 +565,7 @@ mod tests {
                 .iter()
                 .all(|s| !s.for_wave && s.position == Vec3::new(4.0, 0.0, 2.0))
         );
-        assert_eq!(spawned[0].enemy_def.as_deref(), Some("defs/Alien.ron"));
+        assert_eq!(spawned[0].enemy_def.as_deref(), Some("defs/clatter_mouth.ron"));
         let tracker = app.world().resource::<LevelTracker>();
         assert_eq!(tracker.story_aliens, 2);
         assert_eq!(tracker.aliens_to_spawn, before + 2);

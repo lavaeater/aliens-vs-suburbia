@@ -1,6 +1,7 @@
 (
-    model_path: "packs/monsters/Alpaking.glb",
-    scale: 0.618184,
+    model_path: "monsters/man_bear_pig.glb",
+    // About 0.57 tall.
+    scale: 0.29,
     model_type: Enemy((
         // Exploder: rushes in and blows up when killed - kill it at range.
         health: 60.0,
@@ -12,12 +13,15 @@
     )),
     hidden_nodes: [],
     animations: {
-        Idle: "CharacterArmature|Flying_Idle",
-        Walk: "CharacterArmature|Fast_Flying",
-        Punch: "CharacterArmature|Headbutt",
-        Yes: "CharacterArmature|Yes",
-        No: "CharacterArmature|No",
-        Death: "CharacterArmature|Death",
+        Idle: "Zombie_Idle",
+        Walk: "Zombie_Run",
+        Run: "Zombie_Run",
+        Punch: "Attack_Ground_Pound",
+        Death: "Spin_Death",
+        HitReact: "Hit_Chest",
     },
     animation_sources: [],
+    attachments: [],
+    hardpoints: {},
+    aim_bones: [],
 )

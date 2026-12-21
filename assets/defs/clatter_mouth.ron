@@ -1,0 +1,29 @@
+(
+    model_path: "monsters/clatter_mouth.glb",
+    // About 0.55 tall.
+    scale: 0.28,
+    model_type: Enemy((
+        // Baseline: walks for the goal, claws what is in the way. Also what a wave without an `enemy:` sends (`enemy_defs::DEFAULT_ENEMY_DEF`).
+        health: 100.0,
+        speed: 2.0,
+        coin_drop: 5,
+        resistances: {},
+        loot_table: Some("alien"),
+        touch_dps: 10.0,
+        attack: Melee,
+        explodes_on_death: None,
+    )),
+    hidden_nodes: [],
+    animations: {
+        Idle: "Zombie_Idle",
+        Walk: "Zombie_Walk",
+        Run: "Zombie_Run",
+        Punch: "Zombie_Scratch",
+        Death: "Death_A",
+        HitReact: "Hit_Chest",
+    },
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {},
+    aim_bones: [],
+)

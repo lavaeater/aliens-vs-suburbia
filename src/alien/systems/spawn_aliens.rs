@@ -1,12 +1,12 @@
 use crate::alien::components::general::{Alien, AlienCounter};
-use crate::assets::assets_plugin::GameAssets;
+use crate::facts::EnemyKind;
 use crate::game_state::score_keeper::GameTrackingEvent;
 use crate::general::components::map_components::{AlienSpawnPoint, CoolDown};
 use crate::general::damage::Faction;
 use crate::general::events::map_events::SpawnAlien;
 use crate::loot::LootDrop;
 
-use crate::alien::enemy_defs::{EnemyDef, EnemyDefCache, LoadedEnemyDef, RangedAttack};
+use crate::alien::enemy_defs::{DEFAULT_ENEMY_DEF, EnemyDef, EnemyDefCache, LoadedEnemyDef, RangedAttack};
 use crate::alien::wave_manager::WaveManager;
 use crate::animation::animation_plugin::{AnimationKey, CurrentAnimationKey};
 use crate::control::components::CharacterControl;
@@ -19,10 +19,9 @@ use crate::player::systems::spawn_players::FixSceneTransform;
 use bevy::math::{Quat, Vec3};
 use bevy::prelude::{
     AssetServer, Commands, Entity, MessageReader, MessageWriter, Name, Query, Res, ResMut, Time,
-    Transform,
+    Transform, error,
 };
 use bevy::world_serialization::WorldAssetRoot;
-use std::f32::consts::PI;
 
 pub fn alien_spawner_system(
     time_res: Res<Time>,
@@ -76,11 +75,16 @@ fn spawn_from_def(
                 .file_stem()
                 .map_or_default(|s| s.to_string_lossy())
         )),
-        crate::facts::EnemyKind::of_def(path),
+        EnemyKind::of_def(path),
         Transform::from_translation(position),
         WorldAssetRoot(loaded.scene.clone()),
-        // Same convention as players: unit root, the model scaled by its def.
-        FixSceneTransform::new(Vec3::ZERO, Quat::IDENTITY, Vec3::splat(loaded.def.scale)),
+        // Unit root, the model scaled by its def: feet on the bottom of the collider (0.25
+        // down), and turned round, as the models face +Z and bodies walk along -Z.
+        FixSceneTransform::new(
+            Vec3::new(0.0, -0.25, 0.0),
+            Quat::from_rotation_y(std::f32::consts::PI),
+            Vec3::splat(loaded.def.scale),
+        ),
         Collider::cuboid(0.5, 0.5, 0.45),
         CharacterControl::new(props.speed, 3.0, 1.0),
         Health::full(props.health as i32),
@@ -112,7 +116,6 @@ pub fn spawn_aliens(
     mut alien_counter: ResMut<AlienCounter>,
     mut spawn_alien_mr: MessageReader<SpawnAlien>,
     mut commands: Commands,
-    game_assets: Res<GameAssets>,
     mut game_tracking_mw: MessageWriter<GameTrackingEvent>,
     mut wave_manager: Option<ResMut<WaveManager>>,
     mut def_cache: ResMut<EnemyDefCache>,
@@ -122,82 +125,27 @@ pub fn spawn_aliens(
         return;
     }
     for spawn_alien in spawn_alien_mr.read() {
+        // The wave's def; the default one for a wave that names none (or a broken one).
+        let named = spawn_alien
+            .enemy_def
+            .as_deref()
+            .filter(|path| def_cache.get_or_load(path, &asset_server).is_some());
+        let path = named.unwrap_or(DEFAULT_ENEMY_DEF);
+        let Some(loaded) = def_cache.get_or_load(path, &asset_server) else {
+            error!("no enemy to spawn: {path} cannot be read");
+            continue;
+        };
         alien_counter.count = alien_counter.count.saturating_add(1);
 
-        // Def-driven enemy: model, stats and behaviour from the wave's def.
-        if let Some(path) = &spawn_alien.enemy_def
-            && let Some(loaded) = def_cache.get_or_load(path, &asset_server)
-        {
-            let id = spawn_from_def(&mut commands, path, loaded, spawn_alien.position);
-            if spawn_alien.hunts {
-                crate::infestation::make_hunter(&mut commands.entity(id), loaded);
-            }
-            game_tracking_mw.write(GameTrackingEvent::AlienSpawned);
-            if let Some(ref mut wm) = wave_manager
-                && spawn_alien.for_wave
-            {
-                wm.spawned_this_wave = wm.spawned_this_wave.saturating_add(1);
-            }
-            continue;
+        let id = spawn_from_def(&mut commands, path, loaded, spawn_alien.position);
+        if named.is_none() {
+            // Stories count these as `Killed.Alien`, whatever the default def is.
+            commands
+                .entity(id)
+                .insert(EnemyKind(EnemyKind::BUILT_IN.to_string()));
         }
-
-        let alien_transform = Transform::from_xyz(
-            spawn_alien.position.x,
-            spawn_alien.position.y,
-            spawn_alien.position.z,
-        )
-        .with_scale(Vec3::new(0.25, 0.25, 0.25))
-        .with_rotation(Quat::from_rotation_y(PI * 2.0));
-
-        /*
-               CharacterControl::new(1.0, 3.0, 1.0),
-               Friction::new(0.0),
-               AngularDamping(1.0),
-               LinearDamping(0.9),
-               RigidBody::Dynamic,
-               Collider::capsule(1.0, 1.0),
-               LockedAxes::new().lock_rotation_x().lock_rotation_z(),
-               CollisionLayers::new(
-                   [CollisionLayer::Alien],
-                   [
-                       CollisionLayer::Ball,
-                       CollisionLayer::Impassable,
-                       CollisionLayer::Floor,
-                       CollisionLayer::Alien,
-                       CollisionLayer::Player,
-                       CollisionLayer::AlienGoal,
-                       CollisionLayer::Sensor,
-                       CollisionLayer::PlayerAimSensor,
-                   ]),
-               CurrentTile::default(),
-               CurrentAnimationKey::new("aliens".into(), AnimationKey::Walk),
-               AvoidWallsData::new(0.125, 0.125, 0.125, 5.0),
-               ApproachAndAttackPlayerData::default(),
-               MoveTowardsGoalData { next: None },
-               AlienSightShape::default(),
-               Attack::default(),
-               Health::default(),
-               TouchDamage { dps: 10.0 }
-        */
-
-        let id = commands
-            .spawn((
-                Alien,
-                Faction::Alien,
-                LootDrop("alien".to_string()),
-                crate::facts::EnemyKind(crate::facts::EnemyKind::BUILT_IN.to_string()),
-                alien_transform,
-                WorldAssetRoot(game_assets.alien_scene.clone()),
-                // WindWakerShaderBuilder::default().build(),
-                // PixelShaderBuilder::default()
-                //     .pixel_density(1.0)   // lower = blockier
-                //     .color_levels(2.0)    // lower = fewer colors
-                //     .build(),
-            ))
-            .id();
-
         if spawn_alien.hunts {
-            crate::infestation::make_builtin_hunter(&mut commands.entity(id));
+            crate::infestation::make_hunter(&mut commands.entity(id), loaded);
         }
 
         game_tracking_mw.write(GameTrackingEvent::AlienSpawned);

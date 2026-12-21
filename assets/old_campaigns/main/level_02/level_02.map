@@ -46,6 +46,6 @@ house: bungalow | at: 15, 1 | rotation: 90
 [waves]
 # enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute>
 count: 6 | rate: 8
-enemy: defs/Bunny.ron | count: 10 | rate: 14
+enemy: defs/clown_devil.ron | count: 10 | rate: 14
 count: 8 | rate: 10
-enemy: defs/Blue Demon.ron | count: 3 | rate: 4
+enemy: defs/slender_man.ron | count: 3 | rate: 4

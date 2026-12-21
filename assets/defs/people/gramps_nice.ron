@@ -1,12 +1,12 @@
-// A neighbour (Doctor): stands in a yard (`infestation::neighbours`), runs from monsters.
+// A neighbour (Gramps): stands in a yard (`infestation::neighbours`), runs from monsters.
 // Kept out of assets/defs itself so it is not offered as a player character.
 (
-    model_path: "people/doctor-male.glb",
+    model_path: "npcs/gramps_nice.glb",
     scale: 1.0,
     model_type: Player(()),
     hidden_nodes: [],
     animations: {
-        Idle: "Idle_FoldArms",
+        Idle: "Idle_Listening",
         Walk: "Walk",
         Run: "Sprint",
         Wave: "Help_Two_Arms",

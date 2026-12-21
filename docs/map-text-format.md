@@ -48,7 +48,7 @@ at: 2, 2 | def: defs/door.ron | rotation: 45
 house: bungalow | at: 4, 6 | rotation: 90
 
 [waves]
-enemy: defs/Alien.ron | count: 5 | rate: 10
+enemy: defs/clatter_mouth.ron | count: 5 | rate: 10
 count: 20 | rate: 30
 ```
 

@@ -26,7 +26,7 @@ marker: spawn | at: 135, 217
 
 [waves]
 # enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute>
-enemy: defs/Bunny.ron | count: 12 | rate: 14
-enemy: defs/Spider.ron | count: 10 | rate: 10
-enemy: defs/Blue Demon.ron | count: 6 | rate: 6
+enemy: defs/clown_devil.ron | count: 12 | rate: 14
+enemy: defs/nurse_satan.ron | count: 10 | rate: 10
+enemy: defs/slender_man.ron | count: 6 | rate: 6
 count: 24 | rate: 20

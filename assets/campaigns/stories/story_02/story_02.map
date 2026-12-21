@@ -32,5 +32,5 @@ zone: square | at: 13, 7 | size: 9, 7
 
 [waves]
 count: 8 | rate: 25
-enemy: defs/Spider.ron | count: 6 | rate: 20
+enemy: defs/nurse_satan.ron | count: 6 | rate: 20
 count: 14 | rate: 30

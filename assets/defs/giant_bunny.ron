@@ -1,0 +1,30 @@
+(
+    model_path: "monsters/giant_bunny.glb",
+    // About 1.0 tall (the model is 4.2): twice a player.
+    scale: 0.24,
+    model_type: Enemy((
+        // Tank: slow, thick-hided, hits hard up close.
+        health: 400.0,
+        speed: 1.2,
+        coin_drop: 25,
+        resistances: { Ballistic: 0.6, Blunt: 0.5, Fire: 0.25 },
+        // Too big to panic.
+        reactions: { Burning: Ignore },
+        touch_dps: 20.0,
+        attack: Melee,
+        loot_table: Some("alien"),
+    )),
+    hidden_nodes: [],
+    animations: {
+        Idle: "Idle_A",
+        Walk: "Walk_Large",
+        Run: "Jog",
+        Punch: "Two_Handed_Overhead_Slam",
+        Death: "Death_A",
+        HitReact: "Hit_Chest",
+    },
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {},
+    aim_bones: [],
+)

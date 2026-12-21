@@ -1,0 +1,26 @@
+(
+    model_path: "monsters/clown_devil.glb",
+    // About 0.49 tall: the smallest of them.
+    scale: 0.25,
+    model_type: Enemy((
+        // Swarm: fast, fragile, many.
+        health: 30.0,
+        speed: 3.5,
+        coin_drop: 2,
+        touch_dps: 5.0,
+        loot_table: Some("alien"),
+    )),
+    hidden_nodes: [],
+    animations: {
+        Idle: "Idle_ShakeOff",
+        Walk: "Walk_Happy",
+        Run: "Run_Anime",
+        Punch: "Melee_Hook",
+        Death: "Death_B",
+        HitReact: "Hit_Chest",
+    },
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {},
+    aim_bones: [],
+)

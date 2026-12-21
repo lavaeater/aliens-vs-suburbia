@@ -112,7 +112,7 @@ crawl and counts the facts as settable.
 `assets/campaigns/stories/` (pick it on the player setup screen, or
 `--play --campaign stories`): **Mrs Berg's Gate** has a `gate` and a `yard` zone, a
 `barricade` a choice removes, `mrs_berg` watched by `Destroyed`, a wave that waits for
-`Objective.berg`, `Killed.Bunny` and `LevelSeconds` rewards; **The Square** starts
+`Objective.berg`, `Killed.clown_devil` and `LevelSeconds` rewards; **The Square** starts
 differently for `Campaign.BergSaved` / `BergLeft` / `BergLost` and `CampaignContinued`,
 and ambushes on `Entered.square`.
 

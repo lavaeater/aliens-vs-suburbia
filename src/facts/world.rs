@@ -27,7 +27,7 @@ use turbofacts::keys;
 pub struct StoryId(pub String);
 
 /// What kind of enemy this is, for `Killed.<kind>`: its def's file stem, `Alien` for the
-/// built-in one.
+/// built-in one (a wave without an `enemy:`, `alien::enemy_defs::DEFAULT_ENEMY_DEF`).
 #[derive(Component, Clone, Debug, PartialEq, Eq)]
 pub struct EnemyKind(pub String);
 

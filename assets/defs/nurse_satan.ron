@@ -1,7 +1,7 @@
 (
-    model_path: "packs/monsters/spider.glb",
-    // About 0.9 across and knee high to a player.
-    scale: 0.3,
+    model_path: "monsters/nurse_satan.glb",
+    // About 0.5 tall, a player's height.
+    scale: 0.26,
     model_type: Enemy((
         // Fast and fragile; comes in numbers.
         health: 45.0,
@@ -13,13 +13,12 @@
     )),
     hidden_nodes: [],
     animations: {
-        Idle: "Idle",
-        Walk: "Walk",
-        Run: "Walk",
-        Punch: "Bite",
-        Death: "Death",
-        HitReact: "Hit",
-        Jump: "Jump",
+        Idle: "Fighting_Idle",
+        Walk: "Walk_Stealth",
+        Run: "Run_Stealth",
+        Punch: "Dagger_Stab",
+        Death: "Death_C",
+        HitReact: "Hit_Chest",
     },
     animation_sources: [],
     attachments: [],

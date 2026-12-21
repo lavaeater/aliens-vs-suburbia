@@ -24,7 +24,7 @@ use bevy::asset::AssetServer;
 use bevy::gltf::GltfAssetLabel;
 use bevy::math::{Quat, Vec3};
 use bevy::prelude::*;
-use bevy::world_serialization::WorldAssetRoot;
+use bevy::world_serialization::{WorldAssetRoot, WorldInstance, WorldInstanceSpawner};
 
 #[derive(Component)]
 pub struct FixSceneTransform {
@@ -296,30 +296,42 @@ const fn ability_for_slot(slot: usize) -> crate::player::systems::abilities::Spe
     }
 }
 
-/// Marker placed on the direct scene-root child of the player so we can retarget it later.
+/// Marker placed on the direct scene-root child of a character so we can retarget it later.
 #[derive(Component, Default, Reflect)]
 #[reflect(Component, Default)]
 #[type_path = "avs"]
 pub struct PlayerModelRoot;
 
+/// Put each character's model where its [`FixSceneTransform`] says, once its scene is in.
+///
+/// The component stays on: Bevy respawns a scene whose file loads again (`x.glb` and
+/// `x.glb#Scene0` asked for in the same frame are two loads), and the new model needs it too.
+/// Only the scene's own entities count, not whatever else hangs on the character.
+#[allow(clippy::type_complexity)]
 pub fn fix_scene_transform(
     mut commands: Commands,
-    mut scene_instance_query: Query<(Entity, &FixSceneTransform, &Children)>,
-    mut child_query: Query<&mut Transform, With<Visibility>>,
+    scenes: Query<(&FixSceneTransform, &Children, &WorldInstance)>,
+    mut new_models: Query<&mut Transform, (With<Visibility>, Without<PlayerModelRoot>)>,
+    spawner: Res<WorldInstanceSpawner>,
 ) {
-    for (parent, fix_scene_transform, children) in scene_instance_query.iter_mut() {
+    for (fix, children, instance) in &scenes {
         for child in children.iter() {
-            if let Ok(mut transform) = child_query.get_mut(child) {
-                transform.translation = fix_scene_transform.translation;
-                transform.rotation = fix_scene_transform.rotation;
-                transform.scale = fix_scene_transform.scale;
-                // `try_insert`/`try_remove`: the player and its scene can be despawned
-                // between this queueing and the buffers applying -- the character editor's model
-                // swap does exactly that -- and a plain `insert` on a despawned entity is
-                // a hard error that takes the app down.
-                commands.entity(child).try_insert(PlayerModelRoot);
-                commands.entity(parent).try_remove::<FixSceneTransform>();
+            let Ok(mut transform) = new_models.get_mut(child) else {
+                continue;
+            };
+            if !spawner
+                .iter_instance_entities(**instance)
+                .any(|e| e == child)
+            {
+                continue;
             }
+            transform.translation = fix.translation;
+            transform.rotation = fix.rotation;
+            transform.scale = fix.scale;
+            // `try_insert`: the character and its scene can be despawned between this queueing
+            // and the buffers applying -- the character editor's model swap does exactly that
+            // -- and a plain `insert` on a despawned entity is a hard error.
+            commands.entity(child).try_insert(PlayerModelRoot);
         }
     }
 }
@@ -401,5 +413,70 @@ mod tests {
     fn nothing_spawns_past_the_roster() {
         let out = assign_spawns(&[at(1.0)], &[0], 1);
         assert!(out.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod model_tests {
+    use super::*;
+    use bevy::world_serialization::{WorldAsset, WorldSerializationPlugin};
+
+    /// A model file that loads twice respawns its scene; the new model is fixed up like the
+    /// first (monsters came out four times too big, on first use of their model).
+    #[test]
+    fn a_respawned_model_is_fixed_up_again() {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            WorldSerializationPlugin,
+        ))
+        .register_type::<Transform>()
+        .register_type::<Visibility>()
+        .add_systems(Update, fix_scene_transform);
+
+        let model = || {
+            let mut world = World::new();
+            world.spawn((Transform::default(), Visibility::default()));
+            WorldAsset::new(world)
+        };
+        let scene = app
+            .world_mut()
+            .resource_mut::<Assets<WorldAsset>>()
+            .add(model());
+        let body = app
+            .world_mut()
+            .spawn((
+                WorldAssetRoot(scene.clone()),
+                FixSceneTransform::new(Vec3::ZERO, Quat::IDENTITY, Vec3::splat(0.25)),
+            ))
+            .id();
+        // Something else on the character (a flame, a gun) is left alone.
+        let other = app
+            .world_mut()
+            .spawn((Transform::default(), Visibility::default(), ChildOf(body)))
+            .id();
+
+        let settle = |app: &mut App| {
+            for _ in 0..8 {
+                app.update();
+            }
+            let children = app.world().get::<Children>(body).expect("children");
+            let model = children.iter().find(|&c| c != other).expect("the model");
+            (model, app.world().get::<Transform>(model).unwrap().scale.x)
+        };
+        let (first, scale) = settle(&mut app);
+        assert!((scale - 0.25).abs() < 1e-6, "{scale}");
+
+        // The second load: the asset is replaced.
+        app.world_mut()
+            .resource_mut::<Assets<WorldAsset>>()
+            .insert(&scene, model())
+            .expect("the scene");
+        let (second, scale) = settle(&mut app);
+        assert_ne!(first, second, "the scene was respawned");
+        assert!((scale - 0.25).abs() < 1e-6, "{scale}");
+        let untouched = app.world().get::<Transform>(other).unwrap().scale.x;
+        assert!((untouched - 1.0).abs() < 1e-6);
     }
 }

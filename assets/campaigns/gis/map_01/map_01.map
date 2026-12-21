@@ -21,5 +21,5 @@ marker: player | at: 120, 118
 [waves]
 # enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute>
 count: 8 | rate: 8
-enemy: defs/Bunny.ron | count: 12 | rate: 12
+enemy: defs/clown_devil.ron | count: 12 | rate: 12
 count: 20 | rate: 15

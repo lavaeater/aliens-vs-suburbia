@@ -35,8 +35,8 @@ wwwwwwwwwwwwwwwwwwwwwwwwwwww
 
 [waves]
 # enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute>
-enemy: defs/Bunny.ron | count: 12 | rate: 12
+enemy: defs/clown_devil.ron | count: 12 | rate: 12
 count: 10 | rate: 10
-enemy: defs/Bunny.ron | count: 20 | rate: 24
+enemy: defs/clown_devil.ron | count: 20 | rate: 24
 count: 12 | rate: 12
-enemy: defs/Alpaking.ron | count: 5 | rate: 8
+enemy: defs/man_bear_pig.ron | count: 5 | rate: 8

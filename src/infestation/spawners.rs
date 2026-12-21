@@ -315,7 +315,7 @@ mod tests {
 
     fn wave(count: u32) -> SpawnerWave {
         SpawnerWave {
-            enemy_def: Some("defs/Monster.ron".into()),
+            enemy_def: Some("defs/alien_offspring.ron".into()),
             count,
             interval: 1.0,
         }

@@ -1,12 +1,12 @@
-// A neighbour (Man in an orange top): stands in a yard (`infestation::neighbours`), runs from monsters.
+// A neighbour (Man dressed for casual Friday): stands in a yard (`infestation::neighbours`), runs from monsters.
 // Kept out of assets/defs itself so it is not offered as a player character.
 (
-    model_path: "people/man-orange-top.glb",
+    model_path: "npcs/man_casual_friday.glb",
     scale: 1.0,
     model_type: Player(()),
     hidden_nodes: [],
     animations: {
-        Idle: "Idle_TalkingPhone",
+        Idle: "Farm_Watering",
         Walk: "Walk",
         Run: "Sprint",
         Wave: "Help_Two_Arms",

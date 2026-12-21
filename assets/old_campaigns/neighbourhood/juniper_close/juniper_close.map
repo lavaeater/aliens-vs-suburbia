@@ -18,7 +18,7 @@ height: 42
 seed: 0
 
 [waves]
-enemy: defs/Monster.ron | count: 3 | rate: 20
-enemy: defs/Spider.ron | count: 6 | rate: 40
-enemy: defs/Monster.ron | count: 5 | rate: 24
-enemy: defs/Spider.ron | count: 4 | rate: 30
+enemy: defs/alien_offspring.ron | count: 3 | rate: 20
+enemy: defs/nurse_satan.ron | count: 6 | rate: 40
+enemy: defs/alien_offspring.ron | count: 5 | rate: 24
+enemy: defs/nurse_satan.ron | count: 4 | rate: 30

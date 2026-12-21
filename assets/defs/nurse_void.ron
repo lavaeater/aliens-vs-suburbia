@@ -1,7 +1,9 @@
 (
-    model_path: "packs/monsters/Alpaking Evolved.glb",
-    scale: 0.5595605,
+    model_path: "monsters/nurse_void.glb",
+    // About 1.2 tall: the boss.
+    scale: 0.55,
     model_type: Enemy((
+        // Boss: enormous health, slow, crushing up close.
         health: 900.0,
         speed: 1.0,
         coin_drop: 40,
@@ -16,16 +18,15 @@
     )),
     hidden_nodes: [],
     animations: {
-        Idle: "CharacterArmature|Flying_Idle",
+        Idle: "Levitate_Idle",
+        Walk: "Walk_Injured",
+        Run: "Zombie_Walk_2",
+        Punch: "Two_Handed_Horizontal_Swing",
+        Death: "Death_C",
+        HitReact: "Hit_Chest",
     },
     animation_sources: [],
     attachments: [],
-    hardpoints: {
-        "sight": (
-            anchor: Some("Head"),
-            translation: (-0.0004, 0.001, -0.0013),
-            rotation_euler_deg: (-0.0, -90.0, 100.0),
-        ),
-    },
+    hardpoints: {},
     aim_bones: [],
 )

@@ -1,12 +1,12 @@
-// A neighbour (Old lady): stands in a yard (`infestation::neighbours`), runs from monsters.
+// A neighbour (Yoga girl): stands in a yard (`infestation::neighbours`), runs from monsters.
 // Kept out of assets/defs itself so it is not offered as a player character.
 (
-    model_path: "people/old-lady.glb",
+    model_path: "npcs/girl_yoga.glb",
     scale: 1.0,
     model_type: Player(()),
     hidden_nodes: [],
     animations: {
-        Idle: "Farm_Harvest",
+        Idle: "Farm_PlantSeed",
         Walk: "Walk",
         Run: "Sprint",
         Wave: "Help_Two_Arms",

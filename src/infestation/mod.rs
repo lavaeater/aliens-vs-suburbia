@@ -29,7 +29,7 @@ use crate::general::components::map_components::{InfestationRules, WaveDef};
 use crate::general::events::map_events::LoadMap;
 use crate::map::MapFeatures;
 
-pub use hunters::{make_builtin_hunter, make_hunter};
+pub use hunters::make_hunter;
 pub use neighbours::{Neighbour, SpawnNeighbour};
 pub use spawners::Spawner;
 

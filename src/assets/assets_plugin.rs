@@ -18,10 +18,8 @@ impl Plugin for AssetsPlugin {
 pub struct GameAssets {
     pub player_scene: Handle<WorldAsset>,
     pub ball_scene: Handle<WorldAsset>,
-    pub alien_scene: Handle<WorldAsset>,
     pub alien_construct: Handle<WorldAsset>,
     pub player_gltf: Handle<Gltf>,
-    pub alien_gltf: Handle<Gltf>,
 }
 
 pub fn load_player_assets(
@@ -50,7 +48,5 @@ fn load_assets(
         &char_folder,
     );
     game_assets.ball_scene = asset_server.load("ball_fab.glb#Scene0");
-    game_assets.alien_scene = asset_server.load("quaternius/alien.glb#Scene0");
     game_assets.alien_construct = asset_server.load("player.glb#Scene0");
-    game_assets.alien_gltf = asset_server.load("quaternius/alien.glb");
 }

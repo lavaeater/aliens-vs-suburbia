@@ -1,0 +1,27 @@
+(
+    model_path: "monsters/slender_man.glb",
+    // About 0.74 tall: thin, and well above the players.
+    scale: 0.31,
+    model_type: Enemy((
+        // Ranged: hangs back and shoots.
+        health: 80.0,
+        speed: 1.8,
+        coin_drop: 6,
+        touch_dps: 8.0,
+        attack: Ranged(damage: 8, range: 9.0, fire_rate_per_minute: 30.0),
+        loot_table: Some("alien"),
+    )),
+    hidden_nodes: [],
+    animations: {
+        Idle: "Idle_Subtle",
+        Walk: "Walk_Formal",
+        Run: "Jog",
+        Punch: "Spell_Simple_Shoot",
+        Death: "Death_D",
+        HitReact: "Hit_Chest",
+    },
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {},
+    aim_bones: [],
+)

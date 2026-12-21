@@ -3,7 +3,7 @@
 // - a named placement: `barricade`, taken away by Remove; `mrs_berg`, watched by Destroyed
 // - a choice in a crawl (story_01_crawl_gate.ron) setting Campaign.* facts for level 2
 // - the card between levels says what happened (LevelWonText / LevelLostText)
-// - a wave that waits (wave 2 waits for Objective.berg), kills per kind (Killed.Bunny)
+// - a wave that waits (wave 2 waits for Objective.berg), kills per kind (Killed.clown_devil)
 [
     (
         name: "Intro",
@@ -27,7 +27,7 @@
             Act(Remove("barricade")),
             Act(Shake(0.3)),
             Act(Bark("Mrs Berg: Oh, bless you!")),
-            Act(SpawnEnemies(def: "defs/Bunny.ron", count: 3, at: Zone("yard"))),
+            Act(SpawnEnemies(def: "defs/clown_devil.ron", count: 3, at: Zone("yard"))),
             SetFact(key: "Objective.berg", value: Bool(true)),
             SetFact(key: "ObjectiveText", value: Text("Keep Mrs Berg alive and hold the street")),
             SetFact(key: "LevelWonText", value: Text("Mrs Berg is safe.\nShe says she owes you a coffee.")),
@@ -55,9 +55,9 @@
         ],
     ),
     (
-        name: "Bunny hunter",
-        rules: [(name: "six down", criteria: [IntCmp(key: "Killed.Bunny", op: Ge, value: 6)])],
-        consequences: [Act(Bark("That's the bunnies thinned out.")), Act(GiveCoins(40))],
+        name: "Clown hunter",
+        rules: [(name: "six down", criteria: [IntCmp(key: "Killed.clown_devil", op: Ge, value: 6)])],
+        consequences: [Act(Bark("That's the clowns thinned out.")), Act(GiveCoins(40))],
     ),
     (
         name: "Supplies",
