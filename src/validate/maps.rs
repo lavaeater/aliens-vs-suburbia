@@ -195,7 +195,12 @@ fn check_on_base(report: &mut Report, file: &str, level: &MapFile) {
     if count(MarkerKind::Player) == 0 {
         report.error(file, "no player marker (`marker: player | at: x, y`)");
     }
-    if level.infestation.is_none() {
+    if let Some(ride) = &level.ride
+        && !std::path::Path::new("assets").join(&ride.car).is_file()
+    {
+        report.error(file, format!("the ride's car {} is missing", ride.car));
+    }
+    if level.infestation.is_none() && level.ride.is_none() {
         if count(MarkerKind::Spawn) == 0 {
             report.error(file, "no alien spawn marker (`marker: spawn | at: x, y`)");
         }

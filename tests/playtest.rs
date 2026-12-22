@@ -12,7 +12,12 @@
 use bevy_playtest::battery;
 use bevy_playtest::enums::PlaytestStatus;
 
-const GAME: &str = env!("CARGO_BIN_EXE_aliens-vs-suburbia");
+/// The game's binary: `PLAYTEST_GAME`, a copy of it, so building can go on during a run
+/// (a build without the `playtest` feature replaces the usual one).
+fn game() -> String {
+    std::env::var("PLAYTEST_GAME")
+        .unwrap_or_else(|_| env!("CARGO_BIN_EXE_aliens-vs-suburbia").to_string())
+}
 
 /// Runs `scenario` (a file stem in `tests/playtest/`, or `battery` for the built-in one),
 /// keeps the report and fails with the findings unless the run passed.
@@ -25,7 +30,7 @@ fn play(scenario: &str) {
             env!("CARGO_MANIFEST_DIR")
         )
     };
-    let report = match battery::run(GAME, &path) {
+    let report = match battery::run(&game(), &path) {
         Ok(report) => report,
         Err(e) => panic!("{scenario}: the run did not happen: {e}"),
     };
@@ -169,6 +174,8 @@ fn level_count(campaign: &str) -> usize {
 /// it is won (`--win-after`), so the run goes on through the intermission card into the next
 /// level. Scenarios are written to `target/playtest/scenarios/`; reports to
 /// `target/playtest/<campaign>_<level>.json`. All levels run, then the failures are listed.
+/// `PLAYTEST_ONLY=gis_01,gis_04` runs only those, for splitting the list over a few
+/// processes.
 #[test]
 #[ignore = "launches the game headless once per campaign level (minutes)"]
 fn campaigns() {
@@ -194,11 +201,15 @@ fn campaigns() {
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_else(|| panic!("tests/playtest/match_invariants.json does not read"));
 
+    let only = std::env::var("PLAYTEST_ONLY").ok();
     let mut failures = Vec::new();
     for campaign in &campaigns {
         let levels = level_count(campaign);
         for level in 1..=levels {
             let name = format!("{campaign}_{level:02}");
+            if only.as_ref().is_some_and(|o| !o.split(',').any(|n| n == name)) {
+                continue;
+            }
             let seed = 1000 + level as u64;
             // The last level's win goes to the victory card and back to the main menu at
             // about 35 s, and the menu stands still: `frozen_world` would call that a hang. So
@@ -232,7 +243,7 @@ fn campaigns() {
                 panic!("{name}: scenario not written: {e}");
             }
             let path = json.to_string_lossy().into_owned();
-            match battery::run(GAME, &path) {
+            match battery::run(&game(), &path) {
                 Ok(report) => {
                     keep(&name, &report);
                     if report.status == PlaytestStatus::Pass {
@@ -265,7 +276,7 @@ fn coop_level_01() {
 fn sweep_level_01() {
     use bevy_playtest::sweep::{SweepConfig, run_sweep_and_gate};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut config = SweepConfig::new(GAME)
+    let mut config = SweepConfig::new(game())
         .scenario(root.join("tests/playtest/level_01.json").to_string_lossy())
         .seeds(vec![42, 43, 99, 1234, 2718])
         .parallel(2)

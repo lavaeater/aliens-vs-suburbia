@@ -1,0 +1,12 @@
+// gis_06's own stories, loaded on top of the base level-flow ones (`MapFile::stories`).
+// Placeholder texts. The ride itself (src/ride) says how far is left and wins the level.
+[
+    (
+        name: "gis_06 intro",
+        repeat: false,
+        rules: [
+            (name: "started", criteria: [BoolIs(key: "LevelStarted", expected: true)]),
+        ],
+        consequences: [Emit(effect: "crawl:gis_06_crawl_intro")],
+    ),
+]

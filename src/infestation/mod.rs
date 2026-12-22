@@ -218,13 +218,13 @@ fn infestation_facts(
         facts.set_text(crate::facts::keys::OBJECTIVE_TEXT, objective);
     }
 
-    // Still to come: what the standing spawners have left (one for the trickle that
-    // never ends while one stands), plus one while any have yet to open.
+    // Still to come: what the standing spawners have left, plus far more than can die in
+    // one frame while there is a spawner left (the kills are counted before this is).
     let pending: u32 = spawners
         .iter()
         .map(Spawner::pending)
         .sum::<u32>()
-        .saturating_add(u32::from(infestation.unopened() > 0));
+        .saturating_add(if left > 0 { 1000 } else { 0 });
     let to_spawn = tracker
         .aliens_killed
         .saturating_add(i32::try_from(monsters.iter().count()).unwrap_or(i32::MAX))

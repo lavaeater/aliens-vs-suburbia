@@ -38,6 +38,7 @@ pub(crate) mod general;
 pub(crate) mod gore;
 pub(crate) mod house_editor;
 pub(crate) mod infestation;
+pub(crate) mod ride;
 pub(crate) mod intro;
 pub(crate) mod items;
 pub(crate) mod loot;

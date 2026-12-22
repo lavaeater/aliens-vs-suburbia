@@ -406,3 +406,14 @@ A Linux job (lavapipe + Bevy's link deps) running the playtest tests nightly or 
   honest (it tests `AdvanceCrawl`), the second keeps runs about combat.
 - Does it pay to turn `--smoke`'s own driving into a scenario, so the harness's seeded
   bot replaces our ad-hoc one and failures become minimizable?
+
+## Splitting the campaign run
+
+`campaigns` plays the levels one after another. To run them side by side, and to keep building
+meanwhile, give each process some of the levels and a copy of the game built with the feature:
+
+```bash
+cargo test --features playtest --test playtest --no-run && cp target/debug/aliens-vs-suburbia /tmp/game
+PLAYTEST_GAME=/tmp/game PLAYTEST_ONLY=gis_01,gis_02 \
+  cargo test --features playtest --test playtest campaigns -- --ignored
+```

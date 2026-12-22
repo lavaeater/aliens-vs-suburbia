@@ -59,7 +59,7 @@ use std::path::{Path, PathBuf};
 
 use crate::general::components::map_components::{
     BuildingKind, BuildingOutline, DecorationItem, HousePlacement, InfestationRules, LootSpread,
-    MapFile, MapGenerator, Marker, MarkerKind, Region, RoadKind, RoadLine, TilePlacement, WaveDef,
+    MapFile, MapGenerator, Marker, MarkerKind, Region, RideRules, RoadKind, RoadLine, TilePlacement, WaveDef,
     Zone,
 };
 use crate::map::{BitFlags, MapFeatures, house};
@@ -127,6 +127,7 @@ enum Section {
     Buildings,
     Waves,
     Markers,
+    Ride,
     Zones,
 }
 
@@ -146,6 +147,7 @@ impl Section {
             "buildings" => Self::Buildings,
             "waves" => Self::Waves,
             "markers" => Self::Markers,
+            "ride" => Self::Ride,
             _ => return None,
         })
     }
@@ -203,6 +205,7 @@ pub fn parse(text: &str) -> Result<MapFile, String> {
             Some(Section::Buildings) => building(line).map(|b| map.buildings.push(b)),
             Some(Section::Waves) => wave(line).map(|w| map.waves.push(w)),
             Some(Section::Markers) => marker(line).map(|m| map.markers.push(m)),
+            Some(Section::Ride) => ride(line).map(|r| map.ride = Some(r)),
         };
         result.map_err(|e| at_line(line_no, e))?;
     }
@@ -593,6 +596,18 @@ fn rotation_steps(degrees: i32) -> Result<u8, String> {
     u8::try_from(degrees.div_euclid(45)).map_err(|e| e.to_string())
 }
 
+fn ride(line: &str) -> Result<RideRules, String> {
+    let mut fields = Fields::parse(line)?;
+    let car = fields.require("car")?.to_string();
+    let speed = number("speed", fields.require("speed")?)?;
+    let route = points(&mut fields, "route")?;
+    fields.finish()?;
+    if route.len() < 2 {
+        return Err("ride: a route has at least two points".into());
+    }
+    Ok(RideRules { car, speed, route })
+}
+
 fn marker(line: &str) -> Result<Marker, String> {
     let mut fields = Fields::parse(line)?;
     let name = fields.require("marker")?;
@@ -868,6 +883,21 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
         ));
     }
 
+    if let Some(ride) = &map.ride {
+        let points: Vec<String> = ride.route.iter().map(|[x, y]| format!("{x},{y}")).collect();
+        lines.extend([
+            String::new(),
+            "[ride]".into(),
+            "# car: <model under assets/> | speed: <m/s> | route: <x,y in tiles> ...".into(),
+            format!(
+                "car: {} | speed: {} | route: {}",
+                ride.car,
+                ride.speed,
+                points.join(" ")
+            ),
+        ]);
+    }
+
     lines.extend([
         String::new(),
         "[waves]".into(),
@@ -1096,6 +1126,16 @@ count: 3
         assert_eq!(map.waves[1].enemy_def, "");
         assert_eq!(map.waves[1].count, 3);
         assert_eq!(map.waves[1].spawn_rate_per_minute, 20.0);
+    }
+
+    #[test]
+    fn a_ride_survives_a_round_trip() {
+        let line = "car: packs/city/SUV.glb | speed: 3.5 | route: 0.5,1 2,3.25";
+        let map = parse(&format!("[tiles]\nww\n[ride]\n{line}\n")).unwrap();
+        assert_eq!(map.ride.as_ref().map(|r| r.route.len()), Some(2));
+        let written = to_text(&map).unwrap();
+        assert!(written.contains(line), "{written}");
+        assert!(parse("[tiles]\nww\n[ride]\ncar: a.glb | speed: 3 | route: 1,1\n").is_err());
     }
 
     #[test]

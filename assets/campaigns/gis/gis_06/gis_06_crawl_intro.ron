@@ -1,0 +1,12 @@
+// Placeholder text.
+(
+    title: "Den sista bilen",
+    lines: [
+        "Placeholder: Nycklarna satt i. Ingen frågade vems bilen var.",
+        "",
+        "Upp på taket. Skjut allt som håller sig fast.",
+    ],
+    style: Scroll(tilt: 0.0),
+    speed: 55.0,
+    backdrop: 0.15,
+)

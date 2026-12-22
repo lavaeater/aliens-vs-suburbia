@@ -30,6 +30,11 @@
             title: "The Whole Town",
             tagline: "Placeholder: they are everywhere now.",
         ),
+        (
+            map: "campaigns/gis/gis_06/gis_06.map",
+            title: "The Way Out",
+            tagline: "Placeholder: everybody on the roof of the car.",
+        ),
     ],
     victory_title: "THE TOWN IS HELD",
     victory_lines: [

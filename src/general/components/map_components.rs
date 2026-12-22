@@ -294,6 +294,21 @@ pub struct MapFile {
     /// Named areas for stories ([`Zone`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub zones: Vec<Zone>,
+    /// Play the level from the roof of a car (`crate::ride`). Its route is in base map tiles on
+    /// a level cut from one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ride: Option<RideRules>,
+}
+
+/// The car of a ride level (`crate::ride`), the `[ride]` section of a `.map`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct RideRules {
+    /// The model, inside `assets/`: in metres, driving along +Z.
+    pub car: String,
+    /// Metres a second, with nothing hanging on to it.
+    pub speed: f32,
+    /// Where it drives, in map coordinates like the roads'.
+    pub route: Vec<[f32; 2]>,
 }
 
 /// A rectangle of tiles: top-left `x`, `y`, and its size.

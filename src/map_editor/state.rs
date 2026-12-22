@@ -113,6 +113,8 @@ pub struct MapEditorState {
     pub level_rules: (Option<u32>, Vec<String>, Option<u32>),
     /// The map's infestation rules, kept as they were (no editor for them yet).
     pub infestation: Option<crate::general::components::map_components::InfestationRules>,
+    /// The map's ride, kept the same way.
+    pub ride: Option<crate::general::components::map_components::RideRules>,
     /// The map's story zones, kept as they were (edited in the `.map` or the campaign editor).
     pub zones: Vec<crate::general::components::map_components::Zone>,
     pub width: usize,
@@ -193,6 +195,7 @@ impl Default for MapEditorState {
             loot: None,
             level_rules: (None, Vec::new(), None),
             infestation: None,
+            ride: None,
             zones: Vec::new(),
             width,
             height,
@@ -664,6 +667,7 @@ impl MapEditorState {
             coins: self.level_rules.2,
             generator: MapGenerator::default(),
             infestation: self.infestation.clone(),
+            ride: self.ride.clone(),
             zones: self.zones.clone(),
             townsfolk: None,
             // The map editor edits whole maps, not levels on a base map.
@@ -708,6 +712,7 @@ impl MapEditorState {
         self.loot = map.loot;
         self.level_rules = (map.escape_limit, map.weapons, map.coins);
         self.infestation = map.infestation;
+        self.ride = map.ride;
         self.zones = map.zones;
         self.cursor = (
             self.cursor.0.clamp(0, self.width as i32 - 1),

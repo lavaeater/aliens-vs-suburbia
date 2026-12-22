@@ -679,7 +679,7 @@ mod tests {
                 "{}: player spawn",
                 level.map
             );
-            let classic = map.infestation.is_none();
+            let classic = map.infestation.is_none() && map.ride.is_none();
             assert!(
                 !classic || has(crate::map::MapFeatures::EnemySpawn),
                 "{}: enemy spawn",

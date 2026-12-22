@@ -260,6 +260,13 @@ pub fn compose_level(base: &MapFile, level: &MapFile) -> Result<MapFile, String>
             .iter()
             .filter_map(|z| zone_in(z, region))
             .collect(),
+        ride: level.ride.clone().map(|mut ride| {
+            for [x, y] in &mut ride.route {
+                *x -= region.x as f32;
+                *y -= region.y as f32;
+            }
+            ride
+        }),
         ..MapFile::default()
     })
 }
@@ -415,6 +422,7 @@ pub fn split_level(map: &MapFile, base_ref: &str) -> (MapFile, MapFile) {
         markers,
         placements: map.placements.clone(),
         zones: map.zones.clone(),
+        ride: map.ride.clone(),
         waves: map.waves.clone(),
         stories: map.stories.clone(),
         loot: map.loot.clone(),

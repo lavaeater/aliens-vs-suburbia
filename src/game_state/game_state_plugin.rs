@@ -101,7 +101,7 @@ impl Plugin for GamePlugin {
                 crate::campaign::CampaignPlugin,
             ))
             .add_plugins((
-                crate::infestation::InfestationPlugin,
+                (crate::infestation::InfestationPlugin, crate::ride::RidePlugin),
                 CampaignEditorPlugin,
                 crate::townsfolk::TownsfolkPlugin,
                 crate::status::StatusPlugin,
