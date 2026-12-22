@@ -58,6 +58,9 @@ const MIN_PATH: f32 = 0.35;
 const CAP_STEPS: usize = 10;
 /// Longest piece of ribbon, in tiles, so it follows the hills (and chunks stay small).
 const MAX_PIECE: f32 = 1.0;
+/// And the widest, across it: with points only at its edges a wide road would cut through a
+/// rise and hang over a dip.
+const MAX_ACROSS: f32 = 0.5;
 /// A sharp bend's mitre is cut off at this many half-widths.
 const MITRE_LIMIT: f32 = 2.5;
 
@@ -171,31 +174,77 @@ impl Sink<'_> {
         self.out.entry((chunk_of(tile), layer)).or_default()
     }
 
+    /// Nothing to follow: the fewest triangles will do.
+    fn flat(&self) -> bool {
+        let (lowest, highest) = self.ground.range();
+        highest - lowest < 1e-3
+    }
+
     fn quad(&mut self, corners: [Vec2; 4], layer: RoadLayer) {
         let middle = (corners[0] + corners[1] + corners[2] + corners[3]) / 4.0;
         let lift = self.floor_y + layer.lift() * self.tile;
-        let ground = self.ground;
+        let (ground, tile, flat) = (self.ground, self.tile, self.flat());
         let mesh = self.mesh(middle, layer);
-        let [a, b, c, d] = corners.map(|p| mesh.vertex(p.x, p.y, lift, ground));
-        mesh.triangle(a, b, c);
-        mesh.triangle(a, c, d);
+        // From the a-b side over to the d-c side.
+        let [a, b, c, d] = corners;
+        let strips = if flat {
+            1
+        } else {
+            (a.distance(d).max(b.distance(c)) / (MAX_ACROSS * tile)).ceil().max(1.0) as usize
+        };
+        let mut last = None;
+        for i in 0..=strips {
+            let over = i as f32 / strips as f32;
+            let (p, q) = (a.lerp(d, over), b.lerp(c, over));
+            let now = (
+                mesh.vertex(p.x, p.y, lift, ground),
+                mesh.vertex(q.x, q.y, lift, ground),
+            );
+            if let Some((a, b)) = last.replace(now) {
+                let (d, c) = now;
+                mesh.triangle(a, b, c);
+                mesh.triangle(a, c, d);
+            }
+        }
     }
 
     fn disc(&mut self, centre: Vec2, radius: f32, layer: RoadLayer) {
         let lift = self.floor_y + layer.lift() * self.tile;
+        let (rings, steps) = if self.flat() {
+            (1, CAP_STEPS)
+        } else {
+            let pieces = |length: f32| (length / (MAX_ACROSS * self.tile)).ceil() as usize;
+            (
+                pieces(radius).max(1),
+                pieces(radius * std::f32::consts::TAU).max(CAP_STEPS),
+            )
+        };
         let ground = self.ground;
         let mesh = self.mesh(centre, layer);
         let middle = mesh.vertex(centre.x, centre.y, lift, ground);
-        let rim: Vec<u32> = (0..CAP_STEPS)
-            .map(|i| {
-                let angle = i as f32 / CAP_STEPS as f32 * std::f32::consts::TAU;
-                let p = centre + Vec2::from_angle(angle) * radius;
-                mesh.vertex(p.x, p.y, lift, ground)
-            })
-            .collect();
-        for (i, &a) in rim.iter().enumerate() {
-            let b = rim.get(i + 1).or(rim.first()).copied().unwrap_or(a);
-            mesh.triangle(middle, a, b);
+        let mut inner: Vec<u32> = Vec::new();
+        for ring in 1..=rings {
+            let out = radius * ring as f32 / rings as f32;
+            let rim: Vec<u32> = (0..steps)
+                .map(|i| {
+                    let angle = i as f32 / steps as f32 * std::f32::consts::TAU;
+                    let p = centre + Vec2::from_angle(angle) * out;
+                    mesh.vertex(p.x, p.y, lift, ground)
+                })
+                .collect();
+            for (i, &a) in rim.iter().enumerate() {
+                let b = rim.get(i + 1).or(rim.first()).copied().unwrap_or(a);
+                let within = inner.get(i).copied().zip(
+                    inner.get(i + 1).or(inner.first()).copied(),
+                );
+                if let Some((c, d)) = within {
+                    mesh.triangle(c, a, b);
+                    mesh.triangle(c, b, d);
+                } else {
+                    mesh.triangle(middle, a, b);
+                }
+            }
+            inner = rim;
         }
     }
 
@@ -347,6 +396,32 @@ mod tests {
                     })
                     .fold(f32::MAX, f32::min);
                 assert!(d <= 2.0 * MITRE_LIMIT + 1e-3, "{q} is {d} off the road");
+            }
+        }
+    }
+
+    /// A wide road over a ridge along its middle, and along a dip: nowhere under the lawn,
+    /// nor hanging over it, but for a hair where a triangle spans the crease.
+    #[test]
+    fn a_wide_road_follows_the_ground_across_as_well() {
+        for middle in [130, 70] {
+            let map = crate::general::components::map_components::MapFile {
+                elevation: (0..7)
+                    .map(|row| vec![if row == 3 { middle } else { 100 }; 7])
+                    .collect(),
+                ..Default::default()
+            };
+            let hill = GroundHeight::new(&map, 1.0);
+            let mut wide = road(RoadKind::Service, &[[2.0, 6.0], [10.0, 6.0]]);
+            wide.width = 6.0;
+            for mesh in build_roads(&[wide], 1.0, 0.0, &hill).values() {
+                let (positions, indices) = mesh.parts();
+                for tri in indices.as_chunks::<3>().0 {
+                    let [a, b, c] = tri.map(|i| bevy::math::Vec3::from(positions[i as usize]));
+                    let mid = (a + b + c) / 3.0;
+                    let off = mid.y - hill.height(mid.x, mid.z);
+                    assert!((-0.02..0.06).contains(&off), "{mid} is {off} over the ground");
+                }
             }
         }
     }
