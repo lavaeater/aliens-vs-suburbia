@@ -23,7 +23,7 @@ pub struct GibAssets {
 }
 
 /// How many chunks a corpse bursts into.
-const GIB_COUNT: u32 = 6;
+const GIB_COUNT: u32 = 9;
 /// How long gibs linger before fading away.
 const GIB_LIFETIME: f32 = 6.0;
 
@@ -115,6 +115,7 @@ pub fn spawn_gibs_on_death(
                     AngularVelocity(Vec3::new(rng.signed(), rng.signed(), rng.signed()) * 12.0),
                     // No fade (opaque chunks) — just linger, then vanish.
                     Ephemeral::new(GIB_LIFETIME).no_fade(),
+                    crate::gore::blood::Bleeding::new(1.5, 0, 0.0),
                 ))
                 .id();
 

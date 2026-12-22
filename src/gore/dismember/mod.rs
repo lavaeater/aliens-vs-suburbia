@@ -201,6 +201,7 @@ pub fn dismember_the_dead(
                 let floor = tiles.floor_level + ground.height(at.x, at.z);
                 at.y = at.y.max(floor - lowest + 0.02);
             }
+            let size = part.points.iter().map(|p| p.length()).fold(0.0f32, f32::max);
             let body = commands
                 .spawn((
                     Name::new("Body part"),
@@ -219,6 +220,12 @@ pub fn dismember_the_dead(
                     LinearVelocity(dir * speed),
                     AngularVelocity(spin),
                     Ephemeral::new(PART_LIFETIME).no_fade(),
+                    // The bigger the part, the more there is in it.
+                    crate::gore::blood::Bleeding::new(
+                        3.0,
+                        if size > 0.25 { 4 } else { 1 },
+                        0.25 + size.min(0.6),
+                    ),
                 ))
                 .id();
             for (mesh, material) in part.meshes {

@@ -10,7 +10,7 @@ use crate::general::systems::health_monitor_system::health_monitor_system;
 use crate::gore::barks::{
     AtrocityMeter, BarkState, bark_on_events, reset_atrocity, setup_bark_caption, tick_bark_caption,
 };
-use crate::gore::blood::{setup_blood_assets, spawn_blood_on_damage};
+use crate::gore::blood::{HitStop, bleed, end_hit_stop, hit_stop, spread_pools, setup_blood_assets, spawn_blood_on_damage};
 use crate::gore::components::{DamageDealt, EntityDied, GoreBudget};
 use crate::gore::despair::{DespairSettings, Heartbeat, apply_despair, despair_heartbeat};
 use crate::gore::dismember::{
@@ -33,6 +33,8 @@ impl Plugin for GorePlugin {
             .add_message::<GunSound>()
             .add_message::<crate::gore::barks::Say>()
             .init_resource::<GoreBudget>()
+            .init_resource::<HitStop>()
+            .add_systems(OnExit(GameState::InGame), end_hit_stop)
             .init_resource::<crate::gore::house_fire::Buildings>()
             .init_resource::<AtrocityMeter>()
             .init_resource::<BarkState>()
@@ -59,7 +61,7 @@ impl Plugin for GorePlugin {
                 Update,
                 (
                     record_last_hit,
-                    spawn_blood_on_damage,
+                    (spawn_blood_on_damage, bleed, spread_pools).chain(),
                     spawn_gibs_on_death,
                     cycle_gib_style,
                     destroy_damaged_terrain,
@@ -83,7 +85,7 @@ impl Plugin for GorePlugin {
             // path despawns it.
             .add_systems(
                 Update,
-                dismember_the_dead
+                (dismember_the_dead, hit_stop)
                     .after(apply_damage)
                     .before(health_monitor_system)
                     .run_if(in_state(GameState::InGame)),

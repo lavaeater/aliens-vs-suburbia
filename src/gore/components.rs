@@ -107,8 +107,8 @@ pub struct GoreBudget {
 impl Default for GoreBudget {
     fn default() -> Self {
         Self {
-            max_decals: 400,
-            max_gibs: 200,
+            max_decals: 1200,
+            max_gibs: 260,
             decals: VecDeque::new(),
             gibs: VecDeque::new(),
         }
