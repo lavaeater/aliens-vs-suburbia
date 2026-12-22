@@ -501,6 +501,7 @@ fn start_crawl(
     mut intro: ResMut<Intro>,
     campaign: Res<Campaign>,
     library: Res<crate::crawl::CrawlLibrary>,
+    settings: Res<GameSettings>,
     mut queue: ResMut<CrawlQueue>,
 ) {
     if intro.crawl_tried || intro.stage != Stage::Flying {
@@ -521,10 +522,9 @@ fn start_crawl(
         return;
     };
     let id = format!("{stem}_crawl_intro");
-    let Some(spec) = library.0.get(&id) else {
+    let Some(mut spec) = library.in_language(&id, &settings.language) else {
         return;
     };
-    let mut spec = spec.clone();
     spec.modal = false;
     queue.push(spec);
     intro.crawl = Some(id);

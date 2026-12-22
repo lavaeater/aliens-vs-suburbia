@@ -121,7 +121,9 @@ pub fn check_crawls(report: &mut Report) {
             }
             Err(e) => report.error(&path, format!("does not parse: {e}")),
         }
-        if !shown.contains(id) {
+        // A translation (`<id>.en.ron`) shows where its original does.
+        let original = id.split_once('.').map_or(id, |(original, _)| original);
+        if !shown.contains(original) {
             report.warn(
                 &path,
                 format!("no story shows it (Emit(effect: \"crawl:{id}\"))"),

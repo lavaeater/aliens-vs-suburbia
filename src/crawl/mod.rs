@@ -36,6 +36,7 @@ use lava_ui_builder::crawl::{
     MoveCrawlChoice,
 };
 
+use crate::settings::resources::GameSettings;
 use crate::assets::content;
 use crate::control::bindings::{ControlBindings, PlayerAction};
 use crate::facts::facts_resource::Facts;
@@ -74,6 +75,18 @@ impl CrawlLibrary {
             }
         }
         Self(crawls)
+    }
+
+    /// Crawl `id` in `language` (`GameSettings::language`, `en`): from `<id>.en.ron` when
+    /// there is one, else `<id>.ron`. Either way it goes by `id` in the facts.
+    pub fn in_language(&self, id: &str, language: &str) -> Option<CrawlSpec> {
+        let mut spec = self
+            .0
+            .get(&format!("{id}.{language}"))
+            .or_else(|| self.0.get(id))?
+            .clone();
+        id.clone_into(&mut spec.id);
+        Some(spec)
     }
 }
 
@@ -132,7 +145,9 @@ fn show_story_crawls(
     library: Res<CrawlLibrary>,
     mut queue: ResMut<CrawlQueue>,
     intro: Option<Res<crate::intro::Intro>>,
+    settings: Option<Res<GameSettings>>,
 ) {
+    let language = settings.as_ref().map_or("", |s| s.language.as_str());
     for StoryEffect { effect } in effects.read() {
         let Some(id) = keys::crawl_effect(effect) else {
             continue;
@@ -141,8 +156,8 @@ fn show_story_crawls(
         if intro.as_ref().is_some_and(|i| i.played_crawl() == Some(id)) {
             continue;
         }
-        if let Some(spec) = library.0.get(id) {
-            queue.push(spec.clone());
+        if let Some(spec) = library.in_language(id, language) {
+            queue.push(spec);
         } else {
             warn!("story asked for crawl '{id}', but there is no crawl file '{id}.ron'");
         }
@@ -253,6 +268,20 @@ fn thaw_time(mut time: ResMut<Time<Virtual>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_crawl_comes_in_the_language_asked_for_or_its_own() {
+        let mut library = CrawlLibrary::default();
+        for (id, title) in [("a_crawl_x", "Hej"), ("a_crawl_x.en", "Hello")] {
+            let spec = parse_crawl(id, &format!("(title: \"{title}\")")).unwrap();
+            library.0.insert(id.to_string(), spec);
+        }
+        for (language, title) in [("en", "Hello"), ("", "Hej"), ("fi", "Hej")] {
+            let spec = library.in_language("a_crawl_x", language).unwrap();
+            assert_eq!((spec.title.as_str(), spec.id.as_str()), (title, "a_crawl_x"));
+        }
+        assert!(library.in_language("a_crawl_y", "en").is_none());
+    }
     use lava_ui_builder::crawl::CrawlStyle;
 
     #[test]

@@ -54,6 +54,10 @@ pub struct GameSettings {
     /// Exponential smoothing rate (per second) for the camera focus point and fit zoom.
     #[serde(default = "default_focus_smoothing")]
     pub focus_smoothing: f32,
+    /// The language of the story crawls: `en` shows `<crawl>.en.ron` where there is one,
+    /// empty the crawls as they are.
+    #[serde(default)]
+    pub language: String,
     // Death
     /// Respawns each player gets per level before they are out.
     #[serde(default = "default_lives_per_player")]
@@ -139,6 +143,7 @@ impl Default for GameSettings {
             pitch_degrees: default_pitch(),
             yaw_degrees: default_yaw(),
             player_speed_multiplier: default_speed(),
+            language: String::new(),
             player_unit: default_player_unit(),
             ortho_near: default_ortho_near(),
             ortho_far: default_ortho_far(),

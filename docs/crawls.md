@@ -74,6 +74,19 @@ the clips exist.
 The timing lives in `lava_ui_builder::crawl` (`CrawlLineReached`,
 `CrawlQueue::set_voice_busy`), the playback in `src/crawl/voice.rs`.
 
+### A phone call
+
+`tools/phone_call.py <script.txt> <recordings/> <level folder>` makes a call to 112 of a script
+(one `Who: what they say` per line) and one recording per line, in name order: trims them, puts
+them down a phone line, and writes `<level>_crawl_intro.ron`, a typewriter crawl typed about as
+fast as it is spoken. Lines without a recording yet are typed in silence.
+
+## Languages
+
+`map_01_crawl_intro.en.ron` beside `map_01_crawl_intro.ron` is shown instead of it when
+`language` in `game-settings.ron` is `"en"`. Stories and facts go by the plain name. The phone
+call tool writes one with `--lang en`.
+
 ## Choices
 
 A typewriter crawl can end on a choice:
