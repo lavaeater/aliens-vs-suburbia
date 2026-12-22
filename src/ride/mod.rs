@@ -5,18 +5,26 @@
 //! the ones in front of it are run over. The level is won when the car gets there, and lost
 //! as always, when nobody is left standing.
 //!
+//! With `RideRules::driven` a player drives instead (`wheel.rs`): their walk controls steer,
+//! the others shoot, and arrows on the road show the route. The driver's Interact hands
+//! the wheel to the next one along, and so does going down.
+//!
 //! The monsters are an infestation's hunters (`SpawnAlien { hunts: true }`), so they chase
 //! by themselves. The players keep their bodies: each fixed step gives them the speed that
 //! takes them to their seat, after everything else that moves them.
 
 pub mod route;
+pub mod wheel;
 
+use bevy::app::RunFixedMainLoop;
+use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 
 use crate::alien::components::general::{Alien, AlienCounter};
 use crate::alien::traits::Lunging;
 use crate::alien::wave_manager::WaveManager;
-use crate::control::components::CharacterControl;
+use crate::camera::components::{CameraShake, CameraTarget};
+use crate::control::components::{CharacterControl, ControlCommand};
 use crate::facts::messages::StoryEffect;
 use crate::game_state::GameState;
 use crate::game_state::score_keeper::{LevelState, LevelTracker};
@@ -33,8 +41,9 @@ use crate::map::ground::GroundHeight;
 use crate::physics::prelude::{
     CollisionLayers, LinearVelocity, Position, TransformInterpolation,
 };
-use crate::player::components::{Player, PlayerSlot};
+use crate::player::components::{Player, PlayerDead, PlayerSlot};
 use route::{Route, dragged};
+use wheel::Car;
 use turbofacts::Facts;
 
 /// The car's size, of a model in metres: the characters are half a metre tall.
@@ -63,6 +72,18 @@ const ASIDE: f32 = 8.0;
 /// Monsters this far from the car have lost it, and are taken away.
 const LOST: f32 = 38.0;
 const MAX_MONSTERS: i32 = 60;
+/// How far out of the end of the route a driver may be and have made it.
+const THERE: f32 = 4.0;
+/// Off the road, this much slower.
+const ON_GRASS: f32 = 0.7;
+const ROAD_HALF_WIDTH: f32 = 3.5;
+/// The arrows that show the way: how many, how far apart, and from where.
+const ARROWS: usize = 4;
+const ARROW_EVERY: f32 = 1.6;
+const ARROW_FROM: f32 = 2.4;
+/// How far ahead of the car the camera looks as well, and how much that counts (a player is 1).
+const LOOK_AHEAD: f32 = 7.0;
+const LOOK_WEIGHT: f32 = 2.0;
 
 /// The level's car. Default (no route) on a level without one.
 #[derive(Resource, Default)]
@@ -76,8 +97,14 @@ pub struct Ride {
     next_in: f32,
     rng: u32,
 
+    /// How far along the route the car is (with a driver: the nearest point of it).
     along: f32,
-    speed: f32,
+    car: Car,
+    driven: bool,
+    /// Who drives, by slot, where they want to go, and whether they held Interact.
+    driver: usize,
+    wish: Vec2,
+    handing_over: bool,
     idled: f32,
     arrived: bool,
 }
@@ -85,6 +112,17 @@ pub struct Ride {
 impl Ride {
     pub fn is_on(&self) -> bool {
         self.route.length() > 0.0
+    }
+
+    /// Put the car where the route is, `along`.
+    fn follow_route(&mut self) {
+        let (at, dir) = self.route.at(self.along);
+        self.car = Car { at, dir, ..self.car };
+    }
+
+    /// Which way a driver should steer to follow the route (`--smoke`).
+    pub fn way(&self) -> Vec2 {
+        (self.route.at(self.along + 3.5).0 - self.car.at).normalize_or_zero()
     }
 
     /// In `[0, 1)`.
@@ -132,6 +170,10 @@ impl Ride {
 #[derive(Component)]
 pub struct RideCar;
 
+/// A point up the road that the camera keeps in the picture.
+#[derive(Component)]
+pub struct LookAhead;
+
 /// A player on the car: their feet are off the ground, and nothing on the way stops them.
 #[derive(Component)]
 pub struct Riding;
@@ -143,9 +185,16 @@ impl Plugin for RidePlugin {
         app.init_resource::<Ride>()
             .add_systems(
                 Update,
-                (start_ride.after(map_loader), send_monsters, ride_facts)
+                (start_ride.after(map_loader), send_monsters, ride_facts, show_way)
                     .chain()
                     .run_if(in_state(GameState::InGame)),
+            )
+            .add_systems(
+                RunFixedMainLoop,
+                take_wheel
+                    .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop)
+                    .run_if(in_state(GameState::InGame))
+                    .run_if(|ride: Res<Ride>| ride.is_on() && ride.driven),
             )
             .add_systems(
                 FixedUpdate,
@@ -163,7 +212,7 @@ impl Plugin for RidePlugin {
 
 /// The car's place `along` the route: on the ground, tipped with the slope.
 fn place(ride: &Ride, ground: &GroundHeight, tiles: &TileDefinitions) -> Transform {
-    let (at, dir) = ride.route.at(ride.along);
+    let Car { at, dir, .. } = ride.car;
     let height = |p: Vec2| tiles.floor_level + ground.height(p.x, p.y);
     let (front, back) = (height(at + dir), height(at - dir));
     let nose = Vec3::new(dir.x * 2.0, front - back, dir.y * 2.0);
@@ -177,7 +226,7 @@ fn start_ride(
     mut loads: MessageReader<LoadMap>,
     mut ride: ResMut<Ride>,
     mut commands: Commands,
-    old: Query<Entity, With<RideCar>>,
+    old: Query<Entity, Or<(With<RideCar>, With<LookAhead>)>>,
     assets: Res<AssetServer>,
     ground: Res<GroundHeight>,
     tiles: Res<TileDefinitions>,
@@ -195,11 +244,13 @@ fn start_ride(
         *ride = Ride {
             route,
             top_speed: rules.speed,
+            driven: rules.driven,
             waves: map.waves.clone(),
             next_in: IDLING,
             rng: (map.seed as u32) ^ 0x00CA_4A11,
             ..Ride::default()
         };
+        ride.follow_route();
         info!("ride: {:.0} m at {} m/s", ride.route.length(), rules.speed);
         // The waves are the ride's to send, as with an infestation.
         *waves = WaveManager {
@@ -207,6 +258,15 @@ fn start_ride(
             ..WaveManager::default()
         };
         counter.max_count = MAX_MONSTERS;
+        let ahead = place(&ride, &ground, &tiles).translation;
+        commands.spawn((
+            Name::new("Ride look-ahead"),
+            LookAhead,
+            CameraTarget {
+                weight: LOOK_WEIGHT,
+            },
+            Transform::from_translation(ahead),
+        ));
         commands
             .spawn((
                 Name::new("Ride car"),
@@ -234,18 +294,22 @@ fn start_ride(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn drive(
     time: Res<Time>,
+    map_graph: Res<MapGraph>,
+    mut shake: ResMut<CameraShake>,
     tracker: Res<LevelTracker>,
     ground: Res<GroundHeight>,
     tiles: Res<TileDefinitions>,
     mut ride: ResMut<Ride>,
     mut cars: Query<&mut Transform, With<RideCar>>,
+    mut ahead: Query<&mut Transform, (With<LookAhead>, Without<RideCar>)>,
     monsters: Query<&Position, With<Alien>>,
     mut effects: MessageWriter<StoryEffect>,
 ) {
     let dt = time.delta_secs();
-    let (at, _) = ride.route.at(ride.along);
+    let at = ride.car.at;
     let mut wanted = 0.0;
     if matches!(tracker.level_state, LevelState::InProgress) {
         ride.idled += dt;
@@ -257,9 +321,25 @@ fn drive(
             wanted = dragged(ride.top_speed, hanging);
         }
     }
-    ride.speed += (wanted - ride.speed).clamp(-PULL * dt * 2.0, PULL * dt);
-    ride.along = (ride.along + ride.speed * dt).min(ride.route.length());
-    if ride.along >= ride.route.length() && !ride.arrived {
+    let end = ride.route.length();
+    let there = if ride.driven {
+        let off_road = ride.route.at(ride.along).0.distance(at) > ROAD_HALF_WIDTH;
+        let top = wanted * if off_road { ON_GRASS } else { 1.0 };
+        let open = |p: Vec2| open_ground(&map_graph, p);
+        let (car, hit) = ride.car.step(ride.wish, top, dt, &open);
+        ride.car = car;
+        ride.along = ride.route.nearest(car.at);
+        if hit {
+            shake.add(0.35);
+        }
+        ride.route.at(end).0.distance(car.at) < THERE
+    } else {
+        ride.car.speed += (wanted - ride.car.speed).clamp(-PULL * dt * 2.0, PULL * dt);
+        ride.along = (ride.along + ride.car.speed * dt).min(end);
+        ride.follow_route();
+        ride.along >= end
+    };
+    if there && !ride.arrived {
         ride.arrived = true;
         info!("ride: arrived");
         effects.write(StoryEffect {
@@ -269,6 +349,9 @@ fn drive(
     let to = place(&ride, &ground, &tiles);
     for mut car in &mut cars {
         *car = to;
+    }
+    for mut ahead in &mut ahead {
+        ahead.translation = to.translation + (ride.car.dir * LOOK_AHEAD).extend(0.0).xzy();
     }
 }
 
@@ -280,17 +363,17 @@ fn run_over(
     players: Query<Entity, With<Player>>,
     mut damage: MessageWriter<ApplyDamage>,
 ) {
-    if ride.speed < 1.5 {
+    let Car { at, dir, speed } = ride.car;
+    if speed < 1.5 {
         return;
     }
-    let (at, dir) = ride.route.at(ride.along);
     for (monster, position) in &monsters {
         let off = position.0.xz() - at;
         let (ahead, side) = (off.dot(dir), off.dot(dir.perp()));
         if !(0.6..1.5).contains(&ahead) || side.abs() > 0.65 {
             continue;
         }
-        let throw = dir * ride.speed * 1.4 + dir.perp() * side.signum() * 5.0;
+        let throw = dir * speed * 1.4 + dir.perp() * side.signum() * 5.0;
         commands.entity(monster).try_insert(Lunging::knocked(throw));
         let mut hit = ApplyDamage::at(monster, RUN_OVER, DamageKind::Blunt, position.0)
             .along(throw.extend(0.0).xzy());
@@ -355,6 +438,119 @@ fn hold_on(
     }
 }
 
+/// Nothing stands on the tile there.
+fn open_ground(map: &MapGraph, at: Vec2) -> bool {
+    at.x >= 0.0
+        && at.y >= 0.0
+        && map
+            .path_finding_grid
+            .has_vertex(tile_of(Vec3::new(at.x, 0.0, at.y)))
+}
+
+/// The next of `up` (the slots of the players on their feet, in order) after `driver`.
+fn next_driver(driver: usize, up: &[usize]) -> Option<usize> {
+    up.iter()
+        .find(|&&slot| slot > driver)
+        .or_else(|| up.first())
+        .copied()
+}
+
+/// Reads the driver's controls, before the fixed steps put everybody's feet still. With
+/// others to do the shooting, the driver has their hands full.
+pub fn take_wheel(
+    mut ride: ResMut<Ride>,
+    mut players: Query<(&PlayerSlot, &mut CharacterControl, Has<PlayerDead>), With<Player>>,
+) {
+    let mut up: Vec<usize> = players
+        .iter()
+        .filter(|(.., down)| !down)
+        .map(|(slot, ..)| slot.0)
+        .collect();
+    up.sort_unstable();
+    if !up.contains(&ride.driver) {
+        ride.driver = next_driver(ride.driver, &up).unwrap_or(ride.driver);
+        ride.handing_over = true;
+    }
+    ride.wish = Vec2::ZERO;
+    let driver = ride.driver;
+    let Some((_, mut control, _)) = players.iter_mut().find(|(slot, ..)| slot.0 == driver) else {
+        return;
+    };
+    ride.wish = control.walk_direction.xz();
+    if up.len() > 1 && control.triggers.contains(&ControlCommand::Throw) {
+        control.triggers.remove(&ControlCommand::Throw);
+    }
+    // One press, one hand-over; with somebody down, Interact is for getting them up.
+    let pressed = control.triggers.contains(&ControlCommand::Interact);
+    let everyone_up = up.len() == players.iter().count();
+    if pressed && !ride.handing_over && everyone_up {
+        ride.driver = next_driver(driver, &up).unwrap_or(driver);
+    }
+    ride.handing_over = pressed;
+}
+
+/// An arrow on the road ahead.
+#[derive(Component)]
+struct WayArrow(usize);
+
+/// Arrows along the route in front of a car with a driver.
+fn show_way(
+    time: Res<Time>,
+    ride: Res<Ride>,
+    ground: Res<GroundHeight>,
+    tiles: Res<TileDefinitions>,
+    mut commands: Commands,
+    mut arrows: Query<(Entity, &WayArrow, &mut Transform)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    if !ride.is_on() || !ride.driven || ride.arrived {
+        for (arrow, ..) in &arrows {
+            commands.entity(arrow).despawn();
+        }
+        return;
+    }
+    if arrows.is_empty() {
+        let mesh = meshes.add(Triangle2d::new(
+            Vec2::new(0.0, 0.55),
+            Vec2::new(-0.24, -0.35),
+            Vec2::new(0.24, -0.35),
+        ));
+        let material = materials.add(StandardMaterial {
+            base_color: Color::srgb(1.0, 0.75, 0.1),
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        });
+        for i in 0..ARROWS {
+            commands.spawn((
+                Name::new("Way arrow"),
+                WayArrow(i),
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(material.clone()),
+                NotShadowCaster,
+                Transform::from_scale(Vec3::ZERO),
+            ));
+        }
+        return;
+    }
+    for (_, arrow, mut transform) in &mut arrows {
+        // They stay put on the road while the car drives over them.
+        let first = ((ride.along + ARROW_FROM) / ARROW_EVERY).ceil();
+        let along = (first + arrow.0 as f32) * ARROW_EVERY;
+        let (at, dir) = ride.route.at(along.min(ride.route.length()));
+        let y = tiles.floor_level + ground.height(at.x, at.y) + 0.06;
+        let pulse = 1.0 + 0.2 * (time.elapsed_secs() * 6.0 - arrow.0 as f32).sin();
+        *transform = Transform::from_xyz(at.x, y, at.y)
+            .with_rotation(
+                ground.lie(at.x, at.y)
+                    * Quat::from_rotation_y((-dir.x).atan2(-dir.y))
+                    * Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+            )
+            .with_scale(Vec3::splat(pulse));
+    }
+}
+
 fn send_monsters(
     time: Res<Time>,
     tracker: Res<LevelTracker>,
@@ -370,7 +566,7 @@ fn send_monsters(
     if !ride.is_on() || ride.arrived || !matches!(tracker.level_state, LevelState::InProgress) {
         return;
     }
-    let (car, _) = ride.route.at(ride.along);
+    let car = ride.car.at;
     for (monster, position) in &monsters {
         if position.0.xz().distance(car) > LOST {
             commands.entity(monster).despawn();
@@ -383,13 +579,7 @@ fn send_monsters(
     if counter.count >= counter.max_count {
         return;
     }
-    let open = |at: Vec2| {
-        at.x >= 0.0
-            && at.y >= 0.0
-            && map_graph
-                .path_finding_grid
-                .has_vertex(tile_of(Vec3::new(at.x, 0.0, at.y)))
-    };
+    let open = |at: Vec2| open_ground(&map_graph, at);
     if let Some(at) = ride.ambush(&open) {
         let y = tiles.floor_level + ground.height(at.x, at.y) + 0.5;
         spawn.write(SpawnAlien {
@@ -412,7 +602,14 @@ fn ride_facts(
         return;
     }
     let left = (ride.route.length() - ride.along).max(0.0) as i32;
-    let line = format!("Get out of town: {left} m. Shoot them off the car!");
+    let line = if ride.driven {
+        format!(
+            "Get out of town: {left} m. Player {} drives, follow the arrows!",
+            ride.driver + 1
+        )
+    } else {
+        format!("Get out of town: {left} m. Shoot them off the car!")
+    };
     if facts.try_text(crate::facts::keys::OBJECTIVE_TEXT) != Some(line.as_str()) {
         facts.set_text(crate::facts::keys::OBJECTIVE_TEXT, line);
     }
@@ -440,6 +637,14 @@ mod tests {
             rng: 5,
             ..Ride::default()
         }
+    }
+
+    #[test]
+    fn the_wheel_goes_round_those_on_their_feet() {
+        assert_eq!(next_driver(0, &[0, 1, 3]), Some(1));
+        assert_eq!(next_driver(1, &[0, 1, 3]), Some(3));
+        assert_eq!(next_driver(3, &[0, 1, 3]), Some(0));
+        assert_eq!(next_driver(2, &[]), None);
     }
 
     #[test]

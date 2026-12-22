@@ -50,6 +50,20 @@ impl Route {
         a.lerp(b, (along - from) / (to - from))
     }
 
+    /// How far along the route the point nearest `to` is.
+    pub fn nearest(&self, to: Vec2) -> f32 {
+        let ends = self.points.iter().zip(&self.along);
+        ends.clone()
+            .zip(ends.skip(1))
+            .map(|((&a, &from), (&b, _))| {
+                let on = (to - a).dot(b - a) / (b - a).length_squared();
+                let on = on.clamp(0.0, 1.0);
+                (a.lerp(b, on).distance(to), from + on * a.distance(b))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .map_or(0.0, |(_, along)| along)
+    }
+
     /// Where the car is `along` metres in, and which way it points.
     pub fn at(&self, along: f32) -> (Vec2, Vec2) {
         let (behind, ahead) = (self.point(along - LOOK), self.point(along + LOOK));
@@ -89,6 +103,14 @@ mod tests {
         let speeds: Vec<f32> = (0..20).map(|n| dragged(4.0, n)).collect();
         assert_eq!(speeds[0], 4.0);
         assert!(speeds.windows(2).all(|w| w[0] >= w[1]) && speeds[19] >= 1.0);
+    }
+
+    #[test]
+    fn the_nearest_point_is_found_from_off_the_road() {
+        let route = Route::new([(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)].map(Vec2::from));
+        assert_eq!(route.nearest(Vec2::new(4.0, 2.0)), 4.0);
+        assert_eq!(route.nearest(Vec2::new(13.0, 7.0)), 17.0);
+        assert_eq!(route.nearest(Vec2::new(-5.0, 0.0)), 0.0);
     }
 
     #[test]

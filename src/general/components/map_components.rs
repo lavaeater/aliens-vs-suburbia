@@ -307,6 +307,9 @@ pub struct RideRules {
     pub car: String,
     /// Metres a second, with nothing hanging on to it.
     pub speed: f32,
+    /// A player drives it, and the route only shows the way.
+    #[serde(default)]
+    pub driven: bool,
     /// Where it drives, in map coordinates like the roads'.
     pub route: Vec<[f32; 2]>,
 }

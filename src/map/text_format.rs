@@ -600,12 +600,22 @@ fn ride(line: &str) -> Result<RideRules, String> {
     let mut fields = Fields::parse(line)?;
     let car = fields.require("car")?.to_string();
     let speed = number("speed", fields.require("speed")?)?;
+    let driven = match fields.take("driver") {
+        None | Some("auto") => false,
+        Some("player") => true,
+        Some(other) => return Err(format!("driver: auto or player, got {other}")),
+    };
     let route = points(&mut fields, "route")?;
     fields.finish()?;
     if route.len() < 2 {
         return Err("ride: a route has at least two points".into());
     }
-    Ok(RideRules { car, speed, route })
+    Ok(RideRules {
+        car,
+        speed,
+        driven,
+        route,
+    })
 }
 
 fn marker(line: &str) -> Result<Marker, String> {
@@ -888,11 +898,12 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
         lines.extend([
             String::new(),
             "[ride]".into(),
-            "# car: <model under assets/> | speed: <m/s> | route: <x,y in tiles> ...".into(),
+            "# car: <model under assets/> | speed: <m/s> | driver: auto, player | route: <x,y in tiles> ...".into(),
             format!(
-                "car: {} | speed: {} | route: {}",
+                "car: {} | speed: {}{} | route: {}",
                 ride.car,
                 ride.speed,
+                if ride.driven { " | driver: player" } else { "" },
                 points.join(" ")
             ),
         ]);
@@ -1135,6 +1146,10 @@ count: 3
         assert_eq!(map.ride.as_ref().map(|r| r.route.len()), Some(2));
         let written = to_text(&map).unwrap();
         assert!(written.contains(line), "{written}");
+        let line = "car: a.glb | speed: 3 | driver: player | route: 1,1 2,2";
+        let map = parse(&format!("[tiles]\nww\n[ride]\n{line}\n")).unwrap();
+        assert!(map.ride.as_ref().is_some_and(|r| r.driven));
+        assert!(to_text(&map).unwrap().contains(line));
         assert!(parse("[tiles]\nww\n[ride]\ncar: a.glb | speed: 3 | route: 1,1\n").is_err());
     }
 

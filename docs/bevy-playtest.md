@@ -409,8 +409,9 @@ A Linux job (lavapipe + Bevy's link deps) running the playtest tests nightly or 
 
 ## Splitting the campaign run
 
-`campaigns` plays the levels one after another. To run them side by side, and to keep building
-meanwhile, give each process some of the levels and a copy of the game built with the feature:
+`campaigns` plays the levels one after another. To run them side by side (on a
+machine with the graphics card for it: on the T14 three at once were too slow for the 300 s
+limit), or to keep building meanwhile, give each process some of the levels and a copy of the game built with the feature:
 
 ```bash
 cargo test --features playtest --test playtest --no-run && cp target/debug/aliens-vs-suburbia /tmp/game

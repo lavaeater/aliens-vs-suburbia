@@ -3,9 +3,10 @@
 //! On entering a match it builds one of every tower next to the first player; then every
 //! [`EVERY`] seconds it kills the aliens nearest the players (dismemberment, gibs, loot), sets
 //! off an explosion among them (shove, wall shielding, fire every other time) and throws a
-//! grenade or molotov at the nearest. Players are healed so the run doesn't end in a wipe.
+//! grenade or molotov at the nearest. On a ride it drives the car. Players are healed so the run doesn't end in a wipe.
 //! With `--perf` it is a load test for the gore; on its own a crash test for a backend.
 
+use bevy::app::RunFixedMainLoop;
 use bevy::prelude::*;
 
 use crate::alien::components::general::Alien;
@@ -20,6 +21,7 @@ use crate::gore::components::DamageKind;
 use crate::physics::prelude::Position;
 use crate::player::ammo::AmmoPouch;
 use crate::player::components::{AutoAim, Player};
+use crate::ride::{Ride, take_wheel};
 use crate::towers::events::BuildTower;
 
 /// Seconds between rounds.
@@ -40,6 +42,13 @@ impl Plugin for SmokePlugin {
             .add_systems(
                 Update,
                 (build_towers, havoc).run_if(in_state(GameState::InGame)),
+            )
+            .add_systems(
+                RunFixedMainLoop,
+                steer
+                    .in_set(RunFixedMainLoopSystems::BeforeFixedMainLoop)
+                    .before(take_wheel)
+                    .run_if(in_state(GameState::InGame)),
             );
     }
 }
@@ -50,6 +59,15 @@ struct Smoke {
     next: f32,
     rounds: u32,
     kills: u32,
+}
+
+/// On a ride with a player at the wheel, down the route.
+fn steer(ride: Res<Ride>, mut players: Query<&mut CharacterControl, With<Player>>) {
+    if ride.is_on() {
+        for mut control in &mut players {
+            control.walk_direction = ride.way().extend(0.0).xzy();
+        }
+    }
 }
 
 fn build_towers(
