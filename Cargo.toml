@@ -120,6 +120,8 @@ bevy_playtest = { version = "0.39", optional = true, features = ["input-readers"
 # libdbus and clang.
 [target.'cfg(target_os = "linux")'.dependencies]
 cpal = { version = "0.18", default-features = false, features = ["pipewire", "realtime-dbus"] }
+# Raises the realtime limit cpal sets (`src/music/realtime_limit.rs`).
+rustix = { version = "1.1", features = ["process"] }
 
 [features]
 map-editor = ["dep:ratatui", "dep:crossterm"]

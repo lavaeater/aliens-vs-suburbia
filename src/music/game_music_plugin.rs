@@ -56,6 +56,8 @@ pub static NO_MUSIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 impl Plugin for GameMusicPlugin {
     fn build(&self, app: &mut App) {
+        #[cfg(target_os = "linux")]
+        app.add_plugins(crate::music::realtime_limit::RealtimeLimitPlugin);
         if NO_MUSIC.load(std::sync::atomic::Ordering::Relaxed) {
             app.add_plugins(bevy_seedling::prelude::SeedlingPlugins)
                 .init_resource::<MusicMoods>();

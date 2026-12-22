@@ -150,6 +150,7 @@ dependencies = [
  "quick-xml",
  "ratatui",
  "ron 0.12.3",
+ "rustix 1.1.6",
  "rusty_music",
  "serde",
  "serde_json",

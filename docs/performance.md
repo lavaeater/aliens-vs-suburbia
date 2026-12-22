@@ -57,6 +57,11 @@ running, and falls back to ALSA otherwise.
 Verified live: device `DeviceId(PipeWire, "output_default")`, thread `pw_out` at `RR 10`, zero
 errors in `pw-top`.
 
+A realtime thread comes with a limit: cpal sets `RLIMIT_RTTIME` to one buffer (21 ms), and Linux
+kills the game (`SIGXCPU`, exit 152) when the thread uses more CPU than that without a pause.
+Mixing stays far below it, but closing the stream, on quitting or when the audio restarts, did
+not. `src/music/realtime_limit.rs` raises it to the 200 ms rtkit allows.
+
 Linux builds now need libpipewire, libdbus and clang.
 
 `rodio` (through `bevy_audio`) still opens a second, silent 44.1 kHz stream over ALSA. It costs
