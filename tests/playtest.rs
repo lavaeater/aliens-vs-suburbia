@@ -265,13 +265,15 @@ fn coop_level_01() {
 fn sweep_level_01() {
     use bevy_playtest::sweep::{SweepConfig, run_sweep_and_gate};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let report = run_sweep_and_gate(
-        &SweepConfig::new(GAME)
-            .scenario(root.join("tests/playtest/level_01.json").to_string_lossy())
-            .seeds(vec![42, 43, 99, 1234, 2718])
-            .parallel(2)
-            .issues(root.join("tests/playtest/bevy_playtest.issues.json")),
-    );
+    let mut config = SweepConfig::new(GAME)
+        .scenario(root.join("tests/playtest/level_01.json").to_string_lossy())
+        .seeds(vec![42, 43, 99, 1234, 2718])
+        .parallel(2)
+        .issues(root.join("tests/playtest/bevy_playtest.issues.json"));
+    // Only there to catch a hang. One run alone takes about 3 minutes on a warm laptop, two at
+    // a time more than the default 5.
+    config.timeout_secs = 900;
+    let report = run_sweep_and_gate(&config);
     let dir = root.join("target/playtest");
     if let Ok(json) = serde_json::to_string_pretty(&report) {
         let _ = std::fs::create_dir_all(&dir);

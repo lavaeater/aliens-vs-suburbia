@@ -2,7 +2,7 @@
 
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
-use oxijolt::{BodyId, BodySettings, EventSettings, PhysicsWorld, WorldSettings};
+use oxijolt::{BodyId, BodySettings, EventSettings, PhysicsWorld, WorldSettings, limits};
 
 use super::components::*;
 use super::layers::{CollisionLayers, LayerTable};
@@ -109,6 +109,12 @@ impl BodyParts<'_> {
     }
 }
 
+/// `velocity`, at most `max` long: Jolt refuses a body made with more. One it spun up to the
+/// limit itself can read back a rounding error over, hence the hair under.
+fn held_speed(velocity: Vec3, max: f32) -> Vec3 {
+    velocity.clamp_length_max(max * 0.999)
+}
+
 /// Makes the body; the layer combination must already be in the table.
 pub(super) fn create_body(
     jolt: &mut JoltWorld,
@@ -131,8 +137,8 @@ pub(super) fn create_body(
     .angular_damping(parts.angular_damping.map_or(0.0, |d| d.0));
     if !parts.motion().is_static() {
         settings = settings
-            .linear_velocity(parts.linear_velocity.into())
-            .angular_velocity(parts.angular_velocity.into());
+            .linear_velocity(held_speed(parts.linear_velocity, limits::MAX_LINEAR_VELOCITY).into())
+            .angular_velocity(held_speed(parts.angular_velocity, limits::MAX_ANGULAR_VELOCITY).into());
     }
     if parts.motion().is_dynamic() {
         settings = settings.gravity_factor(parts.gravity.map_or(1.0, |g| g.0));

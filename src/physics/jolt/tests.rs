@@ -463,3 +463,17 @@ fn a_body_too_light_for_jolt_is_made_anyway() {
     let y = position(&app, speck).y;
     assert!(y < 1.0, "it fell: {y}");
 }
+
+/// Jolt refuses a body that starts faster than its limits; it is made at the limit instead
+/// (a body part spun up to it and rebuilt, found by the seed sweep, seeds 43 and 2718).
+#[test]
+fn a_body_too_fast_for_jolt_is_made_anyway() {
+    let mut app = app();
+    let ball = ball(&mut app, Vec3::ZERO, [Layer::Floor]);
+    app.world_mut().entity_mut(ball).insert((
+        LinearVelocity(Vec3::X * 900.0),
+        AngularVelocity(Vec3::Y * 90.0),
+    ));
+    run(&mut app, 2);
+    assert!(app.world().get::<JoltBody>(ball).is_some());
+}
