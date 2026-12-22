@@ -4,9 +4,9 @@
     model_type: Player((
         ability: Bombardment,
         throw_rate_per_minute: 60.0,
-        weapon: Some("defs/Pistol.ron"),
-        extra_weapons: ["defs/Assault Rifle.ron", "defs/SMG.ron"],
-        starting_ammo: [(Pistol, 48), (Rifle, 60), (Grenade, 3)],
+        weapon: Some("defs/Assault Rifle.ron"),
+        extra_weapons: ["defs/Pistol.ron"],
+        starting_ammo: [(Rifle, 120), (Pistol, 36), (Grenade, 2)],
     )),
     hidden_nodes: [],
     animations: {

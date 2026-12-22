@@ -30,6 +30,14 @@ impl AmmoPouch {
         pouch
     }
 
+    /// Half a pouch for a gun carried without any rounds of its own: a level's weapons
+    /// (`MapFile::weapons`) are handed to characters who start with other ammo.
+    pub fn supply(&mut self, kind: AmmoKind) {
+        if kind != AmmoKind::Infinite && self.rounds(kind) == 0 {
+            self.add(kind, kind.cap() / 2);
+        }
+    }
+
     pub fn rounds(&self, kind: AmmoKind) -> u32 {
         if kind == AmmoKind::Infinite {
             return u32::MAX;
@@ -76,6 +84,15 @@ mod tests {
         assert_eq!(pouch.add(AmmoKind::Grenade, 10), 2, "cap is 6");
         assert_eq!(pouch.rounds(AmmoKind::Grenade), 6);
         assert!(pouch.is_full(AmmoKind::Grenade));
+    }
+
+    #[test]
+    fn a_gun_without_ammo_is_supplied_and_one_with_some_is_left_alone() {
+        let mut pouch = AmmoPouch::from_loadout(&[(AmmoKind::Pistol, 5)]);
+        pouch.supply(AmmoKind::Pistol);
+        pouch.supply(AmmoKind::Grenade);
+        assert_eq!(pouch.rounds(AmmoKind::Pistol), 5);
+        assert_eq!(pouch.rounds(AmmoKind::Grenade), 3);
     }
 
     #[test]

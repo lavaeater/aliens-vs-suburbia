@@ -142,7 +142,7 @@ pub fn spawn_players(
             .active_slot()
             .zip(roster_def.as_ref())
             .and_then(|(weapon_slot, def)| PendingEquip::resolve(def, &weapon_slot.def_path));
-        let pouch = if full_arsenal {
+        let mut pouch = if full_arsenal {
             AmmoPouch::full()
         } else {
             AmmoPouch::from_loadout(
@@ -151,6 +151,13 @@ pub fn spawn_players(
                     .map_or(&[][..], |p| p.starting_ammo.as_slice()),
             )
         };
+        for slot in &loadout.slots {
+            if let Some(ModelType::Weapon(props)) =
+                AssetDefinition::load_from_def_path(&slot.def_path).map(|def| def.model_type)
+            {
+                pouch.supply(props.ammo);
+            }
+        }
 
         let player = {
             // 3D model path — use roster def if available for this slot, else default.
