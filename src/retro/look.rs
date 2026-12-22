@@ -6,6 +6,7 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::Palettes;
+use super::quality::Quality;
 use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
 use super::crt::CrtLook;
 use super::wash::{WashLook, WashSetting};
@@ -296,6 +297,7 @@ pub struct LookSnapshot {
     pub light: LightingPreset,
     pub sky: SkyLightSettings,
     pub lamps: LampStyle,
+    pub quality: Quality,
 }
 
 /// `retro-settings.ron`.
@@ -334,6 +336,8 @@ pub struct RetroFile {
     /// The map's lamps: `White` street lamps only, or `Mixed` (lanterns, floodlights,
     /// coloured neon globes).
     pub lamps: LampStyle,
+    /// High, or Low for a weak GPU (`quality.rs`).
+    pub quality: Quality,
 }
 
 impl Default for RetroFile {
@@ -374,6 +378,7 @@ impl RetroFile {
             light: snap.light,
             sky: snap.sky,
             lamps: snap.lamps,
+            quality: snap.quality,
         }
     }
 
@@ -412,6 +417,7 @@ impl RetroFile {
             light: self.light,
             sky: self.sky,
             lamps: self.lamps,
+            quality: self.quality,
         }
     }
 

@@ -58,4 +58,5 @@
         ambient: 50.0,
     ),
     lamps: White,
+    quality: High,
 )

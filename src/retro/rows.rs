@@ -11,6 +11,7 @@ use super::mode::{
     Canvas, LookMode, OutlineLook, PsxLook, PsxSetting, Shading, ToonLook, ToonSetting,
 };
 use super::crt::{self, CrtLook, CrtSetting};
+use super::quality::Quality;
 use super::wash::{WashLook, WashSetting};
 use crate::camera::fog::FogLevel;
 use crate::general::systems::lights_systems::{LightingPreset, SkyLightSettings};
@@ -28,10 +29,13 @@ pub enum SceneSetting {
     Dread,
     Grass,
     Lamps,
+    /// High or Low (`quality.rs`).
+    Quality,
 }
 
 impl SceneSetting {
-    pub const ALL: [SceneSetting; 6] = [
+    pub const ALL: [SceneSetting; 7] = [
+        SceneSetting::Quality,
         SceneSetting::Outline,
         SceneSetting::OutlineWalls,
         SceneSetting::Fog,
@@ -48,6 +52,7 @@ impl SceneSetting {
             SceneSetting::Fog => "Fog",
             SceneSetting::Dread => "Dread",
             SceneSetting::Grass => "Grass",
+            SceneSetting::Quality => "Graphics",
         }
     }
 }
@@ -81,6 +86,7 @@ pub struct LookParams<'w> {
     pub fog: Option<ResMut<'w, FogLevel>>,
     pub despair: Option<ResMut<'w, DespairSettings>>,
     pub grass: Option<ResMut<'w, GrassOn>>,
+    pub quality: ResMut<'w, Quality>,
     pub preset: ResMut<'w, LightingPreset>,
     pub sky: ResMut<'w, SkyLightSettings>,
     pub palettes: Res<'w, Palettes>,
@@ -126,6 +132,7 @@ impl Row {
                 p.outline.hidden_by_walls = !p.outline.hidden_by_walls;
             }
             Row::Scene(SceneSetting::Lamps) => *p.lamps = p.lamps.step(),
+            Row::Scene(SceneSetting::Quality) => *p.quality = p.quality.step(),
             Row::Scene(SceneSetting::Fog) => {
                 if let Some(fog) = p.fog.as_mut() {
                     **fog = if dir > 0 {
@@ -161,6 +168,7 @@ impl Row {
             Row::Scene(SceneSetting::Outline) => p.outline.value(),
             Row::Scene(SceneSetting::OutlineWalls) => p.outline.walls_value(),
             Row::Scene(SceneSetting::Lamps) => p.lamps.name().to_string(),
+            Row::Scene(SceneSetting::Quality) => p.quality.name().to_string(),
             Row::Scene(SceneSetting::Fog) => {
                 p.fog.as_deref().map_or("n/a", |f| f.label()).to_string()
             }

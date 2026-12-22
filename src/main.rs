@@ -492,6 +492,7 @@ fn main() -> std::process::ExitCode {
             } else {
                 None
             },
+            low_gfx: args.iter().any(|a| a == "--low-gfx"),
             palette: args
                 .iter()
                 .skip_while(|a| *a != "--palette")

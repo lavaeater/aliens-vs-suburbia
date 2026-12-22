@@ -19,6 +19,7 @@
 use bevy::prelude::*;
 use bevy_grass::prelude::*;
 
+use crate::retro::Quality;
 use crate::alien::components::general::Alien;
 use crate::camera::components::GameCamera;
 use crate::game_state::GameState;
@@ -348,8 +349,8 @@ fn tread<T: Component>(add: On<Add<T>>, mut commands: Commands) {
         });
 }
 
-fn visibility(on: GrassOn) -> Visibility {
-    if on.0 {
+fn visibility(on: GrassOn, quality: Option<&Quality>) -> Visibility {
+    if on.0 && quality.is_none_or(|q| q.grass()) {
         Visibility::Inherited
     } else {
         Visibility::Hidden
@@ -364,7 +365,7 @@ fn plant_grass(
     old: Query<Entity, With<LevelGrass>>,
     ground: Res<GroundHeight>,
     tile_defs: Res<TileDefinitions>,
-    on: Res<GrassOn>,
+    (on, quality): (Res<GrassOn>, Option<Res<Quality>>),
     mode: Option<Res<LookMode>>,
     wash: Option<Res<WashLook>>,
     mut styles: ResMut<Assets<GrassStyle>>,
@@ -428,7 +429,7 @@ fn plant_grass(
                     ..default()
                 },
                 Transform::from_xyz(centre.x, tile_defs.floor_level, centre.y),
-                visibility(*on),
+                visibility(*on, quality.as_deref()),
             ));
             fields += 1;
         }
@@ -453,12 +454,16 @@ fn restyle_lawn(
     }
 }
 
-fn show_grass(on: Res<GrassOn>, mut fields: Query<&mut Visibility, With<LevelGrass>>) {
-    if !on.is_changed() {
+fn show_grass(
+    on: Res<GrassOn>,
+    quality: Option<Res<Quality>>,
+    mut fields: Query<&mut Visibility, With<LevelGrass>>,
+) {
+    if !on.is_changed() && !quality.as_ref().is_some_and(|q| q.is_changed()) {
         return;
     }
     for mut v in &mut fields {
-        *v = visibility(*on);
+        *v = visibility(*on, quality.as_deref());
     }
 }
 

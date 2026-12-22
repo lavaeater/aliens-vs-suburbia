@@ -11,6 +11,7 @@ use lava_ui_builder::{LavaTheme, TextStyle, UIBuilder};
 
 use super::look::{ForcedMode, LightSetting, LookSnapshot, RetroFile, RetroLook, Setting, summary};
 use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
+use super::quality::{ForcedQuality, Quality};
 use super::rows::{LookChanged, LookParams, Row, SceneSetting};
 use super::shots::RetroShots;
 use super::crt::{CrtLook, CrtSetting};
@@ -59,6 +60,7 @@ pub fn plugin(app: &mut App) {
                         .or_else(resource_changed::<WashLook>)
                         .or_else(resource_changed::<CrtLook>)
                         .or_else(resource_changed::<LampStyle>)
+                        .or_else(resource_changed::<Quality>)
                         .or_else(resource_changed::<OutlineLook>)
                         .or_else(resource_changed::<LightingPreset>)
                         .or_else(resource_changed::<SkyLightSettings>),
@@ -258,6 +260,7 @@ fn snapshot(p: &LookParams) -> LookSnapshot {
         light: *p.preset,
         sky: *p.sky,
         lamps: *p.lamps,
+        quality: *p.quality,
     }
 }
 
@@ -268,6 +271,7 @@ fn save(
     editor: Option<Res<EditorSession>>,
     shots: Option<Res<RetroShots>>,
     forced: Option<Res<ForcedMode>>,
+    low_gfx: Option<Res<ForcedQuality>>,
     story_sky: Option<Res<crate::facts::actions::StoryLighting>>,
 ) {
     if p.mode.is_added() || p.preset.is_added() || editor.is_some() || shots.is_some() {
@@ -283,6 +287,11 @@ fn save(
         && *p.mode == forced.forced
     {
         file.mode = Some(forced.saved);
+    }
+    if let Some(low) = low_gfx
+        && *p.quality == Quality::Low
+    {
+        file.quality = low.saved;
     }
     file.save();
 }

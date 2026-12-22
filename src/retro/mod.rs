@@ -26,6 +26,7 @@
 pub mod crt;
 pub mod look;
 pub mod mode;
+pub mod quality;
 pub mod palette;
 mod panel;
 pub mod rows;
@@ -53,6 +54,8 @@ use crate::character_editor::state::EditorSession;
 pub use look::RetroLook;
 use look::{ForcedMode, RetroFile, Setting};
 pub use mode::LookMode;
+pub use quality::Quality;
+use quality::ForcedQuality;
 use mode::{PsxLook, PsxSetting};
 use palette::{MAX_COLORS, Palette};
 use rows::{LookChanged, LookParams, Row, SceneSetting};
@@ -178,6 +181,8 @@ pub struct RetroPlugin {
     /// `--no-retro` / `--plain` (Plain), `--psx` (PSX): this look for the run, whatever the
     /// settings file says.
     pub force_mode: Option<LookMode>,
+    /// `--low-gfx`: Low quality for the run.
+    pub low_gfx: bool,
     pub palette: Option<String>,
     /// `--retro-shots <dir>`: screenshot every palette and quit (`shots.rs`).
     pub shots: Option<std::path::PathBuf>,
@@ -196,7 +201,14 @@ impl Plugin for RetroPlugin {
             });
             snap.mode = forced;
         }
-        app.insert_resource(snap.light)
+        if self.low_gfx {
+            app.insert_resource(ForcedQuality {
+                saved: snap.quality,
+            });
+            snap.quality = Quality::Low;
+        }
+        app.insert_resource(snap.quality)
+            .insert_resource(snap.light)
             .insert_resource(snap.sky)
             .insert_resource(snap.mode)
             .insert_resource(snap.toon)
@@ -222,7 +234,12 @@ impl Plugin for RetroPlugin {
             .init_resource::<RetroView>()
             .init_resource::<RetroRig>()
             .add_systems(Update, (look_keys, sync_retro_rig).chain())
-            .add_plugins((panel::plugin, shading::plugin, crt::plugin))
+            .add_plugins((
+                panel::plugin,
+                shading::plugin,
+                crt::plugin,
+                quality::plugin,
+            ))
             .add_systems(
                 PostUpdate,
                 snap_retro_camera
@@ -293,7 +310,7 @@ fn new_target_image(size: UVec2) -> Image {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn sync_retro_rig(
     mut commands: Commands,
-    mode: Res<LookMode>,
+    (mode, quality): (Res<LookMode>, Res<Quality>),
     look: Res<RetroLook>,
     psx: Res<PsxLook>,
     editor: Option<Res<EditorSession>>,
@@ -310,7 +327,7 @@ fn sync_retro_rig(
     parts: Query<(), With<RetroCanvasPart>>,
 ) {
     let physical = windows.single().map_or(UVec2::ZERO, Window::physical_size);
-    let canvas = mode.canvas_look(&look, &psx);
+    let canvas = quality.canvas_look(*mode, &look, &psx);
     let want = canvas.is_some()
         && editor.is_none()
         && !cameras.is_empty()
@@ -418,7 +435,7 @@ type RetroGameCamera = (With<GameCamera>, With<RetroCamera>);
 /// the shader this frame's palette and pattern offset.
 #[allow(clippy::too_many_arguments)]
 fn snap_retro_camera(
-    mode: Res<LookMode>,
+    (mode, quality): (Res<LookMode>, Res<Quality>),
     retro: Res<RetroLook>,
     psx: Res<PsxLook>,
     palettes: Res<Palettes>,
@@ -432,7 +449,7 @@ fn snap_retro_camera(
     let (Some(quad), Some(material)) = (rig.quad, rig.material.as_ref()) else {
         return;
     };
-    let Some(look) = mode.canvas_look(&retro, &psx) else {
+    let Some(look) = quality.canvas_look(*mode, &retro, &psx) else {
         return;
     };
     let Ok(window) = windows.single() else { return };

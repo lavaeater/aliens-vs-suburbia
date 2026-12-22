@@ -257,6 +257,7 @@ fn shadow_budget(lamps: &[Vec2], focus: Vec2, budget: usize) -> Vec<bool> {
 pub fn budget_lamp_shadows(
     mut lamps: Query<(&mut SpotLight, &GlobalTransform), With<MapLight>>,
     cameras: Query<&GlobalTransform, With<GameCamera>>,
+    quality: Option<Res<crate::retro::Quality>>,
 ) {
     let Ok(camera) = cameras.single() else {
         return;
@@ -265,7 +266,12 @@ pub fn budget_lamp_shadows(
         .iter()
         .map(|(_, lamp)| lamp.translation().xz())
         .collect();
-    let chosen = shadow_budget(&at, camera.translation().xz(), SHADOW_LAMPS);
+    let budget = if quality.is_none_or(|q| q.lamp_shadows()) {
+        SHADOW_LAMPS
+    } else {
+        0
+    };
+    let chosen = shadow_budget(&at, camera.translation().xz(), budget);
     for ((mut lamp, _), shadow) in lamps.iter_mut().zip(chosen) {
         // Reading through `Mut` doesn't mark it changed; only a real change should.
         if lamp.shadow_maps_enabled != shadow {

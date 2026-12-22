@@ -228,3 +228,12 @@ cat /sys/class/drm/card1/gt_act_freq_mhz
    adapter type at startup.
 6. Optionally skip the lane fills for idle synth voices. Not needed with LLVM, at about 1% of a
    core, but it would help on any slower machine.
+
+## Low graphics (2026-12-22)
+
+`--low-gfx`, or Graphics in the F12 panel (saved): `src/retro/quality.rs`. Level 1 with the Wash
+look on the T14's UHD Graphics, 1280 x 640, no vsync, one 42 s run each: High 18 FPS (54 ms; main
+pass 27 ms, shadow maps 11 ms, grass 6 ms), Low about 52 FPS (19 ms; main pass 5 ms).
+
+A window that is not on screen (the display asleep, another workspace) presents about once a second
+and the game crawls with it: unattended runs need `--perf`, which turns vsync off.
