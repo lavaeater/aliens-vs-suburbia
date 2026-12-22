@@ -1,0 +1,13 @@
+// What the big ones leave behind (the tank, the brute, the boss): always worth the bullets.
+(
+    rolls: 2,
+    always: [
+        Item(weight: 1.0, kind: Coins(value: 5), count: 3),
+    ],
+    entries: [
+        Table(weight: 40.0, table: "trash_gun"),
+        Table(weight: 30.0, table: "small_ammo"),
+        Item(weight: 20.0, kind: HealthPickup(amount: 50.0), count: 1),
+        Item(weight: 10.0, kind: AmmoPickup(kind: Molotov, rounds: 1), count: 1),
+    ],
+)

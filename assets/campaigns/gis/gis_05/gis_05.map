@@ -4,7 +4,7 @@
 [properties]
 name: The Whole Town
 stories: campaigns/gis/gis_05/gis_05_story.ron
-loot: 1-3 per 60
+loot: 1-3 per 300
 townsfolk: 30
 spawners: 8
 spawner_every: 20-40

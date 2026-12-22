@@ -4,7 +4,7 @@
 [properties]
 name: The Blocks
 stories: campaigns/gis/gis_02/gis_02_story.ron
-loot: 1-3 per 40
+loot: 1-3 per 200
 escape_limit: 8
 coins: 100
 townsfolk: 12
