@@ -17,7 +17,7 @@ use crate::player::components::Player;
 
 /// How tall a character's collider is on hills, either way around its origin. Shots are level
 /// rays, so this is how far up or down a slope they can still hit it.
-const TALL_COLLIDER: f32 = 4.0;
+pub const TALL_COLLIDER: f32 = 4.0;
 
 /// Walks on the ground, `standing` above it.
 #[derive(Component, Debug, Clone, Copy)]

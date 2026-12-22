@@ -13,7 +13,6 @@ use bevy_wind_waker_shader::WindWakerShaderBuilder;
 
 use super::Infestation;
 use crate::assets::assets_plugin::GameAssets;
-use crate::building::systems::ToWorldCoordinates;
 use crate::fx::{FxKind, SpawnFx};
 use crate::game_state::score_keeper::{LevelState, LevelTracker};
 use crate::general::components::map_components::{AlienSpawnPoint, WaveDef};
@@ -21,11 +20,14 @@ use crate::general::components::{CollisionLayer, Health};
 use crate::general::damage::Faction;
 use crate::general::events::map_events::SpawnAlien;
 use crate::general::systems::lights_systems::{LightAnimation, LightStyle};
-use crate::general::systems::map_systems::TileDefinitions;
+use crate::general::systems::ground_follow::TALL_COLLIDER;
+use crate::general::systems::map_systems::{TileDefinitions, lying_at};
+use crate::map::ground::GroundHeight;
 use crate::player::components::Player;
 
 /// A spawner's health: a few magazines' worth.
 const SPAWNER_HEALTH: i32 = 400;
+const SPAWNER_SCALE: f32 = 1.6;
 /// No spawner opens closer than this to a player (metres).
 const CLEAR_OF_PLAYERS: f32 = 14.0;
 /// Nor closer than this to another spawner.
@@ -185,6 +187,7 @@ pub fn open_spawners(
     tile_defs: Res<TileDefinitions>,
     players: Query<&Position, With<Player>>,
     spawners: Query<&Position, With<Spawner>>,
+    ground: Res<GroundHeight>,
 ) {
     let Some(rules) = infestation.rules.clone() else {
         return;
@@ -214,7 +217,7 @@ pub fn open_spawners(
         }
     }
     infestation.opened = infestation.opened.saturating_add(1);
-    let at = tile.to_world_coords(&tile_defs) + Vec3::new(0.0, -tile_defs.wall_height, 0.0);
+    let at = lying_at(tile, &tile_defs, &ground);
     info!(
         "infestation: spawner {} of {} opens at {tile:?}",
         infestation.opened, rules.spawners
@@ -231,9 +234,11 @@ pub fn open_spawners(
             WorldAssetRoot(game_assets.alien_construct.clone()),
             WindWakerShaderBuilder::default().build(),
             RigidBody::Static,
-            Collider::cuboid(0.9, 0.9, 0.9),
+            // Tall, like the monsters' on hills: shots are level rays, and must meet it from
+            // up or down the slope.
+            Collider::cuboid(0.9, TALL_COLLIDER * 2.0 / SPAWNER_SCALE, 0.9),
             Position::from(at),
-            Transform::from_translation(at).with_scale(Vec3::splat(1.6)),
+            Transform::from_translation(at).with_scale(Vec3::splat(SPAWNER_SCALE)),
             // On the alien layer so bullets stop on it; players and aliens bump into it.
             CollisionLayers::new(
                 [CollisionLayer::Alien],
@@ -354,6 +359,54 @@ mod tests {
             assert!(x >= 14, "{x}");
         }
         assert!(pick_tile(&[], &players, &[], 0.5).is_none());
+    }
+
+    #[test]
+    fn a_spawner_opens_on_top_of_the_hill() {
+        use crate::general::components::map_components::{ELEVATION_STEP, InfestationRules, MapFile};
+        // One slope, 0 to 8 m, over the whole map.
+        let size = ELEVATION_STEP as usize * 4;
+        let map = MapFile {
+            tiles: vec![vec![1; size]; size],
+            elevation: vec![vec![0, 200, 400, 600, 800]; 5],
+            ..MapFile::default()
+        };
+        let tiles = TileDefinitions::new(1.0, 32.0, 9.5, 1.0);
+        let ground = GroundHeight::new(&map, tiles.tile_width);
+        let tile = (size - 1, 5);
+        let hill = ground.height(tile.0 as f32, tile.1 as f32);
+        assert!(hill > 4.0, "the test's hill is {hill} m");
+
+        let mut app = App::new();
+        app.init_resource::<Time>()
+            .init_resource::<GameAssets>()
+            .insert_resource(tiles)
+            .insert_resource(ground)
+            .insert_resource(LevelTracker {
+                level_state: LevelState::InProgress,
+                ..LevelTracker::default()
+            })
+            .insert_resource(Infestation {
+                rules: Some(InfestationRules {
+                    spawners: 1,
+                    every: (1.0, 1.0),
+                    waves: 1,
+                }),
+                open_ground: vec![tile],
+                rng: 1,
+                ..Infestation::default()
+            })
+            .add_systems(Update, open_spawners);
+        app.update();
+
+        let world = app.world_mut();
+        let at = world
+            .query_filtered::<&Position, With<Spawner>>()
+            .single(world)
+            .expect("a spawner opened")
+            .0;
+        let floor = world.resource::<TileDefinitions>().floor_level + hill;
+        assert!((0.0..1.0).contains(&(at.y - floor)), "at {} on {floor}", at.y);
     }
 
     #[test]

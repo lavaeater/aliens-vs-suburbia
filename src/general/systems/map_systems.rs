@@ -102,7 +102,7 @@ impl TileDefinitions {
 }
 
 /// Where a spawn point or the goal lies: its tile, on the ground.
-fn lying_at(tile: (usize, usize), tiles: &TileDefinitions, ground: &GroundHeight) -> Vec3 {
+pub(crate) fn lying_at(tile: (usize, usize), tiles: &TileDefinitions, ground: &GroundHeight) -> Vec3 {
     let at = tile.to_world_coords(tiles) + Vec3::new(0.0, -tiles.wall_height, 0.0);
     at + Vec3::Y * ground.height(at.x, at.z)
 }
