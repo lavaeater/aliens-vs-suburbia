@@ -118,6 +118,10 @@ fn wrap(at: usize, by: i32, len: usize) -> usize {
     usize::try_from((at + i64::from(by)).rem_euclid(len)).unwrap_or(0)
 }
 
+/// `--setup N`: this many slots are joined when the screen opens.
+#[derive(Resource)]
+pub struct JoinedAtStart(pub usize);
+
 #[derive(Resource)]
 pub struct PlayerSetupState {
     pub slots: [SlotState; MAX_PLAYERS],
@@ -141,12 +145,21 @@ impl Default for PlayerSetupState {
 }
 
 impl PlayerSetupState {
+    /// Starts on the first character nobody else has.
     pub fn join(&mut self, slot: usize) {
+        let taken: Vec<&str> = (0..MAX_PLAYERS)
+            .filter_map(|s| Some(self.shown(s)?.0))
+            .collect();
+        let def_index = self
+            .player_defs
+            .iter()
+            .position(|path| !taken.contains(&path.as_str()))
+            .unwrap_or(0);
         let Some(state) = self.slots.get_mut(slot) else {
             return;
         };
         if *state == SlotState::Empty {
-            *state = SlotState::Selecting { def_index: 0 };
+            *state = SlotState::Selecting { def_index };
             self.dirty = true;
         }
     }
@@ -220,27 +233,31 @@ impl PlayerSetupState {
             .collect()
     }
 
+    /// The def a slot shows, and whether it is settled.
+    pub fn shown(&self, slot: usize) -> Option<(&str, bool)> {
+        match self.slots.get(slot)? {
+            SlotState::Empty => None,
+            SlotState::Selecting { def_index } => {
+                Some((self.player_defs.get(*def_index)?.as_str(), false))
+            }
+            SlotState::Confirmed { def_path } => Some((def_path.as_str(), true)),
+        }
+    }
+
     pub fn display_name(&self, slot: usize) -> String {
         let Some(state) = self.slots.get(slot) else {
-            return format!("Player {}  --  press Enter to join", slot + 1);
+            return String::new();
         };
         match state {
-            SlotState::Empty => format!("Player {}  --  press Enter to join", slot + 1),
-            SlotState::Selecting { def_index } => {
-                let name = self
-                    .player_defs
-                    .get(*def_index)
-                    .map_or("(no models)", |p| def_stem(p));
-                format!("Player {}  <  {}  >  [Enter] confirm", slot + 1, name)
-            }
-            SlotState::Confirmed { def_path } => {
-                format!("Player {}  [OK]  {}", slot + 1, def_stem(def_path))
-            }
+            SlotState::Empty if slot == 0 => "Player 1\n\nEnter to join".to_string(),
+            SlotState::Empty => format!("Player {}\n\nCross / A to join", slot + 1),
+            SlotState::Selecting { .. } => format!("Player {}   <  pick  >", slot + 1),
+            SlotState::Confirmed { .. } => format!("Player {}   READY", slot + 1),
         }
     }
 }
 
-fn def_stem(path: &str) -> &str {
+pub fn def_stem(path: &str) -> &str {
     std::path::Path::new(path)
         .file_stem()
         .and_then(|s| s.to_str())

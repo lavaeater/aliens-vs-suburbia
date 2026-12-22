@@ -1,7 +1,8 @@
 use crate::game_state::GameState;
 use crate::campaign::{Campaign, CampaignChoice, campaign_names};
+use crate::player_setup::cards::{CardText, CardWords};
 use crate::player_setup::state::{
-    LevelPick, MAX_PLAYERS, PlayerRoster, PlayerSetupState, SetupRow, SlotState,
+    JoinedAtStart, LevelPick, MAX_PLAYERS, PlayerRoster, PlayerSetupState, SetupRow, SlotState,
 };
 use crate::ui::spawn_ui::StateMarker;
 use bevy::input::ButtonState;
@@ -35,6 +36,7 @@ pub fn spawn_player_setup_ui(
     mut state: ResMut<PlayerSetupState>,
     choice: Res<CampaignChoice>,
     campaign: Res<Campaign>,
+    joined: Option<Res<JoinedAtStart>>,
 ) {
     // Reset state on each entry.
     *state = PlayerSetupState::default();
@@ -44,6 +46,9 @@ pub fn spawn_player_setup_ui(
         campaign.current,
         campaign.file.levels.iter().map(|l| l.title.clone()).collect(),
     );
+    for slot in 0..joined.map_or(0, |j| j.0) {
+        state.join(slot);
+    }
     state.dirty = true;
 
     let mut ui = UIBuilder::new(commands, Some(theme.clone()));
@@ -59,16 +64,15 @@ pub fn spawn_player_setup_ui(
         .display_flex()
         .flex_column()
         .align_items_center()
-        .justify_center()
-        .gap_px(20.0)
-        .bg_color(Color::srgba(0.04, 0.08, 0.05, 0.97));
+        .padding_all_px(10.0)
+        .gap_px(2.0);
 
     ui.with_child(|h| {
         h.insert_bundle(lava_ui_builder::header("Select Players", &t));
     });
     ui.with_child(|c| {
         c.insert_bundle(lava_ui_builder::label(
-            "Up/Down: campaign, level or player row  |  Left/Right: change it  |  Enter: join/confirm  |  Pad L1/R1: level",
+            "Up/Down: campaign, level or player row  |  Left/Right: change it  |  Enter: join, confirm, start  |  Pad L1/R1: level",
             &dim,
         ));
     });
@@ -93,34 +97,49 @@ pub fn spawn_player_setup_ui(
         });
     }
 
-    for slot in 0..MAX_PLAYERS {
-        ui.with_child(|row| {
-            row.modify_node(|mut n| {
-                n.width = Val::Percent(60.0);
-                n.padding = UiRect::all(Val::Px(12.0));
-                n.border_radius = BorderRadius::all(Val::Px(6.0));
-            })
-            .bg_color(Color::srgba(0.08, 0.14, 0.10, 0.85));
-
-            row.with_child(|c| {
-                c.insert_bundle(lava_ui_builder::label(
-                    "",
-                    &TextTheme {
-                        label_size: 16.0,
-                        label_color: Color::srgb(0.75, 1.0, 0.80),
-                        ..t.clone()
-                    },
-                ))
-                .insert(SlotLabel(slot));
-            });
+    // Four columns, as wide as the ones `cards::PreviewCamera` shows the models in, with the
+    // models above and the words on a panel under their feet.
+    ui.with_child(|row| {
+        row.absolute_position().modify_node(|mut n| {
+            n.width = Val::Percent(100.0);
+            n.top = Val::Percent(60.0);
+            n.bottom = Val::Px(34.0);
+            n.left = Val::Px(0.0);
+            n.flex_direction = FlexDirection::Row;
         });
-    }
-
-    ui.with_child(|c| {
-        c.insert_bundle(lava_ui_builder::label(
-            "At least one player must confirm before starting.",
-            &dim,
-        ));
+        for slot in 0..MAX_PLAYERS {
+            row.with_child(|card| {
+                card.modify_node(|mut n| {
+                    n.width = Val::Percent(100.0 / MAX_PLAYERS as f32);
+                    n.margin = UiRect::horizontal(Val::Px(8.0));
+                    n.padding = UiRect::all(Val::Px(12.0));
+                    n.flex_direction = FlexDirection::Column;
+                    n.row_gap = Val::Px(6.0);
+                    n.border_radius = BorderRadius::all(Val::Px(6.0));
+                    n.overflow = Overflow::clip();
+                })
+                .bg_color(Color::srgba(0.08, 0.14, 0.10, 0.85));
+                let mut line = |size: f32, color: Color, what: CardText| {
+                    card.with_child(|c| {
+                        c.insert_bundle(lava_ui_builder::label(
+                            "",
+                            &TextTheme {
+                                label_size: size,
+                                label_color: color,
+                                ..t.clone()
+                            },
+                        ))
+                        .insert(SlotLabel(slot))
+                        .insert(what);
+                    });
+                };
+                line(16.0, Color::srgb(0.95, 0.9, 0.6), CardText::Status);
+                line(24.0, Color::srgb(0.75, 1.0, 0.80), CardText::Name);
+                line(16.0, Color::srgb(0.95, 0.75, 0.55), CardText::Tagline);
+                line(16.0, Color::srgb(0.8, 0.85, 0.8), CardText::Bio);
+                line(16.0, Color::srgb(0.6, 0.85, 1.0), CardText::Kit);
+            });
+        }
     });
 
     ui.build();
@@ -128,7 +147,7 @@ pub fn spawn_player_setup_ui(
 
 pub fn rebuild_slot_labels(
     mut state: ResMut<PlayerSetupState>,
-    mut labels: Query<(&SlotLabel, &mut Text), Without<PickLabel>>,
+    mut labels: Query<(&SlotLabel, &CardText, &mut Text), Without<PickLabel>>,
     mut picks: Query<(&PickLabel, &mut Text), Without<SlotLabel>>,
 ) {
     if !state.dirty {
@@ -137,13 +156,24 @@ pub fn rebuild_slot_labels(
     state.dirty = false;
 
     let marker = |row: SetupRow| if state.row == row { ">" } else { " " };
-    for (label, mut text) in labels.iter_mut() {
-        let name = state.display_name(label.0);
-        **text = if label.0 == 0 {
-            format!("{} {name}", marker(SetupRow::Players))
-        } else {
-            format!("  {name}")
+    let cards: Vec<Option<CardWords>> = (0..MAX_PLAYERS)
+        .map(|slot| CardWords::of(state.shown(slot)?.0))
+        .collect();
+    for (SlotLabel(slot), what, mut text) in &mut labels {
+        let words = cards.get(*slot).and_then(Option::as_ref);
+        let line = match what {
+            CardText::Status if *slot == 0 => {
+                format!("{} {}", marker(SetupRow::Players), state.display_name(0))
+            }
+            CardText::Status => state.display_name(*slot),
+            CardText::Name => words.map_or_default(|w| w.name.clone()),
+            CardText::Tagline => words.map_or_default(|w| w.tagline.clone()),
+            CardText::Bio => words.map_or_default(|w| w.bio.clone()),
+            CardText::Kit => words.map_or_default(|w| w.kit.clone()),
         };
+        if text.0 != line {
+            text.0 = line;
+        }
     }
     for (PickLabel(row), mut text) in &mut picks {
         let line = match row {

@@ -644,6 +644,18 @@ fn main() -> std::process::ExitCode {
         );
     }
 
+    // `--setup [N]`: the player setup screen, with N players joined already.
+    if let Some(at) = args.iter().position(|a| a == "--setup") {
+        let joined = args.get(at + 1).and_then(|n| n.parse().ok()).unwrap_or(0);
+        app.insert_resource(player_setup::state::JoinedAtStart(joined));
+        app.add_systems(
+            Startup,
+            |mut next: ResMut<NextState<game_state::GameState>>| {
+                next.set(game_state::GameState::PlayerSetup);
+            },
+        );
+    }
+
     if straight_to_editor {
         app.add_systems(
             Startup,

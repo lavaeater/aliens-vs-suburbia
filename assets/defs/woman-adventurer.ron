@@ -2,11 +2,17 @@
     model_path: "packs/mesh2motion/woman-adventurer.glb",
     scale: 0.92993546,
     model_type: Player((
-        ability: Bombardment,
+        ability: GoldDigger,
         throw_rate_per_minute: 60.0,
         weapon: Some("defs/Assault Rifle.ron"),
         extra_weapons: ["defs/Pistol.ron"],
         starting_ammo: [(Rifle, 120), (Pistol, 48)],
+        // Placeholder texts, shown on the player setup screen.
+        card: (
+            name: "Vera Vildmark",
+            tagline: "\"I only came down for milk.\"",
+            bio: "Walked across Greenland alone. Finds this neighbourhood worse, but better paid.",
+        ),
     )),
     hidden_nodes: [],
     animations: {},

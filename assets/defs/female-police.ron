@@ -2,11 +2,17 @@
     model_path: "new-models/female-police.glb",
     scale: 1.0,
     model_type: Player((
-        ability: Bombardment,
+        ability: Whirlwind,
         throw_rate_per_minute: 60.0,
         weapon: Some("defs/SMG.ron"),
         extra_weapons: ["defs/Pistol.ron"],
         starting_ammo: [(Pistol, 120)],
+        // Placeholder texts, shown on the player setup screen.
+        card: (
+            name: "Inspektör Lindqvist",
+            tagline: "\"I called for backup. I am the backup.\"",
+            bio: "Regional judo champion 2009. Empties a magazine first and asks for ID after.",
+        ),
     )),
     hidden_nodes: [],
     animations: {},

@@ -2,11 +2,17 @@
     model_path: "new-models/male-hazmat.glb",
     scale: 1.0,
     model_type: Player((
-        ability: Bombardment,
+        ability: Molotov,
         throw_rate_per_minute: 60.0,
         weapon: Some("defs/Flamethrower.ron"),
         extra_weapons: ["defs/Pistol.ron"],
         starting_ammo: [(Fuel, 200), (Pistol, 48)],
+        // Placeholder texts, shown on the player setup screen.
+        card: (
+            name: "Roger Sanering",
+            tagline: "\"It is probably not contagious.\"",
+            bio: "Twenty years of asbestos and mould. Took the call because it was double pay after six.",
+        ),
     )),
     hidden_nodes: [],
     animations: {},

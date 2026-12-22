@@ -2,11 +2,17 @@
     model_path: "new-models/male-simple.glb",
     scale: 1.0,
     model_type: Player((
-        ability: Bombardment,
+        ability: Whirlwind,
         throw_rate_per_minute: 60.0,
         weapon: Some("defs/Shotgun.ron"),
         extra_weapons: ["defs/Pistol.ron"],
         starting_ammo: [(Shells, 18), (Pistol, 36), (Molotov, 3)],
+        // Placeholder texts, shown on the player setup screen.
+        card: (
+            name: "Kjell from number 14",
+            tagline: "\"Get off my lawn.\"",
+            bio: "Chairman of the residents' association. The shotgun is for the badgers. Was.",
+        ),
     )),
     hidden_nodes: [],
     animations: {

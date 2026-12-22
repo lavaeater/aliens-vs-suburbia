@@ -336,6 +336,18 @@ pub struct PlayerProps {
     /// Rounds in the pouch at spawn, per ammo kind (magazines start full on top of this).
     #[serde(default)]
     pub starting_ammo: Vec<(AmmoKind, u32)>,
+    /// What the player setup screen says about them.
+    #[serde(default)]
+    pub card: CharacterCard,
+}
+
+/// A character's card. Empty fields are left out; without a `name` the file's is used.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CharacterCard {
+    pub name: String,
+    pub tagline: String,
+    pub bio: String,
 }
 
 impl Default for PlayerProps {
@@ -346,6 +358,7 @@ impl Default for PlayerProps {
             weapon: None,
             extra_weapons: Vec::new(),
             starting_ammo: Vec::new(),
+            card: CharacterCard::default(),
         }
     }
 }

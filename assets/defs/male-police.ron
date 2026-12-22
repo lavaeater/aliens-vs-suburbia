@@ -7,6 +7,12 @@
         weapon: Some("defs/Shotgun.ron"),
         extra_weapons: ["defs/Pistol.ron"],
         starting_ammo: [(Shells, 24), (Pistol, 48)],
+        // Placeholder texts, shown on the player setup screen.
+        card: (
+            name: "Konstapel Bengt",
+            tagline: "\"Move along. There is plenty to see here.\"",
+            bio: "Two years from his pension. Was going to write one parking ticket and go home.",
+        ),
     )),
     hidden_nodes: [],
     animations: {},
