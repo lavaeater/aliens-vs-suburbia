@@ -156,7 +156,7 @@ const ABILITIES: &[&str] = &[
 ];
 const HANDS: &[&str] = &["OneHanded", "TwoHanded"];
 const AMMO: &[&str] = &[
-    "Infinite", "Pistol", "Rifle", "Shells", "Grenade", "Molotov", "Fuel",
+    "Infinite", "Pistol", "Rifle", "Shells", "Grenade", "Molotov", "Fuel", "Cells",
 ];
 const ATTACKS: &[&str] = &["Melee", "Ranged"];
 const TOWER_KINDS: &[&str] = &["Shooter", "Slow", "Area"];
@@ -189,6 +189,7 @@ const fn ammo_name(ammo: AmmoKind) -> &'static str {
         AmmoKind::Grenade => "Grenade",
         AmmoKind::Molotov => "Molotov",
         AmmoKind::Fuel => "Fuel",
+        AmmoKind::Cells => "Cells",
     }
 }
 
@@ -200,6 +201,7 @@ fn ammo_from(name: &str) -> AmmoKind {
         "Grenade" => AmmoKind::Grenade,
         "Molotov" => AmmoKind::Molotov,
         "Fuel" => AmmoKind::Fuel,
+        "Cells" => AmmoKind::Cells,
         _ => AmmoKind::Infinite,
     }
 }

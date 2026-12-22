@@ -10,6 +10,8 @@
         touch_dps: 8.0,
         attack: Ranged(damage: 8, range: 9.0, fire_rate_per_minute: 30.0),
         loot_table: Some("alien"),
+        // Turn your back and he is closer.
+        traits: [Blink(range: 14.0, every: 7.0)],
     )),
     hidden_nodes: [],
     animations: {

@@ -33,5 +33,3 @@ level without neighbours). Juniper Close's story (`juniper_close_story.ron`) set
 - Only the bungalow fits a 10-tile lot; `house_1` (16 x 7) is never used.
 - The map editor does not list `assets/defs/people`, so placing a neighbour by hand means
   writing the placement (`at: x, y | def: defs/people/nana_blue_shirt.ron`).
-- `kinematic_movement` ignores `CharacterControl::speed` (every classic alien walks at
-  1 m/s); hunters set their own velocity, so `speed` in enemy defs does apply.

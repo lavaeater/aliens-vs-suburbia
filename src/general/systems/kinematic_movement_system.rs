@@ -15,7 +15,6 @@ pub fn kinematic_movement(
         With<KinematicMovement>,
     >,
 ) {
-    let force_factor = 1.0;
     for (mut linear_velocity, mut angular_velocity, rotation, controller) in query.iter_mut() {
         let mut force = Vec3::ZERO;
         let mut torque = Vec3::ZERO;
@@ -33,7 +32,7 @@ pub fn kinematic_movement(
             torque.y = 1.0;
         }
         force = rotation.0.mul_vec3(force);
-        linear_velocity.0 = force * force_factor;
-        angular_velocity.0 = torque * force_factor;
+        linear_velocity.0 = force * controller.max_speed;
+        angular_velocity.0 = torque * controller.turn_speed;
     }
 }

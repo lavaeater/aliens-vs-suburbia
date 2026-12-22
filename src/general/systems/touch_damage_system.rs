@@ -6,7 +6,11 @@ use crate::physics::prelude::{CollidingEntities, Position};
 use crate::player::components::Player;
 use crate::player::components::PlayerDead;
 use bevy::math::Vec3;
-use bevy::prelude::{Entity, MessageWriter, Or, Query, Res, Time, With, Without};
+use bevy::prelude::{Local, Entity, MessageWriter, Or, Query, Res, Time, With, Without};
+
+/// Seconds between bites. Damage is in whole points, so it is dealt in bites rather than
+/// frame by frame.
+const BITE_SECS: f32 = 0.25;
 
 /// Anything with [`TouchDamage`] grinds down the creatures it overlaps. Which creatures
 /// it may hurt (an alien mauling a player, a whirlwinding player shredding aliens, never a
@@ -29,10 +33,15 @@ pub fn touch_damage_system(
         ),
     >,
     mut damage_mw: MessageWriter<ApplyDamage>,
+    mut held: Local<f32>,
 ) {
-    let dt = time.delta_secs();
+    *held += time.delta_secs();
+    if *held < BITE_SECS {
+        return;
+    }
+    let secs = std::mem::take(&mut *held);
     for (damager, colliding, touch, damager_pos) in damagers.iter() {
-        let amount = (touch.dps * dt) as i32;
+        let amount = (touch.dps * secs).round() as i32;
         if amount <= 0 {
             continue;
         }
@@ -122,6 +131,38 @@ mod tests {
         assert_eq!(caught.len(), 1);
         assert_eq!(caught[0].kind, DamageKind::Blunt);
         assert_eq!(caught[0].target, player);
+    }
+
+    /// Damage is in whole points: dealt frame by frame, a slow gnawer's rounded down to
+    /// nothing, and the faster the machine the more monsters were harmless.
+    #[test]
+    fn a_fast_machine_does_not_make_monsters_harmless() {
+        for fps in [15_u32, 60, 144] {
+            let mut app = App::new();
+            app.add_message::<DamageDealt>();
+            app.add_message::<ApplyDamage>();
+            app.add_message::<GameTrackingEvent>();
+            app.init_resource::<DamageRules>();
+            app.init_resource::<Time>();
+            app.add_systems(Update, (touch_damage_system, apply_damage).chain());
+            let player = app
+                .world_mut()
+                .spawn((Player, Health::full(100), Position(Vec3::ZERO)))
+                .id();
+            app.world_mut().spawn((
+                TouchDamage { dps: 8.0 },
+                overlapping([player]),
+                Position(Vec3::X),
+            ));
+            for _ in 0..fps * 5 {
+                app.world_mut()
+                    .resource_mut::<Time>()
+                    .advance_by(Duration::from_secs(1) / fps);
+                app.update();
+            }
+            let lost = 100 - app.world().get::<Health>(player).unwrap().health;
+            assert!((34..=46).contains(&lost), "{lost} in 5 s at {fps} fps, not 40");
+        }
     }
 
     #[test]

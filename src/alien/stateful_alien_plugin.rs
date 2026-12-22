@@ -4,7 +4,8 @@ use crate::alien::enemy_defs::{
 use crate::alien::systems::spawn_aliens::{alien_spawner_system, spawn_aliens};
 use crate::alien::wave_manager::{WaveManager, wave_system};
 use crate::game_state::GameState;
-use bevy::app::{App, Plugin, Update};
+use crate::alien::traits::{lunge, use_traits};
+use bevy::app::{App, FixedUpdate, Plugin, Update};
 use bevy::prelude::{IntoScheduleConfigs, in_state};
 
 pub struct StatefulAlienPlugin;
@@ -22,8 +23,10 @@ impl Plugin for StatefulAlienPlugin {
                     spawn_aliens,
                     build_enemy_anim_graphs,
                     ranged_attacks,
+                    use_traits,
                 )
                     .run_if(in_state(GameState::InGame)),
-            );
+            )
+            .add_systems(FixedUpdate, lunge.run_if(in_state(GameState::InGame)));
     }
 }

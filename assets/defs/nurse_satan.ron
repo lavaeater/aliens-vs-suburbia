@@ -10,6 +10,8 @@
         touch_dps: 8.0,
         attack: Melee,
         loot_table: Some("alien"),
+        // Patches the others up: kill her first.
+        traits: [Mend(radius: 4.0, amount: 6)],
     )),
     hidden_nodes: [],
     animations: {

@@ -19,7 +19,7 @@ use crate::alien::components::general::Alien;
 use crate::animation::animation_plugin::{
     AnimationStore, CurrentAnimationKey, get_child_with_component_recursive,
 };
-use crate::assets::asset_definition::{AssetDefinition, EnemyAttack, EnemyProps, ModelType};
+use crate::assets::asset_definition::{AssetDefinition, EnemyAttack, EnemyProps, EnemyTrait, ModelType};
 use crate::general::components::{CollisionLayer, Health};
 use crate::general::damage::ApplyDamage;
 use crate::general::events::map_events::LoadMap;
@@ -129,7 +129,19 @@ pub fn preload_enemy_defs(
             } else {
                 &wave.enemy_def
             };
-            cache.get_or_load(path, &asset_server);
+            let called: Vec<String> =
+                cache
+                    .get_or_load(path, &asset_server)
+                    .map_or_default(|loaded| {
+                        let summoned = |t: &EnemyTrait| match t {
+                            EnemyTrait::Summon { def, .. } => Some(def.clone()),
+                            _ => None,
+                        };
+                        loaded.props.traits.iter().filter_map(summoned).collect()
+                    });
+            for path in called {
+                cache.get_or_load(&path, &asset_server);
+            }
         }
     }
 }

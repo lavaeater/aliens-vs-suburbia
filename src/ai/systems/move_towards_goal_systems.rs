@@ -26,7 +26,8 @@ fn steer(controller: &mut CharacterControl, position: Vec2, rotation: &Rotation,
 
     controller.rotations.clear();
     controller.directions.clear();
-    let angle_speed_value = 90.0;
+    // Full turning speed from here on, easing off as it comes round.
+    let angle_speed_value = 30.0;
     let angle_forward_value = 15.0;
     if angle.abs() < angle_speed_value {
         controller.turn_speed = controller.max_turn_speed * (angle.abs() / angle_speed_value);

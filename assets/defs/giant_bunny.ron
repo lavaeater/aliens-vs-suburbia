@@ -12,7 +12,9 @@
         reactions: { Burning: Ignore },
         touch_dps: 20.0,
         attack: Melee,
-        loot_table: Some("alien"),
+        loot_table: Some("brute"),
+        // Pounds the ground: keep your distance.
+        traits: [Slam(radius: 2.5, damage: 15, every: 4.0)],
     )),
     hidden_nodes: [],
     animations: {

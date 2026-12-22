@@ -11,10 +11,12 @@
             Blunt: 0.5,
             Ballistic: 0.5,
         },
-        loot_table: Some("crate"),
+        loot_table: Some("brute"),
         touch_dps: 40.0,
         attack: Melee,
         explodes_on_death: None,
+        // Calls her nurses, who mend her.
+        traits: [Summon(def: "defs/nurse_satan.ron", count: 2, range: 16.0, every: 10.0, most: 8)],
     )),
     hidden_nodes: [],
     animations: {

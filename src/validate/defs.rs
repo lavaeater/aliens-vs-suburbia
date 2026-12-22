@@ -4,7 +4,7 @@ use crate::assets::paths::{content_ref, disk_path};
 use std::collections::{BTreeMap, HashMap};
 
 use super::{DEFS, LOOT, Report, asset_exists, did_you_mean, files_in, stem};
-use crate::assets::asset_definition::{AssetDefinition, ItemKind, ModelType};
+use crate::assets::asset_definition::{AssetDefinition, EnemyTrait, ItemKind, ModelType};
 use crate::assets::gltf_info;
 use crate::loot::{LootEntry, LootTable};
 
@@ -270,7 +270,14 @@ pub fn check_loot(report: &mut Report, defs: &Defs) -> Tables {
     for (path, def) in defs {
         let path = &disk_path(path).to_string_lossy().into_owned();
         let table = match &def.model_type {
-            ModelType::Enemy(props) => props.loot_table.as_ref(),
+            ModelType::Enemy(props) => {
+                for called in &props.traits {
+                    if let EnemyTrait::Summon { def, .. } = called {
+                        check_ref(report, path, "summoned enemy", def, Kind::Enemy, defs);
+                    }
+                }
+                props.loot_table.as_ref()
+            }
             ModelType::Terrain(props) => props.loot_table.as_ref(),
             ModelType::Item(props) => {
                 check_item(report, path, "item kind", &props.kind, defs, Some(&tables));

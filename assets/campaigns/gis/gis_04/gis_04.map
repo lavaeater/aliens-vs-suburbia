@@ -5,7 +5,7 @@
 name: The Long Road
 stories: campaigns/gis/gis_04/gis_04_story.ron
 loot: 1-3 per 200
-escape_limit: 6
+escape_limit: 10
 coins: 300
 townsfolk: 18
 base: campaigns/gis/world/world.map
@@ -29,4 +29,6 @@ enemy: defs/man_bear_pig.ron | count: 10 | rate: 12
 enemy: defs/giant_bunny.ron | count: 4 | rate: 4
 enemy: defs/clown_devil.ron | count: 20 | rate: 24
 enemy: defs/slender_man.ron | count: 8 | rate: 8
+enemy: defs/marilyn_handsome.ron | count: 3 | rate: 6
 count: 30 | rate: 24
+enemy: defs/nurse_void.ron | count: 1 | rate: 6

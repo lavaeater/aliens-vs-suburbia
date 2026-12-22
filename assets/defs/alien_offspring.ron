@@ -10,6 +10,8 @@
         touch_dps: 18.0,
         attack: Melee,
         loot_table: Some("alien"),
+        // Wounded, it charges.
+        traits: [Frenzy(below: 0.5, speed: 1.8)],
     )),
     hidden_nodes: [],
     animations: {

@@ -33,6 +33,41 @@ pub struct EnemyProps {
     /// (burning: panic). `{ Burning: Ignore }` keeps it coming through the flames.
     #[serde(default)]
     pub reactions: HashMap<crate::status::StatusKind, crate::status::Reaction>,
+    /// What it does besides walking and clawing (`alien::traits`).
+    #[serde(default)]
+    pub traits: Vec<EnemyTrait>,
+}
+
+/// A monster's special move, `every` so many seconds. Carried out by `alien::traits`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum EnemyTrait {
+    /// Leaps at prey within `range` metres: `speed` m/s for `secs`.
+    Lunge {
+        range: f32,
+        speed: f32,
+        secs: f32,
+        every: f32,
+    },
+    /// Vanishes, and turns up a few steps from prey within `range`.
+    Blink { range: f32, every: f32 },
+    /// Once, when hurt below this share of its health: `speed` times as fast from then on.
+    Frenzy { below: f32, speed: f32 },
+    /// Heals the other monsters within `radius` by `amount` every second.
+    Mend { radius: f32, amount: i32 },
+    /// Pounds the ground when prey is within `radius`, hurting all of it there.
+    Slam {
+        radius: f32,
+        damage: i32,
+        every: f32,
+    },
+    /// Calls `count` monsters (`def`) when prey is within `range`, `most` in all.
+    Summon {
+        def: String,
+        count: u32,
+        range: f32,
+        every: f32,
+        most: u32,
+    },
 }
 
 /// How an enemy hurts players beyond bumping into them.
@@ -70,6 +105,7 @@ impl Default for EnemyProps {
             attack: EnemyAttack::default(),
             explodes_on_death: None,
             reactions: HashMap::new(),
+            traits: Vec::new(),
         }
     }
 }
@@ -162,17 +198,20 @@ pub enum AmmoKind {
     Molotov,
     /// A flamethrower's.
     Fuel,
+    /// Energy weapons'.
+    Cells,
 }
 
 impl AmmoKind {
     /// Every kind a pouch can hold (not `Infinite`).
-    pub const POUCHED: [Self; 6] = [
+    pub const POUCHED: [Self; 7] = [
         Self::Pistol,
         Self::Rifle,
         Self::Shells,
         Self::Grenade,
         Self::Molotov,
         Self::Fuel,
+        Self::Cells,
     ];
 
     /// Most rounds of this kind a player can carry outside the magazine.
@@ -185,6 +224,7 @@ impl AmmoKind {
             Self::Grenade => 6,
             Self::Molotov => 4,
             Self::Fuel => 300,
+            Self::Cells => 120,
         }
     }
 
@@ -197,6 +237,7 @@ impl AmmoKind {
             Self::Grenade => "grenades",
             Self::Molotov => "molotovs",
             Self::Fuel => "fuel",
+            Self::Cells => "cells",
         }
     }
 }
@@ -370,6 +411,24 @@ pub struct WeaponProps {
     /// and it sets things alight) instead of a ray. `player::systems::flamethrower`.
     #[serde(default)]
     pub flame: Option<crate::player::systems::flamethrower::FlameProps>,
+    /// Throws a monster of 100 health back at this speed (m/s) per pellet; bigger ones less.
+    #[serde(default)]
+    pub knockback: f32,
+    /// How many monsters a shot goes through before it stops.
+    #[serde(default)]
+    pub pierce: u32,
+    /// Lightning: how many further monsters a hit jumps to (`shoot::CHAIN_REACH`).
+    #[serde(default)]
+    pub chain: u32,
+    /// Sets what it hits alight: damage a second, seconds.
+    #[serde(default)]
+    pub ignite: Option<(f32, f32)>,
+    /// The streak's colour (linear, may be over 1); a pale yellow without.
+    #[serde(default)]
+    pub tracer: Option<(f32, f32, f32)>,
+    /// Its sound: any of `assets/sfx/shoot_<sound>*.wav`. The pistol's without.
+    #[serde(default)]
+    pub sound: Option<String>,
 }
 
 const fn default_magazine() -> u32 {
@@ -394,6 +453,12 @@ impl Default for WeaponProps {
             reload_secs: default_reload_secs(),
             projectile: None,
             flame: None,
+            knockback: 0.0,
+            pierce: 0,
+            chain: 0,
+            ignite: None,
+            tracer: None,
+            sound: None,
         }
     }
 }

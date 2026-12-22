@@ -24,3 +24,5 @@ marker: player | at: 120, 118
 enemy: defs/alien_offspring.ron | count: 6 | rate: 8
 enemy: defs/nurse_satan.ron | count: 8 | rate: 10
 enemy: defs/slender_man.ron | count: 4 | rate: 5
+enemy: defs/marilyn_handsome.ron | count: 2 | rate: 5
+enemy: defs/nurse_void.ron | count: 1 | rate: 5

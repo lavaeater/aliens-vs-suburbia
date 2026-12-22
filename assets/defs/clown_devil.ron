@@ -9,6 +9,8 @@
         coin_drop: 2,
         touch_dps: 5.0,
         loot_table: Some("alien"),
+        // Leaps the last few metres.
+        traits: [Lunge(range: 4.0, speed: 8.0, secs: 0.35, every: 3.0)],
     )),
     hidden_nodes: [],
     animations: {

@@ -105,6 +105,10 @@ fn spawn_from_def(
     if let Some(blast) = &props.explodes_on_death {
         ec.insert(ExplodesOnDeath(blast.clone()));
     }
+    if !props.traits.is_empty() {
+        let seed = ec.id().index_u32().wrapping_add(1);
+        ec.insert(crate::alien::traits::Traits::new(&props.traits, seed));
+    }
     if let Some(ranged) = RangedAttack::from_attack(&props.attack) {
         ec.insert(ranged);
     }
