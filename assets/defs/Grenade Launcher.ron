@@ -18,6 +18,7 @@
             impact: Explode((radius: 2.5, damage: 90, impulse: 9.0, fire: false)),
             fuse_secs: None,
         )),
+        sound: Some("launcher"),
     )),
     hidden_nodes: [],
     animations: {},

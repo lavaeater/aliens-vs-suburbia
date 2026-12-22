@@ -1,0 +1,46 @@
+(
+    model_path: "packs/guns/subs/Shotgun Sawed Off.glb",
+    scale: 0.14,
+    model_type: Weapon((
+        // Two barrels, arm's length, and nothing left standing there.
+        hands: TwoHanded,
+        damage: 14,
+        fire_rate_per_minute: 150.0,
+        range: 6.0,
+        spread_deg: 16.0,
+        pellets: 12,
+        auto: false,
+        ammo: Shells,
+        magazine: 2,
+        reload_secs: 1.7,
+        knockback: 10.0,
+        sound: Some("sawedoff"),
+    )),
+    hidden_nodes: [],
+    animations: {},
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {
+        "grip": (
+            anchor: None,
+            translation: (0.0, 0.0, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+        "foregrip": (
+            anchor: None,
+            translation: (1.6, 0.2, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+        "stock": (
+            anchor: None,
+            translation: (-0.4, 0.1, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+        "muzzle": (
+            anchor: None,
+            translation: (3.29, 0.4, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+    },
+    aim_bones: [],
+)

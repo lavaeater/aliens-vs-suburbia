@@ -24,6 +24,7 @@
             drip_secs: 3.0,
             drip_dps: 15.0,
         )),
+        sound: Some("flame"),
     )),
     hidden_nodes: [],
     animations: {},

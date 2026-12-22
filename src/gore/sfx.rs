@@ -14,7 +14,6 @@ use std::collections::HashMap;
 use bevy::prelude::*;
 use bevy_seedling::prelude::{AudioSample, PlaybackSettings, SamplePlayer, Volume};
 
-use crate::game_state::score_keeper::GameTrackingEvent;
 use crate::gore::components::{DamageDealt, DamageKind, EntityDied};
 use crate::gore::fire::SpawnFire;
 
@@ -62,10 +61,29 @@ pub struct PlaySfx {
     pub gain_db: f32,
 }
 
+/// A gun went off: `WeaponProps::sound`, the pistol's without one. Any of
+/// `shoot_<name>*.wav`, or any `shoot*.wav` when there is none by that name.
+#[derive(Message, Clone, Debug)]
+pub struct GunSound(pub Option<String>);
+
 /// The loaded samples, grouped by kind. Empty groups are simply silent.
 #[derive(Resource, Default)]
 pub struct SfxBank {
     samples: HashMap<SfxKind, Vec<Handle<AudioSample>>>,
+    /// The guns' by file stem without `shoot_`, in name order.
+    guns: Vec<(String, Handle<AudioSample>)>,
+}
+
+/// The samples of gun `name`: `shotgun` has `shotgun`, `shotgun2`, `shotgun_far`, but not
+/// `shotgunner`.
+fn guns_own<'a, T>(guns: &'a [(String, T)], name: &str) -> Vec<&'a T> {
+    guns.iter()
+        .filter(|(stem, _)| {
+            stem.strip_prefix(name)
+                .is_some_and(|rest| !rest.starts_with(|c: char| c.is_alphabetic()))
+        })
+        .map(|(_, sample)| sample)
+        .collect()
 }
 
 /// Marks a live one-shot voice so we can cap concurrency.
@@ -74,6 +92,7 @@ pub(crate) struct SfxVoice;
 
 /// At most this many gore voices at once.
 const MAX_VOICES: usize = 24;
+const SHOT_GAIN_DB: f32 = -8.0;
 
 /// Scan `assets/sfx/` and load whatever's there, grouped by filename prefix.
 pub fn setup_sfx_bank(asset_server: Res<AssetServer>, mut commands: Commands) {
@@ -95,6 +114,12 @@ pub fn setup_sfx_bank(asset_server: Res<AssetServer>, mut commands: Commands) {
                 .find(|k| lower.starts_with(k.prefix()))
             {
                 let handle = asset_server.load(format!("sfx/{name}"));
+                if let Some(gun) = lower
+                    .strip_prefix("shoot_")
+                    .and_then(|gun| gun.strip_suffix(".wav"))
+                {
+                    bank.guns.push((gun.to_string(), handle.clone()));
+                }
                 bank.samples.entry(kind).or_default().push(handle);
                 loaded += 1;
             }
@@ -106,6 +131,7 @@ pub fn setup_sfx_bank(asset_server: Res<AssetServer>, mut commands: Commands) {
         // No assets/sfx dir yet — that's fine, the game just runs quiet.
     }
 
+    bank.guns.sort_by(|a, b| a.0.cmp(&b.0));
     commands.insert_resource(bank);
 }
 
@@ -115,7 +141,6 @@ pub fn emit_combat_sfx(
     mut damage: MessageReader<DamageDealt>,
     mut deaths: MessageReader<EntityDied>,
     mut fires: MessageReader<SpawnFire>,
-    mut tracking: MessageReader<GameTrackingEvent>,
     mut sfx: MessageWriter<PlaySfx>,
 ) {
     for hit in damage.read() {
@@ -143,14 +168,6 @@ pub fn emit_combat_sfx(
             gain_db: -5.0,
         });
     }
-    for ev in tracking.read() {
-        if matches!(ev, GameTrackingEvent::ShotFired(_)) {
-            sfx.write(PlaySfx {
-                kind: SfxKind::Shoot,
-                gain_db: -8.0,
-            });
-        }
-    }
 }
 
 /// No sound effects: a playtest (`crate::playtest`) has nobody listening, and a sound's
@@ -163,6 +180,7 @@ pub struct SfxOff;
 pub fn play_sfx(
     off: Option<Res<SfxOff>>,
     mut msgs: MessageReader<PlaySfx>,
+    mut shots: MessageReader<GunSound>,
     bank: Res<SfxBank>,
     voices: Query<(), With<SfxVoice>>,
     mut commands: Commands,
@@ -170,17 +188,26 @@ pub fn play_sfx(
 ) {
     if off.is_some() {
         msgs.clear();
+        shots.clear();
         return;
     }
     let mut live = voices.iter().count();
 
-    for msg in msgs.read() {
+    let shots = shots.read().map(|GunSound(gun)| {
+        let own = guns_own(&bank.guns, gun.as_deref().unwrap_or("pistol"));
+        let any = || bank.samples.get(&SfxKind::Shoot).into_iter().flatten();
+        let handles = if own.is_empty() { any().collect() } else { own };
+        (handles, SHOT_GAIN_DB)
+    });
+    let others = msgs.read().map(|msg| {
+        let handles = bank.samples.get(&msg.kind).into_iter().flatten();
+        (handles.collect(), msg.gain_db)
+    });
+    let wanted: Vec<(Vec<&Handle<AudioSample>>, f32)> = shots.chain(others).collect();
+    for (handles, gain_db) in wanted {
         if live >= MAX_VOICES {
             break;
         }
-        let Some(handles) = bank.samples.get(&msg.kind) else {
-            continue;
-        };
         if handles.is_empty() {
             continue;
         }
@@ -192,13 +219,26 @@ pub fn play_sfx(
         };
         // +/-8% pitch and +/-2 dB so repeats don't sound identical.
         let pitch = 1.0 + (f64::from((*seed >> 8) & 0xff) / 255.0 - 0.5) * 0.16;
-        let gain = msg.gain_db + (((*seed >> 20) & 0xff) as f32 / 255.0 - 0.5) * 4.0;
+        let gain = gain_db + (((*seed >> 20) & 0xff) as f32 / 255.0 - 0.5) * 4.0;
 
         commands.spawn((
             SfxVoice,
-            SamplePlayer::new(handle.clone()).with_volume(Volume::Decibels(gain)),
+            SamplePlayer::new((*handle).clone()).with_volume(Volume::Decibels(gain)),
             PlaybackSettings::default().with_speed(pitch),
         ));
         live += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::guns_own;
+
+    #[test]
+    fn a_gun_has_its_own_sounds_and_no_others() {
+        let guns = ["shotgun", "shotgun2", "shotgun_far", "shotgunner", "sniper"]
+            .map(|stem| (stem.to_string(), stem));
+        assert_eq!(guns_own(&guns, "shotgun"), [&"shotgun", &"shotgun2", &"shotgun_far"]);
+        assert!(guns_own(&guns, "laser").is_empty());
     }
 }

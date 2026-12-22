@@ -4,7 +4,7 @@
     model_type: Weapon((
         hands: OneHanded,
         damage: 20,
-        fire_rate_per_minute: 30.0,
+        fire_rate_per_minute: 240.0,
         range: 40.0,
         spread_deg: 1.5,
         pellets: 1,
@@ -12,6 +12,8 @@
         ammo: Pistol,
         magazine: 12,
         reload_secs: 1.2,
+        knockback: 1.5,
+        sound: Some("pistol"),
     )),
     hidden_nodes: [],
     animations: {},

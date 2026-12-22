@@ -16,13 +16,21 @@ event, with slight pitch/volume jitter so repeats don't sound identical.
 | `death`  | something dies                                  | `death_squelch.wav`        |
 | `gib`    | layered under a death (wet burst)               | `gib1.wav`                 |
 | `fire`   | a fire field ignites (molotov)                  | `fire_whoosh.wav`          |
-| `shoot`  | a shot is fired                                 | `shoot_pistol.wav`         |
+| `shoot_<gun>` | that gun is fired (`sound` in its def)     | `shoot_shotgun.wav`, `shoot_shotgun2.wav` |
 | `bark`   | a one-liner caption appears                     | `bark1.wav` ... `bark9.wav`|
 | `heartbeat` | a player is bleeding out (quickens near death) | `heartbeat.wav`         |
 
 Anything that doesn't match a prefix is ignored. A single looping-style thud works well
 for `heartbeat` — the despair system re-triggers it on a tightening cadence, so keep the
 sample short (one beat).
+
+## Guns
+
+`shoot_<sound>*.wav`, where `<sound>` is what the gun's def says: `pistol`, `revolver`, `shotgun`,
+`sawedoff`, `smg`, `rifle`, `sniper`, `launcher`, `flare`, `flame`, `lightning`, `ray`. All but the
+pistol's are stand-ins made by `tools/make_gun_sounds.py`: replace the file with a recording of the
+same name, and add `shoot_shotgun2.wav` and so on for variety. A gun without a sound of its own
+gets any of them.
 
 ## Format gotcha
 

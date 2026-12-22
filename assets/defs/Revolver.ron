@@ -1,0 +1,42 @@
+(
+    model_path: "packs/guns/pistols/Revolver.glb",
+    scale: 0.15,
+    model_type: Weapon((
+        // Six heavy rounds: each knocks its monster back and goes on through it.
+        hands: OneHanded,
+        damage: 60,
+        fire_rate_per_minute: 110.0,
+        range: 40.0,
+        spread_deg: 1.0,
+        pellets: 1,
+        auto: false,
+        ammo: Pistol,
+        magazine: 6,
+        reload_secs: 2.0,
+        knockback: 6.0,
+        pierce: 1,
+        sound: Some("revolver"),
+    )),
+    hidden_nodes: [],
+    animations: {},
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {
+        "grip": (
+            anchor: None,
+            translation: (0.0, 0.0, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+        "foregrip": (
+            anchor: None,
+            translation: (0.6, 0.1, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+        "muzzle": (
+            anchor: None,
+            translation: (1.74, 0.47, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+    },
+    aim_bones: [],
+)

@@ -1,0 +1,46 @@
+(
+    model_path: "packs/guns/pistols/Flare Gun.glb",
+    scale: 0.14,
+    model_type: Weapon((
+        // Sets the lawn on fire, a shell at a time.
+        hands: OneHanded,
+        damage: 0,
+        fire_rate_per_minute: 60.0,
+        range: 30.0,
+        spread_deg: 0.5,
+        pellets: 1,
+        auto: false,
+        ammo: Shells,
+        magazine: 1,
+        reload_secs: 1.4,
+        projectile: Some((
+            speed: 15.0,
+            gravity: true,
+            impact: Fire((radius: 1.4, duration: 5.0, dps: 20.0)),
+            fuse_secs: None,
+        )),
+        sound: Some("flare"),
+    )),
+    hidden_nodes: [],
+    animations: {},
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {
+        "grip": (
+            anchor: None,
+            translation: (0.0, 0.0, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+        "foregrip": (
+            anchor: None,
+            translation: (0.7, 0.1, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+        "muzzle": (
+            anchor: None,
+            translation: (2.09, 0.7, 0.0),
+            rotation_euler_deg: (0.0, 0.0, 0.0),
+        ),
+    },
+    aim_bones: [],
+)

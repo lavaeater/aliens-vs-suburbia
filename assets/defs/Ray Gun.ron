@@ -1,0 +1,48 @@
+(
+    model_path: "packs/guns/rifles/Ray Gun.glb",
+    scale: 0.15,
+    model_type: Weapon((
+        // A green ray that sets what it goes through alight.
+        hands: TwoHanded,
+        damage: 45,
+        fire_rate_per_minute: 160.0,
+        range: 30.0,
+        spread_deg: 0.3,
+        pellets: 1,
+        auto: false,
+        ammo: Cells,
+        magazine: 12,
+        reload_secs: 1.8,
+        pierce: 2,
+        ignite: Some((12.0, 3.0)),
+        tracer: Some((0.5, 6.0, 0.8)),
+        sound: Some("ray"),
+    )),
+    hidden_nodes: [],
+    animations: {},
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {
+        "grip": (
+            anchor: None,
+            translation: (0.0, 0.0, 0.0),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+        "foregrip": (
+            anchor: None,
+            translation: (0.0, 0.3, -1.4),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+        "stock": (
+            anchor: None,
+            translation: (0.0, 0.4, 0.4),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+        "muzzle": (
+            anchor: None,
+            translation: (0.0, 0.99, -2.96),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+    },
+    aim_bones: [],
+)

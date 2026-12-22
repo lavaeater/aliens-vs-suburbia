@@ -13,6 +13,8 @@
         magazine: 30,
         reload_secs: 2.0,
         projectile: None,
+        knockback: 1.5,
+        sound: Some("rifle"),
     )),
     hidden_nodes: [],
     animations: {},

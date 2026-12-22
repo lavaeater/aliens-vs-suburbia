@@ -1,0 +1,47 @@
+(
+    model_path: "packs/guns/rifles/Lightning Gun.glb",
+    scale: 0.12,
+    model_type: Weapon((
+        // Jumps from one monster to the next: made for a crowd.
+        hands: TwoHanded,
+        damage: 16,
+        fire_rate_per_minute: 420.0,
+        range: 12.0,
+        spread_deg: 1.0,
+        pellets: 1,
+        auto: true,
+        ammo: Cells,
+        magazine: 40,
+        reload_secs: 2.0,
+        chain: 4,
+        tracer: Some((0.6, 2.2, 6.0)),
+        sound: Some("lightning"),
+    )),
+    hidden_nodes: [],
+    animations: {},
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {
+        "grip": (
+            anchor: None,
+            translation: (0.0, 0.0, 0.0),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+        "foregrip": (
+            anchor: None,
+            translation: (0.0, 0.3, -1.5),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+        "stock": (
+            anchor: None,
+            translation: (0.0, 0.4, 1.6),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+        "muzzle": (
+            anchor: None,
+            translation: (0.0, 0.96, -3.13),
+            rotation_euler_deg: (0.0, 90.0, 0.0),
+        ),
+    },
+    aim_bones: [],
+)

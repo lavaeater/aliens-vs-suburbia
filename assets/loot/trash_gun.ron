@@ -1,13 +1,18 @@
-// The gun found in a trash bag (`trash_bag.ron`). One you carry already turns into a
-// magazine of its ammo instead (`items::apply_pickup`).
+// The gun found in a trash bag (`trash_bag.ron`) or on a monster. One you carry already turns
+// into a magazine of its ammo instead (`items::apply_pickup`).
 (
     rolls: 1,
     entries: [
-        Item(weight: 35.0, kind: WeaponPickup(def: "defs/Pistol.ron"), count: 1),
-        Item(weight: 25.0, kind: WeaponPickup(def: "defs/SMG.ron"), count: 1),
-        Item(weight: 20.0, kind: WeaponPickup(def: "defs/Shotgun.ron"), count: 1),
-        Item(weight: 15.0, kind: WeaponPickup(def: "defs/Assault Rifle.ron"), count: 1),
+        Item(weight: 10.0, kind: WeaponPickup(def: "defs/SMG.ron"), count: 1),
+        Item(weight: 10.0, kind: WeaponPickup(def: "defs/Shotgun.ron"), count: 1),
+        Item(weight: 8.0, kind: WeaponPickup(def: "defs/Assault Rifle.ron"), count: 1),
+        Item(weight: 14.0, kind: WeaponPickup(def: "defs/Revolver.ron"), count: 1),
+        Item(weight: 13.0, kind: WeaponPickup(def: "defs/Sawed Off.ron"), count: 1),
+        Item(weight: 12.0, kind: WeaponPickup(def: "defs/Flare Gun.ron"), count: 1),
+        Item(weight: 10.0, kind: WeaponPickup(def: "defs/Sniper Rifle.ron"), count: 1),
+        Item(weight: 8.0, kind: WeaponPickup(def: "defs/Lightning Gun.ron"), count: 1),
+        Item(weight: 8.0, kind: WeaponPickup(def: "defs/Ray Gun.ron"), count: 1),
         Item(weight: 5.0, kind: WeaponPickup(def: "defs/Grenade Launcher.ron"), count: 1),
-        Item(weight: 6.0, kind: WeaponPickup(def: "defs/Flamethrower.ron"), count: 1),
+        Item(weight: 5.0, kind: WeaponPickup(def: "defs/Flamethrower.ron"), count: 1),
     ],
 )

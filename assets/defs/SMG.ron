@@ -12,6 +12,7 @@
         ammo: Pistol,
         magazine: 30,
         reload_secs: 1.6,
+        sound: Some("smg"),
     )),
     hidden_nodes: [],
     animations: {},

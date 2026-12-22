@@ -12,6 +12,8 @@
         ammo: Shells,
         magazine: 6,
         reload_secs: 2.5,
+        knockback: 6.0,
+        sound: Some("shotgun"),
     )),
     hidden_nodes: [],
     animations: {},

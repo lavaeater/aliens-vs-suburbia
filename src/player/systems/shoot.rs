@@ -10,15 +10,18 @@
 use crate::physics::prelude::{Position, SpatialQuery, SpatialQueryFilter};
 use bevy::prelude::*;
 
+use crate::alien::components::general::Alien;
+use crate::alien::traits::Lunging;
 use crate::animation::animation_plugin::{AnimationEvent, AnimationEventType, AnimationKey};
 use crate::assets::asset_definition::{AmmoKind, Hardpoint, WeaponProps};
 use crate::control::components::{CharacterControl, ControlCommand};
 use crate::fx::{FxKind, SpawnFx};
 use crate::game_state::score_keeper::GameTrackingEvent;
-use crate::general::components::CollisionLayer;
+use crate::general::components::{CollisionLayer, Health};
 use crate::general::damage::{ApplyDamage, Faction};
 use crate::general::projectiles::{self, ProjectileProps};
 use crate::gore::components::{DamageKind, Ephemeral};
+use crate::gore::sfx::GunSound;
 use crate::map::ground::GroundHeight;
 use crate::player::ammo::AmmoPouch;
 use crate::player::components::{AutoAim, Player, PlayerDead};
@@ -26,6 +29,7 @@ use crate::player::systems::aim_level::AimLevel;
 use crate::player::systems::equip::EquippedWeapon;
 use crate::player::systems::flamethrower::{FlameBurst, FlameProps};
 use crate::player::systems::muzzle_flash::MuzzleFlash;
+use crate::status::Afflict;
 
 /// Runtime combat state of an equipped weapon, resolved from its `WeaponProps` at
 /// equip time and carried on the weapon entity.
@@ -57,6 +61,51 @@ pub struct Weapon {
     pub projectile: Option<ProjectileProps>,
     /// Set for flamethrowers: shots are `FlameBurst`s.
     pub flame: Option<FlameProps>,
+    /// What a hit does besides its damage.
+    pub on_hit: OnHit,
+    /// `WeaponProps::sound`.
+    pub sound: Option<String>,
+}
+
+/// The extras of a hitscan gun's shots (see the same fields of `WeaponProps`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OnHit {
+    pub knockback: f32,
+    pub pierce: u32,
+    pub chain: u32,
+    pub ignite: Option<(f32, f32)>,
+    pub tracer: Option<(f32, f32, f32)>,
+}
+
+/// How far lightning jumps from one monster to the next, in metres.
+const CHAIN_REACH: f32 = 4.0;
+/// What each jump leaves of the damage.
+const CHAIN_KEEPS: f32 = 0.7;
+
+/// The monsters lightning jumps to from the one hit at `from`: each time the nearest one
+/// not yet struck.
+fn chain(from: Vec3, others: &[(Entity, Vec3)], jumps: u32) -> Vec<(Entity, Vec3)> {
+    let mut left = others.to_vec();
+    let mut at = from;
+    let mut struck = Vec::new();
+    for _ in 0..jumps {
+        let next = left
+            .iter()
+            .enumerate()
+            .map(|(i, (_, p))| (i, p.distance(at)))
+            .filter(|&(_, away)| away <= CHAIN_REACH)
+            .min_by(|a, b| a.1.total_cmp(&b.1));
+        let Some((i, _)) = next else { break };
+        let target = left.swap_remove(i);
+        at = target.1;
+        struck.push(target);
+    }
+    struck
+}
+
+/// The speed a shot throws a monster back at: bigger ones barely budge.
+fn knock_speed(knockback: f32, max_health: i32) -> f32 {
+    knockback * (100.0 / max_health.max(1) as f32).clamp(0.15, 1.5)
 }
 
 impl Weapon {
@@ -89,6 +138,14 @@ impl Weapon {
             reloading: None,
             projectile: props.projectile.clone(),
             flame: props.flame,
+            on_hit: OnHit {
+                knockback: props.knockback,
+                pierce: props.pierce,
+                chain: props.chain,
+                ignite: props.ignite,
+                tracer: props.tracer,
+            },
+            sound: props.sound.clone(),
         }
     }
 
@@ -231,8 +288,7 @@ pub fn shoot_weapons(
     time: Res<Time>,
     spatial: SpatialQuery,
     mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    (mut meshes, mut materials): (ResMut<Assets<Mesh>>, ResMut<Assets<StandardMaterial>>),
     players: Query<
         (
             Entity,
@@ -250,15 +306,20 @@ pub fn shoot_weapons(
     mut reload_mw: MessageWriter<ReloadRequest>,
     mut flash_mw: MessageWriter<MuzzleFlash>,
     mut fx_mw: MessageWriter<SpawnFx>,
-    mut flame_mw: MessageWriter<FlameBurst>,
-    factions: Query<(&Faction, &GlobalTransform)>,
+    (mut flame_mw, mut afflict_mw, mut sound_mw): (
+        MessageWriter<FlameBurst>,
+        MessageWriter<Afflict>,
+        MessageWriter<GunSound>,
+    ),
+    factions: Query<(Entity, &Faction, &GlobalTransform, Option<&Health>)>,
+    movers: Query<(), (With<Alien>, With<crate::control::components::CharacterControl>)>,
     mut rng_seed: Local<u32>,
     ground: Res<GroundHeight>,
 ) {
     let dt = time.delta_secs();
 
     // Only aliens and world geometry stop bullets — never the shooter.
-    let filter =
+    let everything =
         SpatialQueryFilter::from_mask([CollisionLayer::Alien, CollisionLayer::ImpassableAll]);
 
     for (player, aim, level, control, equipped, player_pos) in players.iter() {
@@ -290,6 +351,7 @@ pub fn shoot_weapons(
         if weapon.uses_ammo() {
             weapon.rounds_in_mag -= 1;
         }
+        sound_mw.write(GunSound(weapon.sound.clone()));
 
         let origin = muzzle_origin(weapon.muzzle.as_ref(), Some(weapon_gt), player_pos.0, aim.0);
         let aim_dir = aim.0.normalize_or(Vec3::X);
@@ -346,16 +408,26 @@ pub fn shoot_weapons(
             let dir = (aim_dir + jitter).normalize_or(aim_dir);
             let Ok(dir3) = Dir3::new(dir) else { continue };
 
-            // The hit test is a level ray; tall colliders make it meet across slopes.
-            let end = if let Some(hit) = spatial.cast_ray(origin, dir3, weapon.range, true, &filter)
-            {
+            // The hit test is a level ray; tall colliders make it meet across slopes. It goes
+            // on through `pierce` monsters, each struck once.
+            let on_hit = weapon.on_hit;
+            let mut filter = everything.clone();
+            let mut end = ground.carried(origin, origin + dir * weapon.range);
+            for through in 0..=on_hit.pierce {
+                let Some(hit) = spatial.cast_ray(origin, dir3, weapon.range, true, &filter) else {
+                    break;
+                };
                 let target = factions.get(hit.entity).ok();
                 let mut point = ground.carried(origin, origin + dir * hit.distance);
-                // A monster is hit where it is, at its centre's height, not at the level
-                // ray's: the barrel was aimed there.
-                if let Some((Faction::Alien, transform)) = target {
-                    point.y = transform.translation().y;
-                }
+                let monster = match target {
+                    Some((entity, Faction::Alien, transform, health)) => {
+                        // A monster is hit where it is, at its centre's height, not at the
+                        // level ray's: the barrel was aimed there.
+                        point.y = transform.translation().y;
+                        Some((entity, health.map_or(100, |h| h.max_health)))
+                    }
+                    _ => None,
+                };
                 // Whatever it is — alien, wall, tower — `apply_damage` decides if it hurts.
                 damage_mw.write(
                     ApplyDamage::at(hit.entity, weapon.damage, DamageKind::Ballistic, point)
@@ -364,19 +436,69 @@ pub fn shoot_weapons(
                 );
                 // Flesh bleeds (`gore::blood`); anything else throws sparks, kicked
                 // out halfway between the surface normal and the ricochet.
-                let flesh = matches!(target, Some((Faction::Alien | Faction::Player, _)));
+                let flesh = matches!(target, Some((_, Faction::Alien | Faction::Player, ..)));
                 if !flesh {
                     fx_mw.write(
                         SpawnFx::at(FxKind::ImpactSparks, point)
                             .along(ricochet(dir, hit.normal) + hit.normal),
                     );
                 }
-                point
-            } else {
-                ground.carried(origin, origin + dir * weapon.range)
-            };
+                let Some((struck, max_health)) = monster else {
+                    end = point;
+                    break;
+                };
+                if let Some((dps, secs)) = on_hit.ignite {
+                    afflict_mw.write(Afflict::burning(struck, dps, secs).from(Some(player)));
+                }
+                if on_hit.knockback > 0.0 {
+                    // Not a spawner: it stands.
+                    if movers.contains(struck) {
+                        let away = dir.xz().normalize_or_zero();
+                        commands.entity(struck).try_insert(Lunging::knocked(
+                            away * knock_speed(on_hit.knockback, max_health),
+                        ));
+                    }
+                }
+                if on_hit.chain > 0 {
+                    let others: Vec<(Entity, Vec3)> = factions
+                        .iter()
+                        .filter(|(e, faction, ..)| **faction == Faction::Alien && *e != struck)
+                        .map(|(e, _, at, _)| (e, at.translation()))
+                        .collect();
+                    let mut from = point;
+                    let mut damage = weapon.damage as f32;
+                    for (next, at) in chain(point, &others, on_hit.chain) {
+                        damage *= CHAIN_KEEPS;
+                        damage_mw.write(
+                            ApplyDamage::at(next, damage as i32, DamageKind::Ballistic, at)
+                                .from(player)
+                                .along(from - at),
+                        );
+                        spawn_tracer(
+                            &mut commands,
+                            &mut meshes,
+                            &mut materials,
+                            on_hit.tracer,
+                            from,
+                            at,
+                        );
+                        from = at;
+                    }
+                }
+                if through == on_hit.pierce {
+                    end = point;
+                }
+                filter.excluded_entities.insert(struck);
+            }
 
-            spawn_tracer(&mut commands, &mut meshes, &mut materials, origin, end);
+            spawn_tracer(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                on_hit.tracer,
+                origin,
+                end,
+            );
         }
     }
 }
@@ -405,6 +527,7 @@ fn spawn_tracer(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    colour: Option<(f32, f32, f32)>,
     from: Vec3,
     to: Vec3,
 ) {
@@ -415,7 +538,9 @@ fn spawn_tracer(
     }
     let mid = from + delta * 0.5;
     let mat = materials.add(StandardMaterial {
-        base_color: Color::srgb(1.0, 0.9, 0.5),
+        base_color: colour.map_or(Color::srgb(1.0, 0.9, 0.5), |(r, g, b)| {
+            Color::linear_rgb(r, g, b)
+        }),
         alpha_mode: AlphaMode::Blend,
         unlit: true,
         ..default()
@@ -432,8 +557,23 @@ fn spawn_tracer(
 
 #[cfg(test)]
 mod tests {
-    use super::{Weapon, ricochet};
-    use bevy::prelude::Vec3;
+    use super::{Weapon, chain, knock_speed, ricochet};
+    use bevy::prelude::{Entity, Vec3};
+
+    #[test]
+    fn lightning_jumps_to_the_nearest_each_time_and_not_across_a_gap() {
+        let at = |i: u32, x: f32| (Entity::from_raw_u32(i).unwrap(), Vec3::X * x);
+        let others = [at(1, 6.0), at(2, 3.0), at(3, 20.0), at(4, -3.5)];
+        let order: Vec<f32> = chain(Vec3::ZERO, &others, 5).iter().map(|s| s.1.x).collect();
+        assert_eq!(order, [3.0, 6.0], "then nothing within reach");
+        assert_eq!(chain(Vec3::ZERO, &others, 1).len(), 1);
+    }
+
+    #[test]
+    fn a_big_monster_is_knocked_back_less() {
+        assert!(knock_speed(6.0, 60) > knock_speed(6.0, 400) * 3.0);
+        assert_eq!(knock_speed(0.0, 60), 0.0);
+    }
 
     #[test]
     fn a_ricochet_mirrors_off_the_surface() {

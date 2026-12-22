@@ -18,7 +18,7 @@ use crate::gore::dismember::{
 };
 use crate::gore::fire::{SpawnFire, setup_fire_assets, spawn_fire_fields, tick_fire_fields};
 use crate::gore::gibs::{setup_gib_assets, spawn_gibs_on_death};
-use crate::gore::sfx::{PlaySfx, emit_combat_sfx, play_sfx, setup_sfx_bank};
+use crate::gore::sfx::{GunSound, PlaySfx, emit_combat_sfx, play_sfx, setup_sfx_bank};
 use crate::gore::systems::{record_last_hit, tick_ephemeral};
 use crate::gore::terrain::{destroy_damaged_terrain, setup_debris_assets};
 
@@ -30,6 +30,7 @@ impl Plugin for GorePlugin {
             .add_message::<EntityDied>()
             .add_message::<SpawnFire>()
             .add_message::<PlaySfx>()
+            .add_message::<GunSound>()
             .add_message::<crate::gore::barks::Say>()
             .init_resource::<GoreBudget>()
             .init_resource::<crate::gore::house_fire::Buildings>()
