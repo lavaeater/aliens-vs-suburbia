@@ -185,7 +185,8 @@ fn build_minimap(
         Node {
             position_type: PositionType::Absolute,
             top: px(70.0),
-            right: px(16.0),
+            // Leave room for the corners when the map turns by 45 degrees.
+            right: px(56.0),
             width: px(pixels.x),
             height: px(pixels.y),
             border: UiRect::all(px(2.0)),

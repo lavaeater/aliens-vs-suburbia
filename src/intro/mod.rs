@@ -799,3 +799,39 @@ fn unduck_when_done(
         mix.duck_db = 0.0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use lava_ui_builder::crawl::{CrawlProgress, CrawlStyle};
+
+    #[test]
+    fn salem_call_reaches_disconnect_at_touchdown_without_input() {
+        let call = crate::crawl::parse_crawl(
+            "map_01_crawl_intro",
+            include_str!("../../assets/campaigns/gis/map_01/map_01_crawl_intro.ron"),
+        )
+        .unwrap();
+        let campaign: crate::campaign::CampaignFile =
+            ron::from_str(include_str!("../../assets/campaigns/gis/campaign.ron")).unwrap();
+        let landing = campaign.intro.unwrap().timing.landed_at();
+        assert_eq!(call.style, CrawlStyle::Typewriter);
+        assert_eq!(
+            call.lines.last().map(String::as_str),
+            Some("Samtalet bröts.")
+        );
+        for fps in [20, 60, 120] {
+            let mut progress = CrawlProgress::default();
+            let mut reached = vec![];
+            for _ in 0..(fps * 40) {
+                if progress.tick(1.0 / fps as f32, &call, false) {
+                    break;
+                }
+                if let Some(page) = progress.reached {
+                    reached.push(page);
+                }
+            }
+            assert_eq!(reached, (0..7).collect::<Vec<_>>());
+            assert!((progress.elapsed - landing).abs() < 2.0);
+        }
+    }
+}

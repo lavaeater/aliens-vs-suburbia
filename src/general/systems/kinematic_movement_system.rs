@@ -43,3 +43,14 @@ pub fn kinematic_movement(
         angular_velocity.0 = torque * controller.turn_speed;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pursuit_caps_fast_enemies_without_speeding_up_slow_ones() {
+        assert_eq!(chase_speed(2.0, 1.0), 2.0);
+        assert_eq!(chase_speed(3.5, 1.0), 2.8);
+        assert_eq!(chase_speed(2.8, 0.5), 1.4);
+    }
+}

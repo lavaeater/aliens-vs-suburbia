@@ -1,5 +1,6 @@
 {
  "name": "coop_level_01",
+ "liveness": {"progress": {"markers": ["PlayerTiles"], "sample_s": 0.1}},
  "bot": {
   "type": "synthetic_keyboard",
   "seed": 2026,

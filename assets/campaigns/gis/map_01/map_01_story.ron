@@ -1,8 +1,14 @@
 [
     (
         name: "Larmadress",
+        rules: [(name: "dispatch", criteria: [BoolIs(key: "LevelStarted", expected: true)])],
+        consequences: [
+            SetFact(key: "ObjectiveText", value: Text("Ta er till Fjärilstigen 74")),
+        ],
+    ),
+    (
+        name: "Smittan",
         init_facts: [
-            ("ObjectiveText", Text("Ta er till Fjärilstigen 74")),
             ("Waypoint", Text("fjarilstigen_74")),
             ("WaypointLabel", Text("74")),
             ("Outbreak", Bool(false)),
