@@ -25,6 +25,19 @@ map; `--campaign main` plays the older campaign, and the default is `gis`.
 level without neighbours). Juniper Close's story (`juniper_close_story.ron`) sets
 `Objective.spawners` when `SpawnersLeft` hits 0 and fails the level on `NeighboursLost`.
 
+## Scripted outbreak
+
+See [Fjärilstigen 74](level-one.md). `spawner_wait: Outbreak` starts the first
+ten-second countdown when the story sets that fact. Unopened nests still count
+towards `SpawnersLeft`. `SpawnersOpened` counts all nests opened so far.
+A gated map supplies its own HUD objectives. On the first encounter hunters
+prefer standing players until the first nest opens.
+
+Use `Act(Infect(id: "caller", def: "defs/nurse_satan.ron", delay: 0.65))`
+to turn a named character placement into a hunter. The delay is in game
+seconds. The person waves and the replacement appears where they stood.
+The conversion removes a neighbour without awarding a kill or dropping loot.
+
 ## Not done / to tune
 
 - Not playtested by hand: monster and neighbour scale and facing, the spawner's look,

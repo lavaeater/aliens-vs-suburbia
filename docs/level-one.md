@@ -1,8 +1,28 @@
 # Level one · Fjärilstigen 74
 
-**Demo target — 27 December 2026.** Planning notes from 24 December. The brief and
-dialogue below are the requested design. The route, encounter, tuning and schedule
-are proposals for discussion. No gameplay changes have been made for this plan.
+**Demo target — 27 December 2026.** Run `cargo run -- --play --campaign gis`
+for the drone and call. Add `--no-intro --players 2` to test the approach in co-op.
+
+## Implementation status · 24 December
+
+- The opening uses six Swedish typewriter pages followed by *Samtalet bröts.*
+  The flight waits at touchdown if the call runs long. The voice and interference
+  recordings could not be downloaded, so this build uses captions.
+- Follow the gold arrows to the **74** pin. Each standing player gets a route.
+  The first to enter the clearing triggers `Outbreak` for the whole party.
+  Look in F11 for `PlayerTileX.1`, `PlayerTileY.1` and `Entered.fjarilstigen_74`.
+- Three placed neighbours signal for help, then turn into hunters in sequence.
+  Destroy both nests and finish the remaining monsters. The level uses the
+  campaign's normal win, loss and retry flow.
+- Contact damage now receives Jolt contacts. Sustained pursuit tops out at
+  2.8 units/s at default settings. Locomotion clips advance with horizontal
+  travel. Unmeasured clips use estimates and still need a visual tuning pass.
+- The automated Salem test steps the actual story, gate and spawn requests.
+  It simulates defeating the enemies. Verify the complete fight by hand, including
+  shooting nests on slopes. The map and code review below records the original
+  findings and design proposals, including optional follow-ups.
+
+## Original plan
 
 **Start with one playable encounter.** Walk from the existing drop point to a marked
 address, see a person change there, take real damage if you stand still, then kill the

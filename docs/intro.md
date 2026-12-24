@@ -27,8 +27,9 @@ intro: Some((
 ```
 
 `timing` is seconds per part: over and down through the clouds, low over the town, the
-flare into the hover, the ropes, and the camera's hand-off. Play begins at their sum
-(31 s by default). Fit them to the track.
+flare into the hover, the ropes, and the camera's hand-off. Players take control at touchdown (28 s by default), once the
+opening crawl has finished. The camera settles over the last 3 s of handoff.
+Fit the flight to the track.
 
 ## While it runs
 

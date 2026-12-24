@@ -21,7 +21,7 @@ fact changes -> story rules pass -> Emit(effect: "crawl:<name>")
    (a `CrawlSpec`; every field optional). Its id, `<name>` above, is the whole file stem
    (`level_01_crawl_intro`), so ids are unique across levels (`--validate` errors on a
    clash). A crawl no level owns goes in `assets/crawls/`. The header of
-   `level_01/level_01_crawl_intro.ron` lists the fields. Plain ASCII only.
+   `level_01/level_01_crawl_intro.ron` lists the fields. The game font includes Swedish letters.
 2. Write a story that emits it, usually in the level's story file (below):
    `consequences: [Emit(effect: "crawl:<name>")]`.
 3. Chain off the end with `BoolIs(key: "CrawlFinished.<name>", expected: true)`.
@@ -115,7 +115,13 @@ non-modal crawl (up / down would also walk the player), or with no text.
 The picking lives in `lava_ui_builder::crawl` (`CrawlSpec::choices`, `MoveCrawlChoice`,
 `CrawlChose`), the fact in `src/crawl/mod.rs` (`crawl_facts`).
 
-## Level 1 sample
+## GIS level one
+
+The [112 call](../assets/campaigns/gis/map_01/map_01_crawl_intro.ron) plays
+directly from the drone intro. The story sets the address on `LevelStarted`.
+Leave the call out of that story so retries and `--no-intro` skip it.
+
+## Older level 1 sample
 
 `assets/campaigns/main/level_01/level_01_story.ron`: an intro scroll on `LevelStarted`, a non-modal
 typewriter letter when `ItemFound.letter` (the papers placed at 7,10), an outro scroll on

@@ -69,6 +69,7 @@ count: 20 | rate: 30
 | `generated` | `true` = ignore `[tiles]` and generate the map from `seed` (`text_format::load_level` runs the generator, keeping the level's rules, stories, waves and loot) |
 | `generator` | which generator a `generated` map uses: `suburb` (default, `map::map_generator`) or `neighbourhood` (`map::neighbourhood`: streets and lots by model synthesis, 4-8 houses with neighbours in their yards; `width`/`height` round down to 10-tile lots) |
 | `spawners` | makes the level an infestation (`docs/infestation.md`): this many spawners open over the level |
+| `spawner_wait` | optional boolean story fact. Holds all spawner timers until first true. The level story owns `ObjectiveText` throughout a gated match. |
 | `spawner_every` | seconds between spawners opening, `min-max` (default `20-40`) |
 | `spawner_waves` | waves each spawner sends out, drawn from `[waves]`, before it trickles (default 3) |
 | `width`, `height` | size of a *generated* map only. A hand-made map's size comes from `[tiles]`: the longest row and the number of rows. |
