@@ -19,7 +19,9 @@ use crate::alien::components::general::Alien;
 use crate::animation::animation_plugin::{
     AnimationStore, CurrentAnimationKey, get_child_with_component_recursive,
 };
-use crate::assets::asset_definition::{AssetDefinition, EnemyAttack, EnemyProps, EnemyTrait, ModelType};
+use crate::assets::asset_definition::{
+    AssetDefinition, EnemyAttack, EnemyProps, EnemyTrait, ModelType,
+};
 use crate::general::components::{CollisionLayer, Health};
 use crate::general::damage::ApplyDamage;
 use crate::general::events::map_events::LoadMap;
@@ -223,8 +225,9 @@ pub fn build_enemy_anim_graphs(
         if waiting {
             continue;
         }
-        let (graph, anims) = build_graph(Some(def), None, gltf, &gltf_nodes, &extra);
+        let (graph, anims, strides) = build_graph(Some(def), None, gltf, &gltf_nodes, &extra);
         let handle = animation_graphs.add(graph);
+        store.strides.insert(path.clone(), strides);
         store.anims.insert(path.clone(), anims);
         store.graphs.insert(path.clone(), handle);
         info!("animation graph built for {path}");

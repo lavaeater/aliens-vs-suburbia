@@ -109,6 +109,7 @@ pub fn pick_prey(from: Vec2, candidates: &[(Vec2, bool)]) -> Option<usize> {
 pub fn choose_prey(
     time: Res<Time>,
     map_graph: Res<MapGraph>,
+    outbreak: Res<super::Infestation>,
     mut hunters: Query<(Entity, &mut Hunter, &Position, &CurrentTile)>,
     neighbours: Query<
         (Entity, &Position, &Health),
@@ -122,6 +123,16 @@ pub fn choose_prey(
         .filter(|(_, _, health)| health.health > 0)
         .map(|(e, p, _)| (e, p.0, true))
         .collect();
+    // During the initial transformation let the team draw the first attack.
+    if outbreak
+        .rules
+        .as_ref()
+        .is_some_and(|r| !r.wait_for.is_empty())
+        && outbreak.opened == 0
+        && !players.is_empty()
+    {
+        prey.clear();
+    }
     prey.extend(players.iter().map(|(e, p)| (e, p.0, false)));
     let spots: Vec<(Vec2, bool)> = prey.iter().map(|&(_, at, n)| (at.xz(), n)).collect();
 
@@ -165,6 +176,7 @@ pub fn facing(dir: Vec2) -> Option<Quat> {
 /// Walk each hunter along its path, then straight at its prey.
 #[allow(clippy::type_complexity)]
 pub fn hunt(
+    settings: Res<crate::settings::resources::GameSettings>,
     time: Res<Time>,
     mut hunters: Query<
         (
@@ -208,6 +220,10 @@ pub fn hunt(
         } else {
             hunter.speed
         };
+        let speed = crate::general::systems::kinematic_movement_system::chase_speed(
+            speed,
+            settings.player_speed_multiplier,
+        );
         velocity.0 = Vec3::new(dir.x * speed, velocity.0.y, dir.y * speed);
         if let Some(goal) = facing(dir) {
             rotation.0 = rotation.0.slerp(goal, (dt * TURN_RATE).min(1.0));

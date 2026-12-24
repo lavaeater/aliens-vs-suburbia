@@ -7,6 +7,7 @@ use bevy::prelude::*;
 #[derive(Component, Clone, Copy, Default, Reflect)]
 #[reflect(Component, Default)]
 #[type_path = "avs"]
+#[require(crate::physics::prelude::CollidingEntities)]
 pub struct TouchDamage {
     pub dps: f32,
 }

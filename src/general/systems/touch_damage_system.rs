@@ -6,7 +6,7 @@ use crate::physics::prelude::{CollidingEntities, Position};
 use crate::player::components::Player;
 use crate::player::components::PlayerDead;
 use bevy::math::Vec3;
-use bevy::prelude::{Local, Entity, MessageWriter, Or, Query, Res, Time, With, Without};
+use bevy::prelude::{Entity, Local, MessageWriter, Or, Query, Res, Time, With, Without};
 
 /// Seconds between bites. Damage is in whole points, so it is dealt in bites rather than
 /// frame by frame.
@@ -93,6 +93,57 @@ mod tests {
     }
 
     #[test]
+    fn hunter_contact_uses_real_physics_and_stops_after_separation() {
+        use crate::alien::components::general::Alien;
+        use crate::general::components::CollisionLayer;
+        use crate::general::damage::Faction;
+        use crate::infestation::{Neighbour, hunters::Hunter};
+        use crate::physics::jolt::tests::{app, run};
+        use crate::physics::prelude::{Collider, CollisionLayers, RigidBody};
+
+        let mut game = app();
+        game.add_message::<DamageDealt>()
+            .add_message::<ApplyDamage>()
+            .add_message::<GameTrackingEvent>()
+            .init_resource::<DamageRules>()
+            .add_systems(Update, (touch_damage_system, apply_damage).chain());
+        let target = |x| {
+            (
+                Transform::from_xyz(x, 0.0, 0.0),
+                RigidBody::Static,
+                Collider::cuboid(1.0, 1.0, 1.0),
+                CollisionLayers::new([CollisionLayer::Player], [CollisionLayer::Alien]),
+                Health::full(100),
+                Faction::Player,
+            )
+        };
+        let player = game.world_mut().spawn((Player, target(-0.49))).id();
+        let neighbour = game
+            .world_mut()
+            .spawn((Neighbour::default(), target(0.49)))
+            .id();
+        let hunter = game
+            .world_mut()
+            .spawn((
+                Alien,
+                Hunter::default(),
+                Faction::Alien,
+                Collider::sphere(0.25),
+                Transform::from_xyz(0.0, 0.74, 0.0),
+            ))
+            .id();
+        run(&mut game, 14);
+        let health = |game: &App| {
+            [player, neighbour].map(|id| game.world().get::<Health>(id).unwrap().health)
+        };
+        let bitten = health(&game);
+        assert!(bitten.iter().all(|hp| *hp < 100), "{bitten:?}");
+        game.world_mut().despawn(hunter);
+        run(&mut game, 12);
+        assert_eq!(health(&game), bitten);
+    }
+
+    #[test]
     fn a_toucher_damages_the_player_it_overlaps() {
         let mut app = App::new();
         app.add_message::<DamageDealt>();
@@ -161,7 +212,10 @@ mod tests {
                 app.update();
             }
             let lost = 100 - app.world().get::<Health>(player).unwrap().health;
-            assert!((34..=46).contains(&lost), "{lost} in 5 s at {fps} fps, not 40");
+            assert!(
+                (34..=46).contains(&lost),
+                "{lost} in 5 s at {fps} fps, not 40"
+            );
         }
     }
 

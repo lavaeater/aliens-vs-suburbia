@@ -19,8 +19,8 @@ use crate::general::components::map_components::{AlienSpawnPoint, WaveDef};
 use crate::general::components::{CollisionLayer, Health};
 use crate::general::damage::Faction;
 use crate::general::events::map_events::SpawnAlien;
-use crate::general::systems::lights_systems::{LightAnimation, LightStyle};
 use crate::general::systems::ground_follow::TALL_COLLIDER;
+use crate::general::systems::lights_systems::{LightAnimation, LightStyle};
 use crate::general::systems::map_systems::{TileDefinitions, lying_at};
 use crate::map::ground::GroundHeight;
 use crate::player::components::Player;
@@ -192,7 +192,10 @@ pub fn open_spawners(
     let Some(rules) = infestation.rules.clone() else {
         return;
     };
-    if !matches!(tracker.level_state, LevelState::InProgress) || infestation.unopened() == 0 {
+    if infestation.held
+        || !matches!(tracker.level_state, LevelState::InProgress)
+        || infestation.unopened() == 0
+    {
         return;
     }
     infestation.next_in -= time.delta_secs();
@@ -275,7 +278,10 @@ pub fn run_spawners(
     mut spawners: Query<(&mut Spawner, &Position)>,
     mut spawn: MessageWriter<SpawnAlien>,
 ) {
-    if infestation.rules.is_none() || !matches!(tracker.level_state, LevelState::InProgress) {
+    if infestation.held
+        || infestation.rules.is_none()
+        || !matches!(tracker.level_state, LevelState::InProgress)
+    {
         return;
     }
     let dt = time.delta_secs();
@@ -363,7 +369,9 @@ mod tests {
 
     #[test]
     fn a_spawner_opens_on_top_of_the_hill() {
-        use crate::general::components::map_components::{ELEVATION_STEP, InfestationRules, MapFile};
+        use crate::general::components::map_components::{
+            ELEVATION_STEP, InfestationRules, MapFile,
+        };
         // One slope, 0 to 8 m, over the whole map.
         let size = ELEVATION_STEP as usize * 4;
         let map = MapFile {
@@ -388,6 +396,7 @@ mod tests {
             })
             .insert_resource(Infestation {
                 rules: Some(InfestationRules {
+                    wait_for: String::new(),
                     spawners: 1,
                     every: (1.0, 1.0),
                     waves: 1,
@@ -406,7 +415,11 @@ mod tests {
             .expect("a spawner opened")
             .0;
         let floor = world.resource::<TileDefinitions>().floor_level + hill;
-        assert!((0.0..1.0).contains(&(at.y - floor)), "at {} on {floor}", at.y);
+        assert!(
+            (0.0..1.0).contains(&(at.y - floor)),
+            "at {} on {floor}",
+            at.y
+        );
     }
 
     #[test]

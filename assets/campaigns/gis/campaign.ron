@@ -7,8 +7,8 @@
     levels: [
         (
             map: "campaigns/gis/map_01/map_01.map",
-            title: "Är detta Salems öde?",
-            tagline: "Ingen kunde berätta varför vi behövde skyddsutrustningen",
+            title: "Fjärilstigen 74",
+            tagline: "Larm om en olycka vid lekplatsen i Salem",
         ),
         (
             map: "campaigns/gis/gis_02/gis_02.map",

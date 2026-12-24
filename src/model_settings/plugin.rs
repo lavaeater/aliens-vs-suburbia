@@ -269,7 +269,7 @@ fn build_player_anim_graph(
 
     *last_sig = sig;
 
-    let (graph, anims) = build_graph(
+    let (graph, anims, strides) = build_graph(
         def,
         Some(&model_settings.anim_mapping),
         gltf,
@@ -278,6 +278,7 @@ fn build_player_anim_graph(
     );
 
     let graph_handle = animation_graphs.add(graph);
+    store.strides.insert("players".to_string(), strides);
     store.anims.insert("players".to_string(), anims);
     store
         .graphs
@@ -318,6 +319,7 @@ pub fn build_graph(
 ) -> (
     AnimationGraph,
     std::collections::HashMap<AnimationKey, KeyNodes>,
+    crate::animation::animation_plugin::Strides,
 ) {
     // Every playable clip by the name `ClipSet` resolves to: the model's own clip names,
     // and `"<stem>|<clip>"` for each source's.
@@ -346,6 +348,7 @@ pub fn build_graph(
     let animations = def.map(|d| &d.animations);
 
     let mut graph = AnimationGraph::new();
+    let mut strides = crate::animation::animation_plugin::Strides::new();
     let mut masked = false;
     let mut anims = std::collections::HashMap::new();
     for &key in ANIM_KEYS {
@@ -370,8 +373,13 @@ pub fn build_graph(
         } else {
             anims.insert(key, vec![graph.add_clip(handle.clone(), 1.0, graph.root)]);
         }
+        if let Some(distance) = crate::animation::locomotion::stride(key, &resolved.clip)
+            && let Some(&idx) = anims.get(&key).and_then(|nodes| nodes.first())
+        {
+            strides.insert(idx, (handle.clone(), distance));
+        }
     }
-    (graph, anims)
+    (graph, anims, strides)
 }
 
 /// Put every node of the model in `body_mask::UPPER` or `LOWER`. `false` (and nothing

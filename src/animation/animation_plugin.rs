@@ -41,6 +41,7 @@ pub struct SetStride {
 #[derive(Component, Debug, Reflect, Default)]
 #[reflect(Component, Default)]
 #[type_path = "avs"]
+#[require(super::locomotion::Travel)]
 pub struct CurrentAnimationKey {
     pub group: String,
     pub key: AnimationKey,
@@ -57,6 +58,12 @@ pub struct AnimationPlugin;
 impl Plugin for AnimationPlugin {
     fn build(&self, app: &mut App) {
         app.add_message::<AnimationEvent>()
+            .add_systems(
+                PostUpdate,
+                super::locomotion::sync
+                    .before(bevy::app::AnimationSystems)
+                    .run_if(crate::character_editor::state::in_normal_game),
+            )
             .add_message::<PreviewAnimation>()
             .add_message::<SetStride>()
             .add_systems(OnEnter(GameState::InGame), load_animations)
@@ -80,9 +87,12 @@ impl Plugin for AnimationPlugin {
 /// clip, the one that says when a one-shot is finished.
 pub type KeyNodes = Vec<AnimationNodeIndex>;
 
+pub type Strides = HashMap<AnimationNodeIndex, (Handle<AnimationClip>, f32)>;
+
 #[derive(Resource)]
 pub struct AnimationStore {
     pub anims: HashMap<String, HashMap<AnimationKey, KeyNodes>>,
+    pub strides: HashMap<String, Strides>,
     pub graphs: HashMap<String, Handle<AnimationGraph>>,
 }
 
@@ -548,6 +558,7 @@ pub fn load_animations(mut commands: Commands) {
     commands.insert_resource(AnimationStore {
         anims,
         graphs: HashMap::new(),
+        strides: HashMap::new(),
     });
 }
 

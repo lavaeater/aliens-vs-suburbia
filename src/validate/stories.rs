@@ -14,14 +14,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::defs::{self, Defs, Kind, Tables};
 use super::{Report, did_you_mean, display};
+use crate::assets::asset_definition::{ItemKind, ModelType};
 use crate::assets::content;
 use crate::assets::paths::{content_ref, disk_path};
 use crate::crawl::parse_crawl;
+use crate::facts::actions::Place;
 use crate::facts::keys;
 use crate::facts::load_game_stories as load_stories;
 use crate::facts::stories::base_stories;
-use crate::assets::asset_definition::{ItemKind, ModelType};
-use crate::facts::actions::Place;
 use crate::facts::{Consequence, Criterion, GameStory as Story, StoryAction};
 use crate::general::components::map_components::MapFile;
 
@@ -92,6 +92,16 @@ fn crawl_ids() -> Vec<String> {
 
 pub fn check_crawls(report: &mut Report) {
     let mut shown = BTreeSet::new();
+    // An opening flight can queue its crawl directly, without a LevelStarted story.
+    for path in content::campaign_files(content::ContentKind::Campaign) {
+        if let Ok(text) = std::fs::read_to_string(path)
+            && let Ok(campaign) = ron::from_str::<crate::campaign::CampaignFile>(&text)
+            && campaign.intro.is_some()
+            && let Some(level) = campaign.levels.first()
+        {
+            shown.insert(format!("{}_crawl_intro", super::stem(&level.map)));
+        }
+    }
     for path in content::story_files() {
         if let Ok(stories) = load_stories(&path) {
             shown.extend(stories.iter().flat_map(crawls_shown));
@@ -154,7 +164,10 @@ fn check_choices(report: &mut Report, path: &str, spec: &lava_ui_builder::crawl:
         } else if !choice.text.chars().all(crate::ui::font::drawable) {
             report.error(
                 path,
-                format!("choice {n}: '{}' has letters the font can't draw", choice.text),
+                format!(
+                    "choice {n}: '{}' has letters the font can't draw",
+                    choice.text
+                ),
             );
         }
     }
@@ -281,7 +294,20 @@ fn check_stories(
         .chain(crate::townsfolk::keys::ALL)
         .map(|k| (*k).to_string())
         .collect();
+    for slot in 1..=crate::player_setup::state::MAX_PLAYERS {
+        set.extend([format!("PlayerTileX.{slot}"), format!("PlayerTileY.{slot}")]);
+    }
     for story in &everything {
+        if let Some((_, map)) = content.map {
+            for (key, value) in &story.init_facts {
+                if key == "Waypoint"
+                    && let Some(name) = value.as_text()
+                    && !name.is_empty()
+                {
+                    check_zone(report, path, "Waypoint", name, map);
+                }
+            }
+        }
         set.extend(story.init_facts.iter().map(|(k, _)| k.clone()));
         for consequence in &story.consequences {
             match consequence {
@@ -333,6 +359,15 @@ fn check_stories(
 
     // The level's waves may wait on a fact too.
     if let Some((map_file, map)) = content.map {
+        if let Some(rules) = &map.infestation
+            && !rules.wait_for.is_empty()
+            && !set.contains(&rules.wait_for)
+        {
+            report.error(
+                map_file,
+                format!("spawners wait for unknown fact '{}'", rules.wait_for),
+            );
+        }
         for (i, wave) in map.waves.iter().enumerate() {
             if !wave.wait_for.is_empty() && !set.contains(&wave.wait_for) {
                 report.error(
@@ -454,6 +489,26 @@ fn check_action(
         StoryAction::GiveWeapon { def } => {
             defs::check_ref(report, path, &what("GiveWeapon"), def, Kind::Weapon, defs);
         }
+        StoryAction::Infect { id, def, delay } => {
+            defs::check_ref(report, path, &what("Infect"), def, Kind::Enemy, defs);
+            if !delay.is_finite() || *delay < 0.0 {
+                report.error(path, what("Infect delay must be finite and nonnegative"));
+            }
+            if let Some((_, map)) = content.map {
+                check_named(report, path, &what("Infect"), id, map);
+                if let Some(p) = map.placements.iter().find(|p| p.id == *id)
+                    && !matches!(
+                        defs.get(&content_ref(&p.def_path)).map(|d| &d.model_type),
+                        Some(ModelType::Player(_))
+                    )
+                {
+                    report.error(
+                        path,
+                        what(&format!("Infect target {id} must be a resident")),
+                    );
+                }
+            }
+        }
         StoryAction::Remove(id) => {
             if let Some((_, map)) = content.map {
                 check_named(report, path, &what("Remove"), id, map);
@@ -466,7 +521,10 @@ fn check_action(
             report.warn(path, what(&format!("Shake({amount}) is outside 0-1")));
         }
         StoryAction::Bark(line) if !line.chars().all(crate::ui::font::drawable) => {
-            report.warn(path, what(&format!("Bark \"{line}\" has letters the font can't draw")));
+            report.warn(
+                path,
+                what(&format!("Bark \"{line}\" has letters the font can't draw")),
+            );
         }
         _ => {}
     }
@@ -559,8 +617,7 @@ mod tests {
         let defs = defs::check_all(&mut scratch);
         let tables = defs::check_loot(&mut scratch, &defs);
         let stories: Vec<Story> =
-            turbofacts::persistence::stories_from_ron(&format!("[(name: \"s\", {body})]"))
-                .unwrap();
+            turbofacts::persistence::stories_from_ron(&format!("[(name: \"s\", {body})]")).unwrap();
         let content = Content {
             defs: &defs,
             tables: &tables,
@@ -568,7 +625,12 @@ mod tests {
         };
         let mut report = Report::default();
         check_stories(&mut report, "story.ron", &stories, &[], &content);
-        report.files.into_values().flatten().map(|p| p.message).collect()
+        report
+            .files
+            .into_values()
+            .flatten()
+            .map(|p| p.message)
+            .collect()
     }
 
     #[test]
@@ -601,7 +663,10 @@ mod tests {
         assert!(all.contains("is a Weapon def, not a enemy def"), "{all}");
         assert!(all.contains("no weapon def at 'defs/Shotgn.ron'"), "{all}");
         assert!(all.contains("no loot table 'crates'"), "{all}");
-        assert!(all.contains("Tile(10, 2) is off the level (10 x 8)"), "{all}");
+        assert!(
+            all.contains("Tile(10, 2) is off the level (10 x 8)"),
+            "{all}"
+        );
     }
 
     fn yard() -> MapFile {
@@ -652,7 +717,10 @@ mod tests {
             Some(&yard()),
         )
         .join("\n");
-        assert!(errors.contains("'Entered.garage', which is never set"), "{errors}");
+        assert!(
+            errors.contains("'Entered.garage', which is never set"),
+            "{errors}"
+        );
         assert!(!errors.contains("Entered.shed"), "{errors}");
     }
 

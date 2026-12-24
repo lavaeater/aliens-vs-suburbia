@@ -59,8 +59,8 @@ use std::path::{Path, PathBuf};
 
 use crate::general::components::map_components::{
     BuildingKind, BuildingOutline, DecorationItem, HousePlacement, InfestationRules, LootSpread,
-    MapFile, MapGenerator, Marker, MarkerKind, Region, RideRules, RoadKind, RoadLine, TilePlacement, WaveDef,
-    Zone,
+    MapFile, MapGenerator, Marker, MarkerKind, Region, RideRules, RoadKind, RoadLine,
+    TilePlacement, WaveDef, Zone,
 };
 use crate::map::{BitFlags, MapFeatures, house};
 
@@ -297,6 +297,11 @@ fn property(
             map.infestation
                 .get_or_insert_with(InfestationRules::default)
                 .spawners = number(key, value)?;
+        }
+        "spawner_wait" => {
+            map.infestation
+                .get_or_insert_with(InfestationRules::default)
+                .wait_for = value.to_owned();
         }
         "spawner_every" => {
             let (min, max) = value
@@ -712,6 +717,9 @@ pub fn to_text(map: &MapFile) -> Result<String, String> {
             rules.every.0, rules.every.1
         ));
         lines.push(format!("spawner_waves: {}", rules.waves));
+        if !rules.wait_for.is_empty() {
+            lines.push(format!("spawner_wait: {}", rules.wait_for));
+        }
     }
     if map.generated {
         lines.push("generated: true".into());
@@ -1216,6 +1224,13 @@ count: 3
         assert_eq!(again.placements, map.placements);
         assert_eq!(again.zones, map.zones);
         assert!(parse("[zones]\nzone: x | at: 1, 1 | size: 0, 2\n").is_err());
+    }
+
+    #[test]
+    fn infestation_gate_round_trips() {
+        let map = parse("[properties]\nspawner_wait: Outbreak\nspawners: 2\n").unwrap();
+        let again = parse(&to_text(&map).unwrap()).unwrap();
+        assert_eq!(again.infestation.unwrap().wait_for, "Outbreak");
     }
 
     #[test]

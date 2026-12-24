@@ -23,13 +23,12 @@ use crate::general::systems::coin_system::TeamWallet;
 use crate::player::components::{Player, PlayerDead};
 use crate::player::systems::death_revive::RespawnQueue;
 
+use super::{GameStoryStore as StoryStore, StoryAction, load_game_stories};
 use turbofacts::facts_resource::Facts;
 use turbofacts::keys;
 use turbofacts::messages::{StoryAct, StoryEffect, StoryFired};
 use turbofacts::stories;
-use super::{GameStoryStore as StoryStore, StoryAction, load_game_stories};
 use turbofacts::systems::check_stories;
-
 
 /// Registers story activation, the derived-fact systems, and effect logging.
 pub struct FactsGameIntegrationPlugin;
@@ -41,22 +40,22 @@ impl Plugin for FactsGameIntegrationPlugin {
             super::StoryActionsPlugin,
             super::WorldFactsPlugin,
         ))
-            .init_resource::<LevelClock>()
-            .add_systems(OnEnter(GameState::InGame), activate_stories)
-            .add_systems(OnExit(GameState::InGame), deactivate_stories)
-            .add_systems(
-                Update,
-                (
-                    // Before the first check, so a map story sees the level start like
-                    // the base ones do.
-                    load_map_stories.before(check_stories::<StoryAction>),
-                    tick_level_clock.before(check_stories::<StoryAction>),
-                    derive_world_facts,
-                    story_item_facts,
-                    log_story_effects,
-                )
-                    .run_if(in_state(GameState::InGame)),
-            );
+        .init_resource::<LevelClock>()
+        .add_systems(OnEnter(GameState::InGame), activate_stories)
+        .add_systems(OnExit(GameState::InGame), deactivate_stories)
+        .add_systems(
+            Update,
+            (
+                // Before the first check, so a map story sees the level start like
+                // the base ones do.
+                load_map_stories.before(check_stories::<StoryAction>),
+                tick_level_clock.before(check_stories::<StoryAction>),
+                derive_world_facts,
+                story_item_facts,
+                log_story_effects,
+            )
+                .run_if(in_state(GameState::InGame)),
+        );
     }
 }
 
@@ -159,7 +158,7 @@ fn story_item_facts(mut picked: MessageReader<ItemPickedUp>, mut facts: ResMut<F
 /// `set_if_changed`/`set_bool_if_changed` so unchanging values never dirty the store (and so
 /// never re-trigger a story check). The stories own the verdict — see `stories.rs`.
 #[allow(clippy::too_many_arguments)]
-fn derive_world_facts(
+pub(crate) fn derive_world_facts(
     mut facts: ResMut<Facts>,
     players: Query<(&Health, Has<PlayerDead>), With<Player>>,
     respawns: Option<Res<RespawnQueue>>,

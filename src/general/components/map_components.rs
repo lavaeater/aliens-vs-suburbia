@@ -420,6 +420,9 @@ impl MapGenerator {
 /// `spawners: 6`, `spawner_every: 20-40`, `spawner_waves: 3`.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct InfestationRules {
+    /// Hold the infestation until this story fact is true. Empty starts immediately.
+    #[serde(default)]
+    pub wait_for: String,
     /// Spawners over the whole level; destroy them all (and what they sent) to win.
     pub spawners: u32,
     /// Seconds between one spawner opening and the next, picked anew each time.
@@ -432,6 +435,7 @@ pub struct InfestationRules {
 impl Default for InfestationRules {
     fn default() -> Self {
         Self {
+            wait_for: String::new(),
             spawners: 6,
             every: (20.0, 40.0),
             waves: 3,

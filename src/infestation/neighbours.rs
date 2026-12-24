@@ -150,7 +150,11 @@ pub fn flee(
             Option<&crate::townsfolk::Townsfolk>,
             Has<crate::townsfolk::Indoors>,
         ),
-        (Without<Alien>, Without<crate::status::panic::Panicking>),
+        (
+            Without<Alien>,
+            Without<crate::status::panic::Panicking>,
+            Without<crate::facts::actions::Infected>,
+        ),
     >,
     monsters: Query<&Position, (With<Alien>, Without<Neighbour>)>,
     players: Query<&Position, (With<Player>, Without<PlayerDead>, Without<Neighbour>)>,

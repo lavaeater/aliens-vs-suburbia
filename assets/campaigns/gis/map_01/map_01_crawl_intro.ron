@@ -1,15 +1,17 @@
-// The GIS level's intro crawl (placeholder). Fields: see
-// assets/campaigns/main/level_01/level_01_crawl_intro.ron. Latin letters (å ä ö) are fine; no emoji.
+// The drone queues this once. A retry or --no-intro goes straight to the address.
 (
-    title: "Är det här Salems öde?",
+    title: "112  /  LARMSAMTAL",
     lines: [
-        "Skyddsutrusning? Varför behöver vi den här jävla skyddsutrustningen?",
-        "",
-        "Ingen kunde ge oss ett vettigt svar, helt sjukt.",
-        "",
-        "Men varför skyddsutrustning?",
+        "Operatör: 112, vad har ni för problem",
+        "Medborgare: Vi behöver hjälp här, det är nåt konstigt [sprak/knaster]",
+        "Operatör: Repetera, vad är det för problem?",
+        "Medborgare: Nåt landa för fan på lekplatsen och nu är det åt helvete, vi behöver hjälp!",
+        "Operatör: Var är ni nånstans och vad är det för problem?",
+        "Medborgare: Salem, det är Fjärilstigen i Salem... [knaster] ... Jävlar jävlar jävlar!",
+        "Samtalet bröts.",
     ],
-    style: Scroll(tilt: 0.0),
-    speed: 55.0,
+    style: Typewriter,
+    auto_advance: 0.65,
+    speed: 16.5,
     backdrop: 0.15,
 )

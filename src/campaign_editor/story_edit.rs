@@ -366,6 +366,7 @@ fn describe_action(action: &StoryAction) -> String {
         StoryAction::Sting(sting) => format!("sting: {sting:?}"),
         StoryAction::Shake(by) => format!("shake {by}"),
         StoryAction::Bark(line) => format!("bark \"{line}\""),
+        StoryAction::Infect { id, def, delay } => format!("infect {id} with {def} after {delay}s"),
         StoryAction::Remove(id) => format!("remove {id}"),
         StoryAction::Win => "win the level".into(),
         StoryAction::Lose => "lose the level".into(),

@@ -4,7 +4,13 @@ use crate::control::components::{
 use crate::physics::prelude::{AngularVelocity, LinearVelocity, Rotation};
 use bevy::prelude::{Query, Vec3, With};
 
+/// Keep sustained pursuit below a full stick. Lunges and knockback have their own velocities.
+pub fn chase_speed(speed: f32, player_multiplier: f32) -> f32 {
+    speed.min(2.8 * player_multiplier)
+}
+
 pub fn kinematic_movement(
+    settings: bevy::prelude::Res<crate::settings::resources::GameSettings>,
     mut query: Query<
         (
             &mut LinearVelocity,
@@ -32,7 +38,8 @@ pub fn kinematic_movement(
             torque.y = 1.0;
         }
         force = rotation.0.mul_vec3(force);
-        linear_velocity.0 = force * controller.max_speed;
+        linear_velocity.0 =
+            force * chase_speed(controller.max_speed, settings.player_speed_multiplier);
         angular_velocity.0 = torque * controller.turn_speed;
     }
 }

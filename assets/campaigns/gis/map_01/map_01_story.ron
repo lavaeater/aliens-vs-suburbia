@@ -1,32 +1,56 @@
-// The GIS level's own stories, loaded on top of the base level-flow ones (`MapFile::stories`).
-// Format: see assets/campaigns/main/level_01/level_01_story.ron. Placeholder texts.
 [
     (
-        name: "Map 01 intro",
-        repeat: false,
+        name: "Larmadress",
         init_facts: [
-            ("ObjectiveText", Text("Hold the hill. Destroy every spawner")),
+            ("ObjectiveText", Text("Ta er till Fjärilstigen 74")),
+            ("Waypoint", Text("fjarilstigen_74")),
+            ("WaypointLabel", Text("74")),
+            ("Outbreak", Bool(false)),
+            ("Objective.arrival", Bool(false)),
+            ("Objective.spawners", Bool(false)),
+            ("LevelWonText", Text("Bona är förstörda. Fjärilstigen är säkrad.")),
+            ("LevelLostText", Text("Ingen svarar på Fjärilstigen längre.")),
         ],
-        rules: [
-            (name: "started", criteria: [BoolIs(key: "LevelStarted", expected: true)]),
+        rules: [(name: "first arrival", criteria: [
+            BoolIs(key: "LevelStarted", expected: true),
+            BoolIs(key: "Entered.fjarilstigen_74", expected: true),
+        ])],
+        consequences: [
+            SetFact(key: "Objective.arrival", value: Bool(true)),
+            SetFact(key: "Outbreak", value: Bool(true)),
+            SetFact(key: "Waypoint", value: Text("")),
+            SetFact(key: "ObjectiveText", value: Text("De förvandlas! Backa!")),
+            Act(Shake(0.35)),
+            Act(Infect(id: "caller", def: "defs/nurse_satan.ron", delay: 0.65)),
+            Act(Infect(id: "witness", def: "defs/clatter_mouth.ron", delay: 1.65)),
+            Act(Infect(id: "gardener", def: "defs/nurse_satan.ron", delay: 2.8)),
         ],
-        consequences: [Emit(effect: "crawl:map_01_crawl_intro")],
     ),
     (
-        name: "Every spawner destroyed",
-        repeat: false,
-        init_facts: [
-            ("Objective.spawners", Bool(false)),
+        name: "Bona öppnas",
+        rules: [(name: "first nest", criteria: [
+            BoolIs(key: "Outbreak", expected: true),
+            IntCmp(key: "SpawnersOpened", op: Ge, value: 1),
+        ])],
+        consequences: [SetFact(key: "ObjectiveText", value: Text("Förstör bona (0/2)"))],
+    ),
+    (
+        name: "Ett bo kvar",
+        rules: [(name: "one left", criteria: [
+            BoolIs(key: "Outbreak", expected: true),
+            IntCmp(key: "SpawnersLeft", op: Eq, value: 1),
+        ])],
+        consequences: [SetFact(key: "ObjectiveText", value: Text("Förstör bona (1/2)"))],
+    ),
+    (
+        name: "Säkra gatan",
+        rules: [(name: "none left", criteria: [
+            BoolIs(key: "Outbreak", expected: true),
+            IntCmp(key: "SpawnersLeft", op: Eq, value: 0),
+        ])],
+        consequences: [
+            SetFact(key: "Objective.spawners", value: Bool(true)),
+            SetFact(key: "ObjectiveText", value: Text("Slå ut de sista monstren")),
         ],
-        rules: [
-            (
-                name: "none left",
-                criteria: [
-                    BoolIs(key: "LevelStarted", expected: true),
-                    IntCmp(key: "SpawnersLeft", op: Eq, value: 0),
-                ],
-            ),
-        ],
-        consequences: [SetFact(key: "Objective.spawners", value: Bool(true))],
     ),
 ]

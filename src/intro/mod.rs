@@ -184,7 +184,8 @@ impl Plugin for IntroPlugin {
                     skip_intro,
                     run_intro,
                     backdrop::level_scenery,
-                    hold_stories.before(turbofacts::systems::check_stories::<crate::facts::StoryAction>),
+                    hold_stories
+                        .before(turbofacts::systems::check_stories::<crate::facts::StoryAction>),
                     intro_fog.after(crate::camera::fog::apply_fog),
                     letterbox,
                     stretch_background,
@@ -575,6 +576,7 @@ fn skip_intro(
 #[allow(clippy::too_many_arguments)]
 fn run_intro(
     mut commands: Commands,
+    queue: Res<CrawlQueue>,
     mut intro: ResMut<Intro>,
     time: Res<Time>,
     mut transforms: Query<&mut Transform, (Without<GameCamera>, Without<Rappeller>, Without<Rope>)>,
@@ -595,6 +597,11 @@ fn run_intro(
         return;
     };
     intro.t += time.delta_secs();
+    // A typewriter page (or its recording) can outlast the nominal flight.
+    // Hover at touchdown until the call ends. Skip clears the queue too.
+    if intro.stage == Stage::Flying && intro.crawl.is_some() && queue.is_busy() {
+        intro.t = intro.t.min(plan.timing.landed_at());
+    }
 
     let t = intro.t;
 
@@ -636,7 +643,10 @@ fn run_intro(
         }
     }
 
-    if intro.stage == Stage::Flying && t >= plan.timing.landed_at() {
+    if intro.stage == Stage::Flying
+        && t >= plan.timing.landed_at()
+        && (intro.crawl.is_none() || !queue.is_busy())
+    {
         info!("intro: the team is down");
         let held = std::mem::take(&mut intro.held);
         spawns.write_batch(held);

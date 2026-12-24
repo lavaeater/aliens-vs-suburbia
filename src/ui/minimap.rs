@@ -38,7 +38,7 @@ impl Plugin for MinimapPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             Update,
-            (build_minimap, place_dots)
+            (build_minimap, place_dots, super::waypoint::guide)
                 .chain()
                 .run_if(in_state(GameState::InGame))
                 .run_if(in_normal_game),
@@ -50,9 +50,9 @@ impl Plugin for MinimapPlugin {
 #[derive(Component)]
 pub struct Minimap {
     /// The padded grid's size in tiles (columns, rows).
-    tiles: Vec2,
+    pub(super) tiles: Vec2,
     /// The drawn map's size in pixels.
-    pixels: Vec2,
+    pub(super) pixels: Vec2,
 }
 
 /// One dot of the pool.

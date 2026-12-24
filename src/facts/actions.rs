@@ -11,12 +11,14 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use super::world::{LevelZones, StoryId};
 use crate::assets::asset_definition::{AmmoKind, AssetDefinition, ItemKind, ModelType};
 use crate::building::systems::ToWorldCoordinates;
 use crate::camera::components::CameraShake;
 use crate::game_state::GameState;
 use crate::game_state::score_keeper::LevelTracker;
 use crate::general::components::Health;
+use crate::general::components::map_components::CurrentTile;
 use crate::general::components::map_components::{AlienGoal, AlienSpawnPoint};
 use crate::general::events::map_events::SpawnAlien;
 use crate::general::resources::map_resources::MapGraph;
@@ -29,8 +31,6 @@ use crate::map::ground::GroundHeight;
 use crate::physics::prelude::Position;
 use crate::player::components::{IsObstacle, Player, PlayerDead};
 use crate::player::events::building_events::AddTile;
-use crate::general::components::map_components::CurrentTile;
-use super::world::{LevelZones, StoryId};
 use turbofacts::facts_resource::Facts;
 use turbofacts::keys;
 use turbofacts::messages::{StoryAct, StoryEffect};
@@ -38,6 +38,8 @@ use turbofacts::messages::{StoryAct, StoryEffect};
 /// Something a story makes happen. In a story file: `Act(<variant>)`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum StoryAction {
+    /// Replace a named resident in place after a short visible warning.
+    Infect { id: String, def: String, delay: f32 },
     /// Enemies on top of the waves (an Enemy def; empty = the built-in alien). They count
     /// towards clearing the level like the waves' own. `hunt` sends them after the nearest
     /// player or neighbour instead of to the goal.
@@ -165,6 +167,7 @@ impl Plugin for StoryActionsPlugin {
                 Update,
                 (
                     spawn_story_enemies,
+                    (infect_residents, turn_residents).chain(),
                     drop_story_things,
                     team_actions,
                     remove_named,
@@ -232,7 +235,8 @@ impl Places<'_, '_> {
                         continue;
                     };
                     if ambush {
-                        self.ambush_spot(player, seed).or_else(|| pick(&spawns, seed))
+                        self.ambush_spot(player, seed)
+                            .or_else(|| pick(&spawns, seed))
                     } else {
                         let angle = unit_random(seed) * std::f32::consts::TAU;
                         Some(player + Vec3::new(angle.cos(), 0.0, angle.sin()) * DROP_RANGE)
@@ -301,6 +305,67 @@ fn pick(from: &[Vec3], seed: &mut u32) -> Option<Vec3> {
     from.get(i.min(from.len() - 1)).copied()
 }
 
+#[derive(Component)]
+pub(crate) struct Infected {
+    remaining: f32,
+    def: String,
+}
+
+pub(crate) fn infect_residents(
+    mut commands: Commands,
+    mut acts: MessageReader<StoryAct<StoryAction>>,
+    residents: Query<(Entity, &StoryId), With<crate::infestation::Neighbour>>,
+) {
+    for act in acts.read() {
+        let StoryAction::Infect { id, def, delay } = &act.action else {
+            continue;
+        };
+        if let Some((entity, _)) = residents.iter().find(|(_, name)| name.0 == *id) {
+            commands.entity(entity).insert(Infected {
+                remaining: *delay,
+                def: def.clone(),
+            });
+        } else {
+            warn!("missing resident {id} for infection");
+        }
+    }
+}
+
+pub(crate) fn turn_residents(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut residents: Query<(
+        Entity,
+        &mut Infected,
+        &crate::physics::prelude::Position,
+        &mut crate::infestation::hunters::CreatureAnim,
+        &Health,
+    )>,
+    mut spawn: MessageWriter<SpawnAlien>,
+    mut tracker: ResMut<LevelTracker>,
+) {
+    for (entity, mut infection, at, mut anim, health) in &mut residents {
+        if health.is_dead() {
+            continue;
+        }
+        infection.remaining -= time.delta_secs();
+        if infection.remaining > 0.0 {
+            anim.0 = crate::animation::animation_plugin::AnimationKey::Wave;
+            continue;
+        }
+        // Despawn rather than deal damage. This must not award a kill or drop loot.
+        commands.entity(entity).try_despawn();
+        spawn.write(SpawnAlien {
+            enemy_def: Some(infection.def.clone()),
+            position: at.0,
+            hunts: true,
+            for_wave: false,
+        });
+        tracker.story_aliens = tracker.story_aliens.saturating_add(1);
+        tracker.aliens_to_spawn = tracker.aliens_to_spawn.saturating_add(1);
+    }
+}
+
 fn spawn_story_enemies(
     mut acts: MessageReader<StoryAct<StoryAction>>,
     places: Places,
@@ -363,7 +428,11 @@ fn drop_story_things(
                 let Some(tables) = tables.as_ref() else {
                     continue;
                 };
-                (tables.roll(table, &mut || unit_random(&mut seed)), at.clone(), false)
+                (
+                    tables.roll(table, &mut || unit_random(&mut seed)),
+                    at.clone(),
+                    false,
+                )
             }
             StoryAction::GiveWeapon { def } => (
                 vec![(ItemKind::WeaponPickup { def: def.clone() }, 1)],
@@ -539,8 +608,10 @@ mod tests {
             .add_message::<SpawnAlien>()
             .init_resource::<LevelTracker>()
             .add_systems(Update, spawn_story_enemies);
-        app.world_mut()
-            .spawn((Position(Vec3::new(4.0, 0.0, 2.0)), AlienSpawnPoint::new(0.0)));
+        app.world_mut().spawn((
+            Position(Vec3::new(4.0, 0.0, 2.0)),
+            AlienSpawnPoint::new(0.0),
+        ));
         let before = app.world().resource::<LevelTracker>().aliens_to_spawn;
         app.world_mut().write_message(StoryAct {
             story: "ambush".into(),
@@ -565,7 +636,10 @@ mod tests {
                 .iter()
                 .all(|s| !s.for_wave && s.position == Vec3::new(4.0, 0.0, 2.0))
         );
-        assert_eq!(spawned[0].enemy_def.as_deref(), Some("defs/clatter_mouth.ron"));
+        assert_eq!(
+            spawned[0].enemy_def.as_deref(),
+            Some("defs/clatter_mouth.ron")
+        );
         let tracker = app.world().resource::<LevelTracker>();
         assert_eq!(tracker.story_aliens, 2);
         assert_eq!(tracker.aliens_to_spawn, before + 2);
@@ -590,7 +664,10 @@ mod tests {
             });
             app.update();
         }
-        assert_eq!(*app.world().resource::<LightingPreset>(), LightingPreset::Dark);
+        assert_eq!(
+            *app.world().resource::<LightingPreset>(),
+            LightingPreset::Dark
+        );
         assert_eq!(
             app.world().resource::<StoryLighting>().players_own,
             Some(LightingPreset::Night)
@@ -598,7 +675,10 @@ mod tests {
         app.world_mut()
             .run_system_cached(give_back_the_sky)
             .unwrap();
-        assert_eq!(*app.world().resource::<LightingPreset>(), LightingPreset::Night);
+        assert_eq!(
+            *app.world().resource::<LightingPreset>(),
+            LightingPreset::Night
+        );
         assert_eq!(app.world().resource::<StoryLighting>().players_own, None);
     }
 

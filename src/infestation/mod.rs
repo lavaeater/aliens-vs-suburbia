@@ -37,6 +37,7 @@ pub use spawners::Spawner;
 pub mod keys {
     /// Spawners the level will open in all.
     pub const SPAWNERS_TOTAL: &str = "SpawnersTotal";
+    pub const SPAWNERS_OPENED: &str = "SpawnersOpened";
     /// Spawners destroyed so far.
     pub const SPAWNERS_DESTROYED: &str = "SpawnersDestroyed";
     /// Spawners still to open or still standing.
@@ -50,6 +51,7 @@ pub mod keys {
     /// Every one of them, for `crate::validate`.
     pub const ALL: &[&str] = &[
         SPAWNERS_TOTAL,
+        SPAWNERS_OPENED,
         SPAWNERS_DESTROYED,
         SPAWNERS_LEFT,
         NEIGHBOURS_ALIVE,
@@ -70,6 +72,8 @@ pub struct Infestation {
     pub open_ground: Vec<(usize, usize)>,
     /// Seconds until the next spawner opens.
     pub next_in: f32,
+    /// Latched open on the first true start fact, reset on each map load.
+    pub held: bool,
     pub opened: u32,
     pub destroyed: u32,
     /// The most neighbours seen alive at once: the level's count, once they have spawned.
@@ -114,6 +118,8 @@ impl Plugin for InfestationPlugin {
                 (
                     start_infestation.after(crate::general::systems::map_systems::map_loader),
                     neighbours::spawn_neighbours,
+                    release_infestation
+                        .after(turbofacts::systems::check_stories::<crate::facts::StoryAction>),
                     spawners::open_spawners,
                     spawners::run_spawners,
                     hunters::choose_prey,
@@ -148,6 +154,7 @@ fn start_infestation(
             rules.spawners, rules.every.0, rules.every.1, rules.waves
         );
         *infestation = Infestation {
+            held: !rules.wait_for.is_empty(),
             rules: Some(rules),
             waves: map.waves.clone(),
             open_ground: spawners::open_ground(&map.tiles),
@@ -160,6 +167,17 @@ fn start_infestation(
             ..WaveManager::default()
         };
         counter.max_count = MAX_MONSTERS;
+    }
+}
+
+fn release_infestation(mut infestation: ResMut<Infestation>, facts: Res<Facts>) {
+    if infestation.held
+        && infestation
+            .rules
+            .as_ref()
+            .is_some_and(|r| facts.try_bool(&r.wait_for) == Some(true))
+    {
+        infestation.held = false;
     }
 }
 
@@ -192,6 +210,7 @@ fn infestation_facts(
 
     let ints = [
         (keys::SPAWNERS_TOTAL, rules.spawners),
+        (keys::SPAWNERS_OPENED, infestation.opened),
         (keys::SPAWNERS_DESTROYED, infestation.destroyed),
         (keys::SPAWNERS_LEFT, left),
         (keys::NEIGHBOURS_ALIVE, alive),
@@ -206,16 +225,19 @@ fn infestation_facts(
     if facts.try_bool(keys::NEIGHBOURS_LOST) != Some(lost) {
         facts.set_bool(keys::NEIGHBOURS_LOST, lost);
     }
-    let objective = if left == 0 {
-        "Spawners destroyed! Clear out the rest of them".to_string()
-    } else {
-        format!(
-            "Destroy the spawners ({}/{})   Neighbours left: {alive}/{total}",
-            infestation.destroyed, rules.spawners
-        )
-    };
-    if facts.try_text(crate::facts::keys::OBJECTIVE_TEXT) != Some(objective.as_str()) {
-        facts.set_text(crate::facts::keys::OBJECTIVE_TEXT, objective);
+    // A gated level scripts its own objective text through the approach and combat.
+    if rules.wait_for.is_empty() {
+        let objective = if left == 0 {
+            "Spawners destroyed! Clear out the rest of them".to_string()
+        } else {
+            format!(
+                "Destroy the spawners ({}/{})   Neighbours left: {alive}/{total}",
+                infestation.destroyed, rules.spawners
+            )
+        };
+        if facts.try_text(crate::facts::keys::OBJECTIVE_TEXT) != Some(objective.as_str()) {
+            facts.set_text(crate::facts::keys::OBJECTIVE_TEXT, objective);
+        }
     }
 
     // Still to come: what the standing spawners have left, plus far more than can die in
@@ -263,3 +285,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod level_one;
