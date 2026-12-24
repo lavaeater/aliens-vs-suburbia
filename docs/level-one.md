@@ -17,7 +17,9 @@ for the drone and call. Add `--no-intro --players 2` to test the approach in co-
 - Contact damage now receives Jolt contacts. Sustained pursuit tops out at
   2.8 units/s at default settings. Locomotion clips advance with horizontal
   travel. Unmeasured clips use estimates and still need a visual tuning pass.
-- The automated Salem test steps the actual story, gate and spawn requests.
+- The route test follows all 67 grid steps from the landing to the address
+  and checks that every possible nest site is connected to that route.
+  The automated Salem test steps the actual story, gate and spawn requests.
   It simulates defeating the enemies. Verify the complete fight by hand, including
   shooting nests on slopes. The map and code review below records the original
   findings and design proposals, including optional follow-ups.

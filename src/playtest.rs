@@ -9,6 +9,37 @@
 
 use std::path::Path;
 
+use crate::player::components::{Player, PlayerSlot};
+use crate::player_setup::state::MAX_PLAYERS;
+use bevy::prelude::{Query, Reflect, ReflectResource, ResMut, Resource, Transform, With};
+
+/// The approach can have no spawns or kills for a long time. Observe actual
+/// movement and turns, even when the bot aims from cover. Half-unit steps
+/// and eight facing directions keep contact and animation jitter out.
+#[derive(Resource, Reflect, Default)]
+#[reflect(Resource)]
+#[type_path = "avs"]
+struct PlayerNavigation([Option<(i32, i32, i32)>; MAX_PLAYERS]);
+
+fn observe_navigation(
+    players: Query<(&PlayerSlot, &Transform), With<Player>>,
+    mut navigation: ResMut<PlayerNavigation>,
+) {
+    navigation.0.fill(None);
+    for (slot, transform) in &players {
+        if let Some(sample) = navigation.0.get_mut(slot.0) {
+            let at = transform.translation * 2.;
+            let yaw = transform.rotation.to_euler(bevy::prelude::EulerRot::YXZ).0;
+            let heading = (yaw / std::f32::consts::FRAC_PI_4).round() as i32;
+            *sample = Some((
+                at.x.round() as i32,
+                at.z.round() as i32,
+                heading.rem_euclid(8),
+            ));
+        }
+    }
+}
+
 /// Folders under `assets/` holding models, sounds and shaders: linked, not copied (hundreds of
 /// MB, and nothing in the game writes there). Everything else under `assets/` is copied.
 const MEDIA: &[&str] = &[
@@ -177,6 +208,9 @@ const COMMON: [&str; 7] = [
 
 impl bevy::prelude::Plugin for TracePlugin {
     fn build(&self, app: &mut bevy::prelude::App) {
+        app.init_resource::<PlayerNavigation>()
+            .register_type::<PlayerNavigation>()
+            .add_systems(bevy::prelude::PostUpdate, observe_navigation);
         if let Some(path) = std::env::var_os("AVS_PLAYTEST_TRACE") {
             let file = std::fs::File::create(path).ok();
             let frames = std::env::var("AVS_PLAYTEST_TRACE_FRAMES")

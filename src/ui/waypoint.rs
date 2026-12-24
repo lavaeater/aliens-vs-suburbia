@@ -210,7 +210,25 @@ mod tests {
         assert!(area.contains(74, 5));
         let grid = walkable(&map.tiles);
         let field = FlowField::build(&grid, (75, 6));
-        assert_eq!(field.steps((43, 41)), Some(67));
+        use crate::general::components::map_components::MarkerKind;
+        let start = crate::map::compose::markers_in(&map.tiles)
+            .into_iter()
+            .find(|m| m.kind == MarkerKind::Player)
+            .unwrap();
+        let mut tile = ((start.x + 1) as usize, (start.y + 1) as usize);
+        assert_eq!(field.steps(tile), Some(67));
+        while let Step::Towards(next) = field.step_from(tile) {
+            assert!(field.steps(next) < field.steps(tile));
+            tile = next;
+        }
+        assert_eq!(field.step_from(tile), Step::Arrived);
+        assert!(area.contains(tile.0 as i32 - 1, tile.1 as i32 - 1));
+        // Both nests are random. Every allowed site needs a path back to the team.
+        let sites = crate::infestation::spawners::open_ground(&map.tiles);
+        assert!(!sites.is_empty());
+        for site in sites {
+            assert!(field.steps(site).is_some(), "unreachable nest at {site:?}");
+        }
         for p in &map.placements {
             if !p.id.is_empty() {
                 assert!(

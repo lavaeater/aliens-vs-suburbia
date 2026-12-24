@@ -89,20 +89,11 @@ pub fn zone_counts(
         .collect()
 }
 
-/// Reflected so headless tests can observe actual travel during a quiet
-/// approach, when enemy and component counts intentionally stay unchanged.
-#[derive(Resource, Reflect, Default, PartialEq)]
-#[reflect(Resource)]
-#[type_path = "avs"]
-struct PlayerTiles([(i32, i32); MAX_PLAYERS]);
-
 pub struct WorldFactsPlugin;
 
 impl Plugin for WorldFactsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<LevelZones>()
-            .init_resource::<PlayerTiles>()
-            .register_type::<PlayerTiles>()
             .add_observer(destroyed_when_removed)
             .add_systems(
                 Update,
@@ -151,7 +142,6 @@ fn zone_facts(
     zones: Res<LevelZones>,
     tiles: Option<Res<TileDefinitions>>,
     players: Query<(&Position, Option<&PlayerSlot>), (With<Player>, Without<PlayerDead>)>,
-    mut locations: ResMut<PlayerTiles>,
     mut tile_keys: Local<[[String; 2]; MAX_PLAYERS]>,
     enemies: Query<&Position, With<crate::alien::components::general::Alien>>,
     neighbours: Query<&Position, (With<Neighbour>, Without<crate::townsfolk::Indoors>)>,
@@ -173,7 +163,6 @@ fn zone_facts(
             Some((x, y))
         })
         .collect();
-    locations.set_if_neq(PlayerTiles(by_slot));
     for (i, (keys, (x, y))) in tile_keys.iter_mut().zip(by_slot).enumerate() {
         let [kx, ky] = keys;
         if kx.is_empty() {
@@ -262,7 +251,6 @@ mod tests {
     fn tile_facts_follow_slots_even_without_zones() {
         let mut app = App::new();
         app.init_resource::<Facts>()
-            .init_resource::<PlayerTiles>()
             .insert_resource(TileDefinitions::new(1.0, 32.0, 9.5, 1.0))
             .insert_resource(LevelZones(vec![], UVec2::splat(80)))
             .add_systems(Update, zone_facts);

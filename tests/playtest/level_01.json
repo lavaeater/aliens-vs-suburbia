@@ -1,6 +1,6 @@
 {
   "name": "level_01",
-  "liveness": {"progress": {"markers": ["PlayerTiles"], "sample_s": 0.1}},
+  "liveness": {"progress": {"markers": ["PlayerNavigation"], "sample_s": 0.1}},
   "bot": {
     "type": "chaos",
     "seed": 42,

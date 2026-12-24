@@ -270,6 +270,13 @@ campaign test could read the map size), aliens reaching the goal (`eventually_en
 goal's position), stuck walkers (`entity_stagnation`; aliens stand still to punch, so it needs a
 precondition).
 
+The Salem approach can run for minutes without spawning a monster. In
+`level_01` and `coop_level_01`, the progress check also samples
+`PlayerNavigation` every 0.1 seconds. It records half-unit positions and eight
+facing directions by player slot. An idle team in an unchanging world still
+triggers the stall check. The chaos bot may never visit the address. Run
+`cargo test salem_waits` for the scripted transition and victory conditions.
+
 **Reports**: `target/playtest/<name>.json`, plus `<name>.junit.xml` for CI.
 
 **CI**: `.github/workflows/playtest.yml`, on pull requests to `main`, every push, nightly and

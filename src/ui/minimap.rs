@@ -202,16 +202,22 @@ fn build_minimap(
 fn place_dots(
     mut commands: Commands,
     settings: Res<GameSettings>,
-    mut minimap: Query<(Entity, &Minimap, &mut UiTransform)>,
+    intro: Option<Res<crate::intro::Intro>>,
+    mut minimap: Query<(Entity, &Minimap, &mut UiTransform, &mut Visibility)>,
     mut dots: Query<(&mut Node, &mut BackgroundColor), With<MinimapDot>>,
     players: Query<&GlobalTransform, With<Player>>,
     neighbours: Query<(&GlobalTransform, &Health), With<Neighbour>>,
     monsters: Query<&GlobalTransform, With<Alien>>,
     spawners: Query<&GlobalTransform, With<Spawner>>,
 ) {
-    let Ok((frame, map, mut turn)) = minimap.single_mut() else {
+    let Ok((frame, map, mut turn, mut visibility)) = minimap.single_mut() else {
         return;
     };
+    if crate::intro::holding_camera(intro) {
+        *visibility = Visibility::Hidden;
+        return;
+    }
+    *visibility = Visibility::Inherited;
     turn.rotation = turn_for(settings.yaw_degrees);
 
     // Drawn back to front: spawners under everything, players on top.

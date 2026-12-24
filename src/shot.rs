@@ -5,7 +5,7 @@
 
 use bevy::app::AppExit;
 use bevy::prelude::*;
-use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
 
 pub struct ShotPlugin {
     pub after: f32,
@@ -55,16 +55,20 @@ fn take_shot(
             if let Some(dir) = shot.path.parent() {
                 let _ = std::fs::create_dir_all(dir);
             }
-            commands
-                .spawn(Screenshot::primary_window())
-                .observe(save_to_disk(shot.path.clone()));
+            // The path may already hold a previous take. Wait for this readback.
+            let mut save = save_to_disk(shot.path.clone());
+            commands.spawn(Screenshot::primary_window()).observe(
+                move |shot: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
+                    save(shot);
+                    exit.write(AppExit::Success);
+                },
+            );
             shot.taken_at = Some(now);
             info!("--shot: {} at {now:.1} s", shot.path.display());
         }
-        // Quit once the screenshot is on disk (a slow frame rate takes a while to read it
-        // back), or give up after a while.
-        Some(taken) if shot.path.is_file() || now - taken > 20.0 => {
-            exit.write(AppExit::Success);
+        Some(taken) if now - taken > 20.0 => {
+            error!("--shot: timed out waiting for {}", shot.path.display());
+            exit.write(AppExit::error());
         }
         _ => {}
     }
