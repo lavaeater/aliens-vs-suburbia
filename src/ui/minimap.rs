@@ -36,13 +36,19 @@ pub struct MinimapPlugin;
 
 impl Plugin for MinimapPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            (build_minimap, place_dots, super::waypoint::guide)
-                .chain()
-                .run_if(in_state(GameState::InGame))
-                .run_if(in_normal_game),
-        );
+        app.init_resource::<crate::ai::player_route::Route>()
+            .add_systems(
+                Update,
+                (
+                    build_minimap,
+                    place_dots,
+                    crate::ai::player_route::update,
+                    super::waypoint::guide,
+                )
+                    .chain()
+                    .run_if(in_state(GameState::InGame))
+                    .run_if(in_normal_game),
+            );
     }
 }
 

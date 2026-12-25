@@ -14,6 +14,21 @@ For a faster build without debug overhead:
 cargo run --release
 ```
 
+### Unattended demo
+
+```bash
+cargo run -- --demo
+```
+
+Watch a solo SWAT player follow the address, fight the infected and hunt nests.
+The demo replays the same level after a four-second result card. Each round
+has a three-minute limit so a stuck bot cannot leave the display idle. Demo
+rounds leave your campaign save untouched.
+
+Add `--no-intro` to skip the flyby on every loop, `--no-music` to keep just
+the effects, or `--low-gfx` for a lighter background run. The bot is tuned for
+the first GIS level. Press Esc and quit to the menu to return to normal play.
+
 ## Map Editor TUI
 
 The map editor is a terminal-based tool for creating and editing map files.

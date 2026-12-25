@@ -248,7 +248,11 @@ impl Plugin for CampaignPlugin {
             )
             .add_systems(
                 OnEnter(GameState::Intermission),
-                (spawn_ui_camera, spawn_intermission, memory::remember_the_level),
+                (
+                    spawn_ui_camera,
+                    spawn_intermission,
+                    memory::remember_the_level.run_if(not(resource_exists::<crate::demo::Demo>)),
+                ),
             )
             .add_systems(OnExit(GameState::Intermission), cleanup_state)
             .add_systems(
@@ -474,10 +478,24 @@ fn spawn_intermission(
     campaign: Res<Campaign>,
     facts: Res<Facts>,
     intermission: Option<Res<Intermission>>,
+    demo: Option<Res<crate::demo::Demo>>,
 ) {
     let kind = intermission.map_or(Intermission::NextLevel, |i| *i);
     let ending = ending_text(&facts, kind != Intermission::Retry);
-    let (heading, lines, prompt) = card_text(&campaign, kind, &ending);
+    let (heading, lines, prompt) = if demo.is_some() {
+        let title = if kind == Intermission::Retry {
+            "Demo over"
+        } else {
+            "Level cleared"
+        };
+        (
+            title.to_owned(),
+            ending,
+            "Replaying shortly    Esc - Menu".to_owned(),
+        )
+    } else {
+        card_text(&campaign, kind, &ending)
+    };
     let heading_color = match kind {
         Intermission::NextLevel => Color::srgb(0.6, 1.0, 0.7),
         Intermission::Retry => Color::srgb(1.0, 0.45, 0.35),
@@ -523,6 +541,7 @@ fn intermission_input(
     mouse: Res<ButtonInput<MouseButton>>,
     pads: Query<&Gamepad>,
     intermission: Option<Res<Intermission>>,
+    demo: Option<Res<crate::demo::Demo>>,
     mut cards: Query<&mut IntermissionCard>,
     mut next: ResMut<NextState<GameState>>,
 ) {
@@ -540,9 +559,9 @@ fn intermission_input(
         || pad(GamepadButton::Start);
     let leave = keys.just_pressed(KeyCode::Escape) || pad(GamepadButton::East);
     let victory = intermission.is_some_and(|i| *i == Intermission::Victory);
-    if leave || (go_on && victory) {
+    if leave || (go_on && victory && demo.is_none()) {
         next.set(GameState::Menu);
-    } else if go_on {
+    } else if go_on || (demo.is_some() && card.shown_for >= 4.0) {
         next.set(GameState::InGame);
     }
 }
@@ -550,6 +569,50 @@ fn intermission_input(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_demo_automatically_replays_after_the_card() {
+        for kind in [
+            Intermission::Victory,
+            Intermission::Retry,
+            Intermission::NextLevel,
+        ] {
+            let mut app = App::new();
+            let mut time = Time::<()>::default();
+            time.advance_by(std::time::Duration::from_secs(2));
+            app.insert_resource(time)
+                .insert_resource(kind)
+                .init_resource::<ButtonInput<KeyCode>>()
+                .init_resource::<ButtonInput<MouseButton>>()
+                .init_resource::<NextState<GameState>>()
+                .add_systems(Update, intermission_input);
+            let card = app
+                .world_mut()
+                .spawn(IntermissionCard { shown_for: 0. })
+                .id();
+            for _ in 0..3 {
+                app.update();
+            }
+            assert!(matches!(
+                app.world().resource::<NextState<GameState>>(),
+                NextState::Unchanged
+            ));
+            app.init_resource::<crate::demo::Demo>();
+            app.world_mut()
+                .entity_mut(card)
+                .insert(IntermissionCard { shown_for: 0. });
+            app.update();
+            assert!(matches!(
+                app.world().resource::<NextState<GameState>>(),
+                NextState::Unchanged
+            ));
+            app.update();
+            assert!(matches!(
+                app.world().resource::<NextState<GameState>>(),
+                NextState::Pending(GameState::InGame)
+            ));
+        }
+    }
 
     fn campaign(levels: usize) -> Campaign {
         Campaign {
@@ -584,7 +647,10 @@ mod tests {
         let (_, lines, _) = card_text(&c, Intermission::Retry, &lost);
         assert_eq!(lines[1], "Gone.");
         let (_, lines, _) = card_text(&c, Intermission::Retry, &[]);
-        assert!(lines[1].contains("fallen"), "the card's own words with none");
+        assert!(
+            lines[1].contains("fallen"),
+            "the card's own words with none"
+        );
     }
 
     #[test]

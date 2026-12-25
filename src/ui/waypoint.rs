@@ -2,18 +2,14 @@
 //! directions from the same distance field, even when the party splits up.
 use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
-use pathfinding::grid::Grid;
 use turbofacts::Facts;
 
 use super::minimap::{Minimap, map_pixel, turn_for};
-use crate::ai::flow_field::{FlowField, Step, Tile};
-use crate::facts::world::LevelZones;
-use crate::general::events::map_events::LoadMap;
+use crate::ai::{flow_field::Step, player_route::Route};
 use crate::general::systems::map_systems::TileDefinitions;
-use crate::map::{BitFlags, MapFeatures, ground::GroundHeight};
+use crate::map::ground::GroundHeight;
 use crate::physics::prelude::Position;
 use crate::player::components::{Player, PlayerDead};
-use crate::player::events::building_events::{AddTile, RemoveTile};
 use crate::settings::resources::GameSettings;
 
 const GOLD: Color = Color::srgb(1.0, 0.79, 0.12);
@@ -23,46 +19,11 @@ pub(super) struct Pin;
 #[derive(Component)]
 pub(super) struct Direction;
 
-pub(super) struct Route {
-    grid: Grid,
-    goal: Option<Tile>,
-    field: FlowField,
-}
-
-impl Default for Route {
-    fn default() -> Self {
-        Self {
-            grid: Grid::new(0, 0),
-            goal: None,
-            field: FlowField::default(),
-        }
-    }
-}
-
-fn walkable(tiles: &[Vec<u64>]) -> Grid {
-    let mut grid = Grid::new(tiles.first().map_or(0, Vec::len) + 2, tiles.len() + 2);
-    for (row, line) in tiles.iter().enumerate() {
-        for (col, &raw) in line.iter().enumerate() {
-            if raw != 0
-                && !BitFlags::<MapFeatures>::from_bits_truncate(raw)
-                    .contains(MapFeatures::ImpassableForPlayers)
-            {
-                grid.add_vertex((col + 1, row + 1));
-            }
-        }
-    }
-    grid
-}
-
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn guide(
     mut commands: Commands,
-    mut loads: MessageReader<LoadMap>,
-    mut opened: MessageReader<AddTile>,
-    mut closed: MessageReader<RemoveTile>,
-    mut route: Local<Route>,
+    route: Res<Route>,
     facts: Res<Facts>,
-    zones: Res<LevelZones>,
     players: Query<&Position, (With<Player>, Without<PlayerDead>)>,
     minimap: Query<(Entity, &Minimap)>,
     settings: Res<GameSettings>,
@@ -72,22 +33,8 @@ pub(super) fn guide(
     mut materials: ResMut<Assets<StandardMaterial>>,
     terrain: (Res<GroundHeight>, Res<TileDefinitions>),
 ) {
-    if let Some(load) = loads.read().last() {
-        route.grid = walkable(&load.map.tiles);
-        route.goal = None;
-    }
-    for event in opened.read() {
-        if route.grid.add_vertex(event.0) {
-            route.goal = None;
-        }
-    }
-    for event in closed.read() {
-        if route.grid.remove_vertex(event.0) {
-            route.goal = None;
-        }
-    }
-    let zone = facts.try_text("Waypoint").and_then(|name| zones.get(name));
-    let (Some(zone), Ok((frame, map))) = (zone.filter(|_| !players.is_empty()), minimap.single())
+    let (Some(goal), Ok((frame, map))) =
+        (route.goal.filter(|_| !players.is_empty()), minimap.single())
     else {
         for (id, ..) in &pin {
             commands.entity(id).try_despawn();
@@ -97,15 +44,6 @@ pub(super) fn guide(
         }
         return;
     };
-    let area = &zone.area;
-    let goal = (
-        (area.x + area.width / 2 + 1) as usize,
-        (area.y + area.height / 2 + 1) as usize,
-    );
-    if route.goal != Some(goal) {
-        route.field = FlowField::build(&route.grid, goal);
-        route.goal = Some(goal);
-    }
     let label = facts.try_text("WaypointLabel").unwrap_or("!");
     let spot = map_pixel(
         Vec3::new(goal.0 as f32, 0., goal.1 as f32),
@@ -196,7 +134,10 @@ pub(super) fn guide(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::ai::{
+        flow_field::{FlowField, Step},
+        player_route::walkable,
+    };
     #[test]
     fn address_is_reachable_on_the_composed_map() {
         let (map, _) =

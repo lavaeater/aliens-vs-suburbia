@@ -3,6 +3,21 @@
 **Demo target — 27 December 2026.** Run `cargo run -- --play --campaign gis`
 for the drone and call. Add `--no-intro --players 2` to test the approach in co-op.
 
+## Unattended demo · 25 December
+
+Run `cargo run -- --demo` to watch a solo SWAT player replay the level.
+The behaviour tree in `src/demo.rs` defends against nearby threats, follows the
+same route as the arrows, attacks nests, then tracks down surviving monsters.
+It uses player movement, aim, firing, ammunition and reloads. A three-minute
+limit returns a stalled attempt to the results card. Demo runs leave the
+campaign save untouched. To play yourself, quit to the menu from the pause
+screen and start a normal match.
+
+In a rendered run with `--demo --seed 42 --low-gfx --no-music`, the bot
+completed both nests and cleanup about 137 seconds after starting the flight.
+The next flight began six seconds later. Timing and success can vary.
+A human playthrough is still useful for checking readability and pacing.
+
 ## Implementation status · 24 December
 
 - The opening uses six Swedish typewriter pages followed by *Samtalet bröts.*

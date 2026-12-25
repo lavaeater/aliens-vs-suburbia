@@ -30,6 +30,7 @@ pub(crate) mod character_editor;
 mod constants;
 mod control;
 pub(crate) mod crawl;
+mod demo;
 pub(crate) mod facts;
 pub(crate) mod fullscreen;
 pub(crate) mod fx;
@@ -38,7 +39,6 @@ pub(crate) mod general;
 pub(crate) mod gore;
 pub(crate) mod house_editor;
 pub(crate) mod infestation;
-pub(crate) mod ride;
 pub(crate) mod intro;
 pub(crate) mod items;
 pub(crate) mod loot;
@@ -57,6 +57,7 @@ pub(crate) mod player_setup;
 mod playtest;
 pub(crate) mod poly_pizza;
 pub(crate) mod retro;
+pub(crate) mod ride;
 mod run_seed;
 pub(crate) mod settings;
 mod shot;
@@ -286,12 +287,8 @@ fn print_help() {
     println!(
         "  cargo run -- --play --players 2           Keyboard plus a pad each for players 2-4"
     );
-    println!(
-        "  cargo run -- --play --win-after <secs>    Win every level after <secs> of play"
-    );
-    println!(
-        "  cargo run -- --play --no-music            No soundtrack (sound effects stay)"
-    );
+    println!("  cargo run -- --play --win-after <secs>    Win every level after <secs> of play");
+    println!("  cargo run -- --play --no-music            No soundtrack (sound effects stay)");
     println!(
         "  cargo run -- --play --intro-at <secs>      ... start the intro's flight that far in"
     );
@@ -327,6 +324,7 @@ fn print_help() {
     );
     println!("  cargo run --features map-editor -- --map-editor [--file <path>]");
     println!("                                             Launch the map editor TUI");
+    println!("  cargo run -- --demo                       AI plays the selected level on a loop");
     println!(
         "  cargo run -- --play --smoke                Kill, blow up and build on their own (a crash / load test)"
     );
@@ -433,7 +431,8 @@ fn main() -> std::process::ExitCode {
     let campaign_editor_at = args.iter().position(|a| a == "--campaign-editor");
     // And into a match, skipping the menu and the player setup (one keyboard player, with a
     // connected pad handed to them by `assign_gamepads`' fallback).
-    let straight_to_game = args.iter().any(|a| a == "--play");
+    let demo = args.iter().any(|a| a == "--demo");
+    let straight_to_game = demo || args.iter().any(|a| a == "--play");
     // `--play --level N` starts the campaign at level N (Start Game always begins at 1).
     let start_level: Option<usize> = args
         .iter()
@@ -543,7 +542,9 @@ fn main() -> std::process::ExitCode {
     if args.iter().any(|a| a == "--perf") {
         app.add_plugins(perf::PerfPlugin);
     }
-    if args.iter().any(|a| a == "--smoke") {
+    if demo {
+        app.add_plugins(demo::DemoPlugin);
+    } else if args.iter().any(|a| a == "--smoke") {
         app.add_plugins(smoke::SmokePlugin);
     }
 
@@ -629,8 +630,13 @@ fn main() -> std::process::ExitCode {
             .and_then(|n| n.parse::<usize>().ok())
             .unwrap_or(1)
             .clamp(1, 4);
+        let (players, character) = if demo {
+            (1, "assets/defs/swat-2.ron")
+        } else {
+            (players, PLAY_FLAG_CHARACTER)
+        };
         app.insert_resource(PlayerRoster {
-            def_paths: vec![PLAY_FLAG_CHARACTER.to_string(); players],
+            def_paths: vec![character.to_string(); players],
             devices: std::iter::once(InputDevice::Keyboard)
                 .chain((0..players - 1).map(InputDevice::Gamepad))
                 .collect(),
