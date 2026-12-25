@@ -272,8 +272,10 @@ precondition).
 
 The Salem approach can run for minutes without spawning a monster. In
 `level_01` and `coop_level_01`, the progress check also samples
-`PlayerNavigation` every 0.1 seconds. It records half-unit positions and eight
-facing directions by player slot. An idle team in an unchanging world still
+`PlayerProgress` every 0.1 seconds. It records half-unit positions and eight
+facing directions by player slot. For a downed player it tracks the remaining
+seconds to bleed-out. The ten-second revive window can span an entire
+eight-second stall check. An idle team in an unchanging world still
 triggers the stall check. The chaos bot may never visit the address. Run
 `cargo test salem_waits` for the scripted transition and victory conditions.
 

@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use crate::player::components::{Player, PlayerSlot};
+use crate::player::components::{Player, PlayerDead, PlayerSlot};
 use crate::player_setup::state::MAX_PLAYERS;
 use bevy::prelude::{Query, Reflect, ReflectResource, ResMut, Resource, Transform, With};
 
@@ -19,24 +19,39 @@ use bevy::prelude::{Query, Reflect, ReflectResource, ResMut, Resource, Transform
 #[derive(Resource, Reflect, Default)]
 #[reflect(Resource)]
 #[type_path = "avs"]
-struct PlayerNavigation([Option<(i32, i32, i32)>; MAX_PLAYERS]);
+struct PlayerProgress([Option<PlayerActivity>; MAX_PLAYERS]);
 
-fn observe_navigation(
-    players: Query<(&PlayerSlot, &Transform), With<Player>>,
-    mut navigation: ResMut<PlayerNavigation>,
+#[derive(Reflect)]
+enum PlayerActivity {
+    Standing { x: i32, z: i32, heading: i32 },
+    // The ten-second revive window outlasts the eight-second stall check.
+    // Use the actual remaining time so a stuck bleed-out is still detected.
+    Downed { seconds_left: u32 },
+}
+
+fn observe_progress(
+    players: Query<(&PlayerSlot, &Transform, Option<&PlayerDead>), With<Player>>,
+    mut progress: ResMut<PlayerProgress>,
 ) {
-    navigation.0.fill(None);
-    for (slot, transform) in &players {
-        if let Some(sample) = navigation.0.get_mut(slot.0) {
+    *progress = PlayerProgress::default();
+    for (slot, transform, downed) in &players {
+        let Some(sample) = progress.0.get_mut(slot.0) else {
+            continue;
+        };
+        *sample = Some(if let Some(dead) = downed {
+            PlayerActivity::Downed {
+                seconds_left: dead.bleed_out.ceil() as u32,
+            }
+        } else {
             let at = transform.translation * 2.;
             let yaw = transform.rotation.to_euler(bevy::prelude::EulerRot::YXZ).0;
             let heading = (yaw / std::f32::consts::FRAC_PI_4).round() as i32;
-            *sample = Some((
-                at.x.round() as i32,
-                at.z.round() as i32,
-                heading.rem_euclid(8),
-            ));
-        }
+            PlayerActivity::Standing {
+                x: at.x.round() as i32,
+                z: at.z.round() as i32,
+                heading: heading.rem_euclid(8),
+            }
+        });
     }
 }
 
@@ -208,9 +223,9 @@ const COMMON: [&str; 7] = [
 
 impl bevy::prelude::Plugin for TracePlugin {
     fn build(&self, app: &mut bevy::prelude::App) {
-        app.init_resource::<PlayerNavigation>()
-            .register_type::<PlayerNavigation>()
-            .add_systems(bevy::prelude::PostUpdate, observe_navigation);
+        app.init_resource::<PlayerProgress>()
+            .register_type::<PlayerProgress>()
+            .add_systems(bevy::prelude::PostUpdate, observe_progress);
         if let Some(path) = std::env::var_os("AVS_PLAYTEST_TRACE") {
             let file = std::fs::File::create(path).ok();
             let frames = std::env::var("AVS_PLAYTEST_TRACE_FRAMES")
