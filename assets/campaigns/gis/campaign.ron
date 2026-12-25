@@ -45,6 +45,7 @@
     // left out. `music` is played once over it (mp3/ogg/wav, inside assets/); `timing` is
     // seconds per part, to fit the track; `copter.model` empty = the built-in stand-in.
     intro: Some((
+        approach: "campaigns/gis/world/approach",
         music: "music/intro.mp3",
         music_db: 0.0,
         copter: (
@@ -54,6 +55,6 @@
             rotors: [(node: "Rotor_BL"), (node: "Rotor_FL"), (node: "Rotor_BR"), (node: "Rotor_FR")],
         ),
         timing: (dive: 10.0, low_pass: 9.0, flare: 4.0, rappel: 5.0, handoff: 3.0),
-        clouds: (base: 20.0, top: 90.0),
+        clouds: (base: 100.0, top: 138.0),
     )),
 )

@@ -3,6 +3,10 @@
 **Demo target — 27 December 2026.** Run `cargo run -- --play --campaign gis`
 for the drone and call. Add `--no-intro --players 2` to test the approach in co-op.
 
+The [GIS fly-in](intro.md#södertälje-to-salem) follows the eastbound E4/E20
+from eastern Södertälje, then turns south into Salem. For a quick look at
+the turn, add `--intro-at 12` to the campaign command.
+
 ## Unattended demo · 25 December
 
 Run `cargo run -- --demo` to watch a solo SWAT player replay the level.

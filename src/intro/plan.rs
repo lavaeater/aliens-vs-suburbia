@@ -134,6 +134,8 @@ pub struct FlightPlan {
     points: Vec<Vec3>,
     /// The dive, the low pass and the flare, measured along the curve.
     phases: [Stretch; 3],
+    /// For a long approach, ease from motorway speed to the short final flare.
+    approach: bool,
 }
 
 /// Part of the curve, sampled by length so the copter can move along it evenly: the
@@ -306,7 +308,46 @@ impl FlightPlan {
             clouds_top,
             points,
             phases,
+            approach: false,
         }
+    }
+
+    /// Follow the surveyed run, then turn onto the actual spawn point. Keep the
+    /// landing clock (and the 112 call) independent of the distance flown.
+    pub fn via(mut self, route: &[Vec3], ground: impl Fn(f32, f32) -> f32) -> Self {
+        let ([first, second, .., last], n) = (route, route.len()) else {
+            return self;
+        };
+        let direction = (self.landing - *last).with_y(0.0);
+        if direction.length() < 2.0 {
+            return self;
+        }
+        self.heading = direction.normalize();
+        let braking = (CRUISE * self.timing.flare * 0.5).min(direction.length() * 0.6);
+        let mut final_turn = self.hover - braking * self.heading;
+        final_turn.y = (self.hover.y + 6.).max(ground(final_turn.x, final_turn.z) + HOVER_HEIGHT);
+
+        let mut points = Vec::with_capacity(n + 4);
+        points.push(*first + (*first - *second));
+        points.extend_from_slice(route);
+        points.extend([final_turn, self.hover, self.hover + self.heading * 5.]);
+        // Split near the point where a constant-speed dive and a decelerating
+        // run cover the route. Match velocities on both sides of each join.
+        let tm = self.timing;
+        let split =
+            ((n as f32 * tm.dive / (tm.dive + tm.low_pass * 0.6)).round() as usize).clamp(1, n - 1);
+        self.phases = [
+            Stretch::measure(&points, 0, split),
+            Stretch::measure(&points, split, n - split),
+            Stretch::measure(&points, n, 1),
+        ];
+        self.points = points;
+        self.approach = true;
+        self
+    }
+
+    pub const fn long_approach(&self) -> bool {
+        self.approach
     }
 
     /// Point `i` of the curve proper (the tangent points are -1 and len).
@@ -333,7 +374,17 @@ impl FlightPlan {
             return self.along(0, t / tm.dive);
         }
         if t < tm.dive + tm.low_pass {
-            return self.along(1, (t - tm.dive) / tm.low_pass);
+            let k = (t - tm.dive) / tm.low_pass;
+            if self.approach {
+                // Cubic Hermite distance, with slopes in fractions of this leg.
+                let [dive, run, flare] = &self.phases;
+                let scale = tm.low_pass / run.length().max(0.01);
+                let enter = (dive.length() / tm.dive * scale).min(2.);
+                let leave = (2. * flare.length() / tm.flare * scale).min(1.);
+                let distance = smoothstep(k) + k * (1. - k) * (enter * (1. - k) - leave * k);
+                return self.along(1, distance);
+            }
+            return self.along(1, k);
         }
         if t < tm.hover_at() {
             return self.along(2, ease_out((t - tm.dive - tm.low_pass) / tm.flare));
@@ -380,6 +431,21 @@ impl FlightPlan {
 
     /// The camera behind and above the copter, a little late so it swings into turns.
     fn chase(&self, t: f32, back: f32, up: f32) -> Shot {
+        if self.approach {
+            // At motorway speed a fixed 0.4 s lag leaves the drone a speck.
+            // Look down over its shoulder, easing level as we turn into town.
+            let k = smoothstep(t / (self.timing.dive + self.timing.low_pass));
+            let here = self.copter_position(t);
+            let dir = self
+                .copter_velocity(t - 0.12)
+                .with_y(0.)
+                .normalize_or(self.heading);
+            return Shot {
+                eye: here - dir * (24. - 10. * k) + Vec3::Y * (24. - 15. * k),
+                target: here + dir * 2. - Vec3::Y * 2.5,
+                fov_degrees: 62. - 7. * k,
+            };
+        }
         let late = self.copter_position(t - 0.4);
         let dir = self.copter_velocity(t - 0.4).normalize_or(self.heading);
         let flat = dir.with_y(0.0).normalize_or(self.heading);
@@ -504,6 +570,54 @@ mod tests {
             dir: Vec3::new(0.5, 0.7, 0.5).normalize(),
             height: 16.0,
         }
+    }
+
+    #[test]
+    fn gis_motorway_run_slows_into_the_level_one_hover() {
+        use crate::intro::backdrop::{offset_of, read_approach, surroundings};
+        let campaign: crate::campaign::CampaignFile =
+            ron::from_str(include_str!("../../assets/campaigns/gis/campaign.ron")).unwrap();
+        let spec = campaign.intro.unwrap();
+        let (_, region, lowest) = surroundings(&campaign.levels[0].map).unwrap().unwrap();
+        let offset = offset_of(region, lowest, 1.);
+        let route = read_approach(&spec.approach)
+            .unwrap()
+            .into_iter()
+            .map(|p| p + offset)
+            .collect::<Vec<_>>();
+        let landing = Vec3::new(43., 1., 41.);
+        let flight = FlightPlan::new(
+            landing,
+            Vec3::ZERO,
+            40.,
+            spec.timing,
+            spec.clouds,
+            |_, _| 0.,
+        )
+        .via(&route, |_, _| 0.);
+        assert!(flight.long_approach());
+        let start = flight.copter_position(0.);
+        assert!(start.x < -1600. && start.y > spec.clouds.top);
+        let turn = spec.timing.dive;
+        assert!(flight.copter_position(turn).z < -350.);
+        assert!(flight.copter_velocity(turn).length() > 120.);
+        assert!(flight.copter_velocity(turn + spec.timing.low_pass).length() < 30.);
+        let mut previous = start;
+        for i in 1..=(spec.timing.hover_at() * 50.) as usize {
+            let t = i as f32 / 50.;
+            let p = flight.copter_position(t);
+            assert!(previous.distance(p) < 4., "jump at {t}");
+            assert!(flight.shot_at(t, iso()).eye.is_finite());
+            previous = p;
+        }
+        assert!(previous.distance(landing + Vec3::Y * HOVER_HEIGHT) < 0.01);
+    }
+
+    #[test]
+    fn missing_route_keeps_the_local_flight() {
+        let local = plan().via(&[], |_, _| 0.);
+        assert!(!local.long_approach());
+        assert_eq!(local.copter_position(5.), plan().copter_position(5.));
     }
 
     #[test]

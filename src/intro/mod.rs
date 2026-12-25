@@ -60,6 +60,9 @@ use plan::{CloudDeck, FlightPlan, IntroTiming, IsoView};
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CampaignIntro {
+    /// Optional shared path stem for a regional scene (.glb) and route (.json).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub approach: String,
     /// The track played over it, inside `assets/` (`"music/intro.mp3"`; mp3, ogg or
     /// wav). Empty = none.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -388,7 +391,23 @@ fn take_off(
     }
 
     let spec = intro.spec.clone();
-    let plan = FlightPlan::new(focus, centre, radius, spec.timing, spec.clouds, height);
+    let mut plan = FlightPlan::new(focus, centre, radius, spec.timing, spec.clouds, height);
+    if let Some(run) = town.as_ref().and_then(|b| b.approach.as_ref()) {
+        if asset_server.is_loaded_with_dependencies(run.scene.id()) {
+            plan = plan.via(&run.points, height);
+            info!(
+                "intro: flying {} from {:?}",
+                spec.approach,
+                plan.copter_position(0.)
+            );
+        } else if intro.waited < WAIT_FOR_LEVEL
+            && !asset_server.load_state(run.scene.id()).is_failed()
+        {
+            return;
+        } else {
+            warn!("intro: regional scene unavailable, using local flight");
+        }
+    }
 
     // The plane hiding the void round the level only reaches a few level widths out:
     // from the air its edges would show. Stretch it under the whole flight.
@@ -769,6 +788,7 @@ fn letterbox(
 /// spawn it after the take-off).
 fn stretch_background(
     intro: Res<Intro>,
+    tiles: Option<Res<TileDefinitions>>,
     mut backgrounds: Query<
         &mut Transform,
         With<crate::general::systems::map_systems::BackgroundFloor>,
@@ -778,6 +798,17 @@ fn stretch_background(
         return;
     }
     for mut background in &mut backgrounds {
+        // The coastal valleys can be lower than the Salem map's zero.
+        if intro.plan.as_ref().is_some_and(FlightPlan::long_approach)
+            && let Some(tiles) = &tiles
+        {
+            background.translation.y = tiles.floor_level
+                - if intro.stage == Stage::Done {
+                    0.05
+                } else {
+                    80.
+                };
+        }
         if background.scale.x < intro.background_scale {
             background.scale = Vec3::splat(intro.background_scale);
         }

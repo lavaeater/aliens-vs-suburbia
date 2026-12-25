@@ -9,6 +9,7 @@
 //! shows again.
 
 use bevy::prelude::*;
+use bevy::world_serialization::{WorldAsset, WorldAssetRoot};
 
 use super::Intro;
 use crate::assets::paths::disk_path;
@@ -27,6 +28,32 @@ pub struct Backdrop {
     pub ground: GroundHeight,
     /// Added to a base world position to get the level's.
     pub offset: Vec3,
+    pub approach: Option<Approach>,
+}
+
+#[derive(Clone)]
+pub struct Approach {
+    pub scene: Handle<WorldAsset>,
+    pub points: Vec<Vec3>,
+}
+
+/// Coordinates and heights are in the same padded base-map space as the GLB.
+pub fn read_approach(stem: &str) -> Result<Vec<Vec3>, String> {
+    let path = disk_path(stem);
+    if !path.with_extension("glb").is_file() {
+        return Err(format!("missing {stem}.glb"));
+    }
+    let bytes = std::fs::read(path.with_extension("json")).map_err(|e| e.to_string())?;
+    let points: Vec<Vec3> = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+    if points.len() < 3
+        || points.iter().any(|p| !p.is_finite())
+        || points
+            .windows(2)
+            .any(|p| p[0].distance_squared(p[1]) < 0.001)
+    {
+        return Err(format!("invalid route in {stem}.json"));
+    }
+    Ok(points)
 }
 
 impl Backdrop {
@@ -121,7 +148,35 @@ pub fn build_backdrop(
         "intro: the town round the level ({}x{} at {}, {})",
         region.width, region.height, region.x, region.y
     );
+    let stem = &intro.spec.approach;
+    let approach = if stem.is_empty() {
+        None
+    } else {
+        match read_approach(stem) {
+            Ok(mut points) => {
+                let scene = asset_server
+                    .load(bevy::gltf::GltfAssetLabel::Scene(0).from_asset(format!("{stem}.glb")));
+                let scale = Vec3::new(tile, if hills.is_some() { 1. } else { 0.01 }, tile);
+                let origin = Vec3::Y * tile_defs.floor_level;
+                commands.spawn((
+                    Name::new("Intro approach"),
+                    ChildOf(root),
+                    Transform::from_translation(origin).with_scale(scale),
+                    WorldAssetRoot(scene.clone()),
+                ));
+                for point in &mut points {
+                    *point = *point * Vec3::new(tile, 1., tile) + origin + offset;
+                }
+                Some(Approach { scene, points })
+            }
+            Err(e) => {
+                warn!("intro: using local flight ({e})");
+                None
+            }
+        }
+    };
     intro.backdrop = Some(Backdrop {
+        approach,
         root,
         ground,
         offset,

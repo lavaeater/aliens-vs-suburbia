@@ -163,6 +163,14 @@ fn check_intro(report: &mut Report, campaign_file: &str, intro: &crate::intro::C
             );
         }
     }
+    if !intro.approach.is_empty()
+        && let Err(error) = crate::intro::backdrop::read_approach(&intro.approach)
+    {
+        report.error(
+            campaign_file,
+            format!("intro: {} ({error})", intro.approach),
+        );
+    }
     let model = &intro.copter.model;
     if !model.is_empty() && !disk_path(model).is_file() {
         report.error(campaign_file, format!("intro: no copter model '{model}'"));
@@ -311,7 +319,10 @@ fn check_names(report: &mut Report, file: &str, map: &MapFile) {
         if !ids.insert(p.id.as_str()) {
             report.error(
                 file,
-                format!("placement at ({}, {}): the id '{}' is taken", p.x, p.y, p.id),
+                format!(
+                    "placement at ({}, {}): the id '{}' is taken",
+                    p.x, p.y, p.id
+                ),
             );
         }
     }

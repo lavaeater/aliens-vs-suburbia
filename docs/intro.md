@@ -79,3 +79,38 @@ the light, with a two-lobed Henyey-Greenstein phase. The look's numbers are in
 - Clouds do not cut against the copter when it is inside them (no depth read).
 - Mouse/keys are free during the hand-off. A player who moves then shifts the final
   framing slightly.
+
+## Södertälje to Salem
+
+Run `cargo run -- --play --campaign gis` to see the flight. The GIS intro sets
+`approach: "campaigns/gis/world/approach"`. The game loads the baked scene
+(`.glb`) and route (`.json`) locally. Campaigns without these assets keep the
+short flight over the town. The regional scenery has no gameplay colliders and
+leaves with the rest of the backdrop.
+
+The drone starts at the eastern edge of Södertälje, where the export picks up
+the eastbound E4/E20. It follows the motorway through the first ten seconds
+and into the next nine, banking south and braking over Salem. The last four
+seconds before hover line up with the live player spawn. The rope drop and
+camera handoff keep their original timing.
+
+### Rebuild the scenery
+
+From the repository root, use Python 3 with NumPy and Pillow. Fetch the
+Copernicus GLO-30 surface model (N59 E017) and ESA WorldCover 2021 v200
+(N57 E015). The baker reads the specific GeoTIFF layouts linked below.
+
+```sh
+curl -fL 'https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N59_00_E017_00_DEM/Copernicus_DSM_COG_10_N59_00_E017_00_DEM.tif' -o /tmp/avs-glo.tif
+curl -fL 'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_N57E015_Map.tif' -o /tmp/avs-cover.tif
+python3 -B tools/make_flyin.py /tmp/avs-glo.tif /tmp/avs-cover.tif
+```
+
+The baker projects `assets/maps/larger-map.osm` into the padded GIS base map.
+Route points store [x, elevation, z] in that frame. Each horizontal tile
+represents three metres. The baker smooths roof and canopy heights in the
+surface model and blends into the local survey using `assets/osm/map-01.heights.asc`
+and `assets/campaigns/gis/world/world.map`. Building shapes and tree positions
+are approximate. If the town import changes size, rotation or centre, update
+the projection and final turn in `tools/make_flyin.py` before rebuilding.
+See `assets/attributions.txt` for credits and licences.
