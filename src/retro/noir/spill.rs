@@ -176,6 +176,7 @@ mod tests {
         let pane = |x, cell| Pane {
             center: Vec3::new(x, 0.5, 0.),
             outward: Vec3::Z,
+            size: Vec2::ONE,
             cell,
             row: 0,
         };

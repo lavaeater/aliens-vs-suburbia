@@ -23,6 +23,7 @@ struct RetroParams {
     ink_threshold: f32,
     _pad2: f32,
     _pad3: f32,
+    rain: vec4<f32>,
     palette_lab: array<vec4<f32>, 256>,
     palette_linear: array<vec4<f32>, 256>,
 }
@@ -107,6 +108,19 @@ fn bayer8(p: vec2<u32>) -> f32 {
     return (f32(v) + 0.5) / 64.0;
 }
 
+// Per-texel streaks before the HUD. Shear the grid along the wind vector.
+fn rainfall(uv: vec2<f32>, rate: f32, layer: f32) -> f32 {
+    let wind = params.rain.w;
+    let pos = vec2<f32>(uv.x - uv.y*wind, uv.y - params.rain.x*params.rain.z*rate);
+    let grid = pos * vec2<f32>(48.0,14.0) * layer;
+    let h = fract(floor(grid) * vec2<f32>(0.1031,0.11369));
+    let j = h + dot(h, h.yx + 19.19);
+    let seed = fract(vec3<f32>(j.x*j.y,j.x*j.x,j.y*j.y));
+    let delta = abs(fract(grid) - (0.18 + 0.64*seed.xy));
+    let strength = max(0.0,1.0 - delta.x*18.0) * max(0.0,1.0 - delta.y*7.0);
+    return strength * smoothstep(1.0-params.rain.y,1.01,seed.z);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<i32>(params.image_size);
@@ -115,7 +129,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let count = min(params.palette_len, MAX_COLORS);
     if count == 0u {
-        return vec4<f32>(max(oklab_to_linear(lab), vec3<f32>(0.0)), 1.0);
+        var rgb = max(oklab_to_linear(lab), vec3<f32>(0.0));
+        if params.rain.y > 0.0 {
+            let uv = (vec2<f32>(texel)+0.5)/params.image_size.y;
+            let streak = rainfall(uv, 1.24, 1.0) + 0.53*rainfall(uv+3.1, 0.84, 1.64);
+            rgb += vec3<f32>(0.12,0.16,0.21)*streak;
+        }
+        return vec4<f32>(rgb,1.0);
     }
 
     // The two palette colours nearest in OKLab.

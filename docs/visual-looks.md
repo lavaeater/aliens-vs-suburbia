@@ -62,7 +62,7 @@ existing configuration. Switching away removes the Noir overrides.
 - The ground uses a shared procedural set of colour, normal and roughness
   textures with surface-specific tints and roughness. Repeat is the width
   of one texture in world units. Wetness runs from 0 to 1 and changes
-  highlights on roads and paving. It does not simulate standing water.
+  highlights on roads and paving. It also scales the water layer described below.
 - Fog height is the thickness of a layer centred at the camera focus.
   Density zero disables it. Steps range from 1 to 128. Shafts enable
   volumetric streetlights. Existing distance haze remains independently
@@ -131,3 +131,35 @@ spill: (enabled: true, lumens: 4500.0, range: 2.2, budget: 12, low_budget: 3),
 - To measure a change, use `--perf` with a fixed seed and camera position.
   After warm-up, compare the five-second frame-time summaries and light
   counts with Spill on and off.
+
+## Rain and reflected light
+
+Use **F12 → Rain**, **Puddles** and **Reflections** independently. Turn off
+Rain to see the wet street after a storm. Turn off Puddles to keep just the
+thin sheen on wet paving. Set Wetness to zero to remove the water layer.
+Switching out of Noir removes the overlay and rain. Ctrl+Insert saves the
+current choices to the local profile. Both Noir profiles accept the following
+top-level block, also used as defaults for older files.
+
+```ron
+weather: (
+    rain: true, intensity: 0.62, speed: 1.0, wind: 0.18,
+    puddles: true, coverage: 0.52, scale: 1.0, ripples: 0.65,
+    reflections: true, strength: 0.78, budget: 16, low_budget: 5,
+),
+```
+
+- Streaks animate on the scene canvas behind the HUD. Intensity (0–1)
+  controls density, wind (−1 to 1) controls slant, and speed (0–4)
+  controls time. Pausing freezes both rain and ripples.
+- Puddles stay fixed to the streamed road and pavement geometry. Adjust
+  coverage (0–1), pattern scale (0.1–10) and ripple strength (0–1).
+  These are visual effects. They do not change movement or accumulate water.
+- The water shader projects glowing window rectangles and streetlamp bulbs
+  onto the local road plane along the orthographic view direction. Strength
+  (0–3) controls brightness. Reflections follow window occupancy and work
+  independently of spill. They approximate nearby light sources and do not
+  trace scene occlusion or mirror characters and other geometry.
+- Budgets (0–24) limit the combined source count. Low graphics uses fewer
+  sources, sparser rain and one ripple layer. The water material shares
+  existing mesh handles and needs no additional lights or reflection camera.

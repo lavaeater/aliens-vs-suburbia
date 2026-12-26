@@ -161,8 +161,8 @@ struct Surface {
 
 #[derive(Clone, Copy)]
 enum SurfaceKind {
-    Floor,
-    Road,
+    Floor(TerrainColor),
+    Road(RoadLayer),
     Wall(WallKind),
     /// Houses drawn from their outlines (`radhus`).
     Houses,
@@ -337,7 +337,7 @@ fn plan_surfaces(
             .or_insert_with(|| floor_material(color, materials))
             .clone();
         planned.entry(chunk).or_default().surfaces.push(Surface {
-            kind: SurfaceKind::Floor,
+            kind: SurfaceKind::Floor(color),
             windows: None,
             mesh: meshes.add(floor.into_mesh()),
             material,
@@ -352,7 +352,7 @@ fn plan_surfaces(
             .or_insert_with(|| floor_material(layer.color(), materials))
             .clone();
         planned.entry(chunk).or_default().surfaces.push(Surface {
-            kind: SurfaceKind::Road,
+            kind: SurfaceKind::Road(layer),
             windows: None,
             mesh: meshes.add(road.into_mesh()),
             material,
@@ -402,7 +402,10 @@ fn spawn_surface(parent: &mut ChildSpawnerCommands, surface: &Surface) -> Entity
     match surface.kind {
         // Nothing lies below the floor, and every shadow-casting lamp in view would
         // otherwise redraw it into its shadow map.
-        SurfaceKind::Floor => {
+        SurfaceKind::Floor(color) => {
+            if color == [140, 133, 122] {
+                spawned.insert(crate::retro::noir::Paved);
+            }
             spawned.insert((
                 Name::from("Floor"),
                 crate::retro::noir::Ground,
@@ -410,7 +413,10 @@ fn spawn_surface(parent: &mut ChildSpawnerCommands, surface: &Surface) -> Entity
                 NotShadowCaster,
             ));
         }
-        SurfaceKind::Road => {
+        SurfaceKind::Road(layer) => {
+            if matches!(layer, RoadLayer::Asphalt | RoadLayer::Pavement) {
+                spawned.insert(crate::retro::noir::Paved);
+            }
             spawned.insert((
                 Name::from("Road"),
                 crate::retro::noir::Ground,

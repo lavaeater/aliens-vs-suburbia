@@ -78,6 +78,7 @@ pub(crate) enum Panel {
 pub struct Pane {
     pub center: bevy::prelude::Vec3,
     pub outward: bevy::prelude::Vec3,
+    pub size: bevy::prelude::Vec2,
     pub cell: u8,
     pub row: u32,
 }
@@ -167,6 +168,14 @@ impl WallMesh {
                 panes.push(Pane {
                     center: a + 0.5 * u + v * ((row as f32 + mid) / rows as f32),
                     outward: n,
+                    size: if slot == Panel::Glass {
+                        bevy::prelude::Vec2::new(u.length(), v.length())
+                    } else {
+                        bevy::prelude::Vec2::new(
+                            u.length() * 34. / 64.,
+                            v.length() * 30. / (64. * rows as f32),
+                        )
+                    },
                     cell,
                     row,
                 });

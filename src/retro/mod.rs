@@ -136,6 +136,7 @@ struct RetroParams {
     ink_threshold: f32,
     _pad2: f32,
     _pad3: f32,
+    rain: Vec4,
     palette_lab: [Vec4; MAX_COLORS],
     palette_linear: [Vec4; MAX_COLORS],
 }
@@ -157,6 +158,7 @@ impl Default for RetroParams {
             ink_threshold: 0.1,
             _pad2: 0.0,
             _pad3: 0.0,
+            rain: Vec4::ZERO,
             palette_lab: [Vec4::ZERO; MAX_COLORS],
             palette_linear: [Vec4::ZERO; MAX_COLORS],
         }
@@ -440,6 +442,7 @@ type RetroGameCamera = (With<GameCamera>, With<RetroCamera>);
 /// the shader this frame's palette and pattern offset.
 #[allow(clippy::too_many_arguments)]
 fn snap_retro_camera(
+    time: Res<Time>,
     (mode, quality): (Res<LookMode>, Res<Quality>),
     retro: Res<RetroLook>,
     psx: Res<PsxLook>,
@@ -494,6 +497,7 @@ fn snap_retro_camera(
     };
     let params = &mut material.params;
     params.image_size = image;
+    params.rain = noir.rain(time.elapsed_secs(), *quality);
     // Image rows run down, the camera's texel index up.
     params.pattern_offset = Vec2::new(
         snapped.texel.x.rem_euclid(8) as f32,

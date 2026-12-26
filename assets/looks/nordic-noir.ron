@@ -5,6 +5,11 @@
     lamp: (255, 182, 106), lamp_strength: 1.2,
     fog_density: 0.024, fog_height: 3.5, fog_steps: 28, shafts: true,
     bloom: 0.10, exposure: 0.16, saturation: 0.88, contrast: 1.05,
+    weather: (
+        rain: true, intensity: 0.62, speed: 1.0, wind: 0.18,
+        puddles: true, coverage: 0.52, scale: 1.0, ripples: 0.65,
+        reflections: true, strength: 0.78, budget: 16, low_budget: 5,
+    ),
     spill: (enabled: true, lumens: 4500.0, range: 2.2, budget: 12, low_budget: 3),
     buildings: (
         walls: true, roofs: true, windows: 0.44, glow: 3.2,

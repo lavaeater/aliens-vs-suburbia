@@ -23,7 +23,7 @@ use crate::map::map_lights::LampStyle;
 
 /// How long the flash stays up, in seconds (the last half second fades).
 const FLASH_SECS: f32 = 2.5;
-const ROW_HEIGHT: f32 = 22.0;
+const ROW_HEIGHT: f32 = 18.0;
 const FONT: f32 = 14.0;
 
 #[derive(Component, Default)]
@@ -81,7 +81,7 @@ fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
         .top(px(8.0))
         .left(px(8.0))
         .flex_column()
-        .row_gap_px(2.0)
+        .row_gap_px(1.0)
         .padding_all_px(10.0)
         .min_width_px(360.0)
         .bg_color(Color::srgba(0.09, 0.06, 0.14, 0.92))

@@ -1,6 +1,7 @@
 //! Runtime overrides. Keep the saved F12 settings and the original assets intact.
 pub(super) mod buildings;
 pub(crate) mod spill;
+mod weather;
 use super::{
     LookMode,
     look::RetroLook,
@@ -25,6 +26,7 @@ use bevy::{
 pub use buildings::Building;
 use serde::Deserialize;
 use std::collections::HashMap;
+pub use weather::Paved;
 
 #[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -33,6 +35,8 @@ pub struct Profile {
     buildings: buildings::Settings,
     #[serde(default)]
     spill: spill::Settings,
+    #[serde(default)]
+    weather: weather::Settings,
     textures: bool,
     repeat: f32,
     normals: bool,
@@ -60,6 +64,7 @@ pub struct Profile {
 fn parse(s: &str) -> Result<Profile, String> {
     let p: Profile = ron::from_str(s).map_err(|e| e.to_string())?;
     p.spill.validate()?;
+    p.weather.validate()?;
     for (value, min, max) in [
         (p.buildings.windows, 0., 1.),
         (p.buildings.glow, 0., 20.),
@@ -107,7 +112,8 @@ impl Active {
     }
 }
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Active>()
+    app.add_plugins(weather::plugin)
+        .init_resource::<Active>()
         .add_systems(PreUpdate, reload)
         .add_systems(Update, compare)
         .add_systems(PostUpdate, spill::sync.before(TransformSystems::Propagate))
@@ -439,10 +445,13 @@ pub enum Knob {
     Roofs,
     Windows,
     Spill,
+    Rain,
+    Puddles,
+    Reflections,
     Occlusion,
 }
 impl Knob {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 16] = [
         Self::Textures,
         Self::Normals,
         Self::Wetness,
@@ -455,6 +464,9 @@ impl Knob {
         Self::Roofs,
         Self::Windows,
         Self::Spill,
+        Self::Rain,
+        Self::Puddles,
+        Self::Reflections,
         Self::Occlusion,
     ];
     pub fn name(self) -> &'static str {
@@ -471,6 +483,9 @@ impl Knob {
             Self::Roofs => "Roofs",
             Self::Windows => "Windows",
             Self::Spill => "Spill",
+            Self::Rain => "Rain",
+            Self::Puddles => "Puddles",
+            Self::Reflections => "Reflections",
             Self::Occlusion => "SSAO",
         }
     }
@@ -479,6 +494,9 @@ impl Knob {
         match self {
             Self::Walls => p.buildings.walls = !p.buildings.walls,
             Self::Roofs => p.buildings.roofs = !p.buildings.roofs,
+            Self::Rain => p.weather.rain = !p.weather.rain,
+            Self::Puddles => p.weather.puddles = !p.weather.puddles,
+            Self::Reflections => p.weather.reflections = !p.weather.reflections,
             Self::Spill => p.spill.enabled = !p.spill.enabled,
             Self::Windows => p.buildings.windows = nudge(p.buildings.windows, 0.1, d, 0., 1.),
             Self::Occlusion => p.buildings.ao = !p.buildings.ao,
@@ -496,6 +514,9 @@ impl Knob {
         match self {
             Self::Walls => p.buildings.walls.to_string(),
             Self::Roofs => p.buildings.roofs.to_string(),
+            Self::Rain => p.weather.rain.to_string(),
+            Self::Puddles => p.weather.puddles.to_string(),
+            Self::Reflections => p.weather.reflections.to_string(),
             Self::Spill => p.spill.enabled.to_string(),
             Self::Windows => format!("{:.0}%", 100. * p.buildings.windows),
             Self::Occlusion => p.buildings.ao.to_string(),
