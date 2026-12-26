@@ -47,8 +47,8 @@ const BACK_YARD: f32 = 1.3;
 
 type Color = [f32; 4];
 const TRIM: Color = [0.92, 0.92, 0.89, 1.0];
-const GLASS: Color = [0.1, 0.12, 0.16, 1.0];
-const ROOF: Color = [0.16, 0.16, 0.17, 1.0];
+pub(super) const GLASS: Color = [0.1, 0.12, 0.16, 1.0];
+pub(super) const ROOF: Color = [0.16, 0.16, 0.17, 1.0];
 /// The seams between the asphalt sheets, and how far apart they are.
 const ROOF_SEAM: Color = [0.24, 0.24, 0.25, 1.0];
 const SEAM_SPACING: f32 = 0.3;

@@ -314,7 +314,8 @@ pub fn plan_walls(
             let style = kind.style_at(storeys);
             // A side is hidden by a neighbour reaching at least as high, of any kind.
             let hides = |from, to| top_at(from).zip(top_at(to)).is_some_and(|(a, b)| b >= a);
-            let built = build_walls(&cells, hides, tile, base, &style);
+            let mut built = build_walls(&cells, hides, tile, base, &style);
+            built.storeys = storeys;
             (!built.is_empty()).then_some((chunk, kind, built))
         })
         .collect()

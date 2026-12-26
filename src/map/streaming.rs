@@ -153,6 +153,7 @@ fn forget_taken_bags(bags: &mut Vec<PlannedBag>, chunk: Chunk, left: &HashSet<St
 
 /// One built mesh of a chunk.
 struct Surface {
+    windows: Option<super::wall_mesh::WindowSites>,
     kind: SurfaceKind,
     mesh: Handle<Mesh>,
     material: Handle<StandardMaterial>,
@@ -337,6 +338,7 @@ fn plan_surfaces(
             .clone();
         planned.entry(chunk).or_default().surfaces.push(Surface {
             kind: SurfaceKind::Floor,
+            windows: None,
             mesh: meshes.add(floor.into_mesh()),
             material,
         });
@@ -351,6 +353,7 @@ fn plan_surfaces(
             .clone();
         planned.entry(chunk).or_default().surfaces.push(Surface {
             kind: SurfaceKind::Road,
+            windows: None,
             mesh: meshes.add(road.into_mesh()),
             material,
         });
@@ -365,9 +368,11 @@ fn plan_surfaces(
     if !houses.is_empty() {
         let material = materials.add(WallKind::Solid.material());
         for (chunk, mesh) in houses {
+            let (mesh, windows) = mesh.into_mesh();
             planned.entry(chunk).or_default().surfaces.push(Surface {
                 kind: SurfaceKind::Houses,
-                mesh: meshes.add(mesh.into_mesh()),
+                mesh: meshes.add(mesh),
+                windows: Some(windows),
                 material: material.clone(),
             });
         }
@@ -375,13 +380,15 @@ fn plan_surfaces(
 
     let mut wall_looks: HashMap<WallKind, Handle<StandardMaterial>> = HashMap::new();
     for (chunk, kind, wall) in plan_walls(&load.map, tiles, tile, floor_y, ground) {
+        let (mesh, windows) = wall.into_mesh();
         let material = wall_looks
             .entry(kind)
             .or_insert_with(|| materials.add(kind.material()))
             .clone();
         planned.entry(chunk).or_default().surfaces.push(Surface {
             kind: SurfaceKind::Wall(kind),
-            mesh: meshes.add(wall.into_mesh()),
+            mesh: meshes.add(mesh),
+            windows: Some(windows),
             material,
         });
     }
@@ -411,13 +418,21 @@ fn spawn_surface(parent: &mut ChildSpawnerCommands, surface: &Surface) -> Entity
             ));
         }
         SurfaceKind::Wall(WallKind::Solid) => {
-            spawned.insert((Name::from(WallKind::Solid.label()), OccludesOutlines));
+            spawned.insert((
+                Name::from(WallKind::Solid.label()),
+                crate::retro::noir::Building,
+                OccludesOutlines,
+            ));
         }
         SurfaceKind::Wall(kind) => {
             spawned.insert((Name::from(kind.label()), NotShadowCaster));
         }
         SurfaceKind::Houses => {
-            spawned.insert((Name::from("Houses"), OccludesOutlines));
+            spawned.insert((
+                Name::from("Houses"),
+                crate::retro::noir::Building,
+                OccludesOutlines,
+            ));
         }
     }
     spawned.id()
@@ -601,6 +616,11 @@ pub fn stream_map_chunks(
                 for surface in &plan.surfaces {
                     let id = spawn_surface(parent, surface);
                     parent.commands().entity(id).insert(ChunkScenery);
+                    if let Some(sites) = &surface.windows
+                        && !sites.0.is_empty()
+                    {
+                        parent.commands().entity(id).insert(sites.clone());
+                    }
                 }
                 for decoration in &plan.decorations {
                     let mut scene = parent.spawn((

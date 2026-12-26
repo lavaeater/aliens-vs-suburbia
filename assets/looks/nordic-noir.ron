@@ -5,5 +5,11 @@
     lamp: (255, 182, 106), lamp_strength: 1.2,
     fog_density: 0.024, fog_height: 3.5, fog_steps: 28, shafts: true,
     bloom: 0.10, exposure: 0.16, saturation: 0.88, contrast: 1.05,
+    spill: (enabled: true, lumens: 4500.0, range: 2.2, budget: 12, low_budget: 3),
+    buildings: (
+        walls: true, roofs: true, windows: 0.44, glow: 3.2,
+        tint: (255, 184, 107), roof_roughness: 0.54, wall_roughness: 0.91,
+        ao: true, radius: 0.38, thickness: 0.16,
+    ),
     outline: 0.0, pixels: 1,
 )

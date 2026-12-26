@@ -55,7 +55,27 @@ impl Plugin for PerfPlugin {
             FixedPostUpdate,
             (start_step.before(PhysicsStep), end_step.after(PhysicsStep)),
         )
-        .add_systems(Update, (present_uncapped, skip_crawls));
+        .add_systems(Update, (present_uncapped, skip_crawls, frame_summary));
+    }
+}
+
+/// A short, filter-independent summary for comparing runs with --perf.
+fn frame_summary(
+    time: Res<Time<Real>>,
+    lights: Query<(), With<crate::retro::noir::spill::Spill>>,
+    mut frames: Local<u32>,
+    mut start: Local<f64>,
+) {
+    *frames += 1;
+    let elapsed = time.elapsed_secs_f64() - *start;
+    if elapsed >= LOG_EVERY.as_secs_f64() {
+        eprintln!(
+            "perf: {:.2} ms/frame, {} window lights",
+            1000. * elapsed / f64::from(*frames),
+            lights.iter().count()
+        );
+        *start = time.elapsed_secs_f64();
+        *frames = 0;
     }
 }
 

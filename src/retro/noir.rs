@@ -1,4 +1,6 @@
 //! Runtime overrides. Keep the saved F12 settings and the original assets intact.
+pub(super) mod buildings;
+pub(crate) mod spill;
 use super::{
     LookMode,
     look::RetroLook,
@@ -20,12 +22,17 @@ use bevy::{
     post_process::bloom::Bloom,
     prelude::*,
 };
+pub use buildings::Building;
 use serde::Deserialize;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
+    #[serde(default)]
+    buildings: buildings::Settings,
+    #[serde(default)]
+    spill: spill::Settings,
     textures: bool,
     repeat: f32,
     normals: bool,
@@ -52,7 +59,14 @@ pub struct Profile {
 
 fn parse(s: &str) -> Result<Profile, String> {
     let p: Profile = ron::from_str(s).map_err(|e| e.to_string())?;
+    p.spill.validate()?;
     for (value, min, max) in [
+        (p.buildings.windows, 0., 1.),
+        (p.buildings.glow, 0., 20.),
+        (p.buildings.wall_roughness, 0.05, 1.),
+        (p.buildings.roof_roughness, 0.05, 1.),
+        (p.buildings.radius, 0.01, 3.),
+        (p.buildings.thickness, 0.01, 2.),
         (p.repeat, 0.1, 100.),
         (p.wetness, 0., 1.),
         (p.moon_strength, 0., 10.),
@@ -96,9 +110,11 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Active>()
         .add_systems(PreUpdate, reload)
         .add_systems(Update, compare)
+        .add_systems(PostUpdate, spill::sync.before(TransformSystems::Propagate))
         .add_systems(
             PostUpdate,
-            (terrain, atmosphere).before(TransformSystems::Propagate),
+            (terrain, atmosphere, buildings::apply, buildings::occlusion)
+                .before(TransformSystems::Propagate),
         );
 }
 fn compare(
@@ -419,9 +435,14 @@ pub enum Knob {
     Shafts,
     Bloom,
     Pixels,
+    Walls,
+    Roofs,
+    Windows,
+    Spill,
+    Occlusion,
 }
 impl Knob {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 13] = [
         Self::Textures,
         Self::Normals,
         Self::Wetness,
@@ -430,6 +451,11 @@ impl Knob {
         Self::Shafts,
         Self::Bloom,
         Self::Pixels,
+        Self::Walls,
+        Self::Roofs,
+        Self::Windows,
+        Self::Spill,
+        Self::Occlusion,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -441,11 +467,21 @@ impl Knob {
             Self::Shafts => "Lamp shafts",
             Self::Bloom => "Bloom",
             Self::Pixels => "Pixels",
+            Self::Walls => "Brickwork",
+            Self::Roofs => "Roofs",
+            Self::Windows => "Windows",
+            Self::Spill => "Spill",
+            Self::Occlusion => "SSAO",
         }
     }
     pub fn step(self, p: &mut Profile, d: i32) {
         use super::mode::nudge;
         match self {
+            Self::Walls => p.buildings.walls = !p.buildings.walls,
+            Self::Roofs => p.buildings.roofs = !p.buildings.roofs,
+            Self::Spill => p.spill.enabled = !p.spill.enabled,
+            Self::Windows => p.buildings.windows = nudge(p.buildings.windows, 0.1, d, 0., 1.),
+            Self::Occlusion => p.buildings.ao = !p.buildings.ao,
             Self::Textures => p.textures = !p.textures,
             Self::Normals => p.normals = !p.normals,
             Self::Shadows => p.shadows = !p.shadows,
@@ -458,6 +494,11 @@ impl Knob {
     }
     pub fn value(self, p: &Profile) -> String {
         match self {
+            Self::Walls => p.buildings.walls.to_string(),
+            Self::Roofs => p.buildings.roofs.to_string(),
+            Self::Spill => p.spill.enabled.to_string(),
+            Self::Windows => format!("{:.0}%", 100. * p.buildings.windows),
+            Self::Occlusion => p.buildings.ao.to_string(),
             Self::Textures => p.textures.to_string(),
             Self::Normals => p.normals.to_string(),
             Self::Shadows => p.shadows.to_string(),
@@ -513,7 +554,10 @@ mod tests {
             .init_resource::<Quality>()
             .init_resource::<FogLevel>()
             .insert_resource(Active(Some(parse(N).unwrap())))
-            .add_systems(Update, (terrain, atmosphere));
+            .add_systems(
+                Update,
+                (terrain, atmosphere, buildings::apply, buildings::occlusion),
+            );
         let handle = app
             .world_mut()
             .resource_mut::<Assets<StandardMaterial>>()

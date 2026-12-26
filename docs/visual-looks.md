@@ -71,3 +71,63 @@ existing configuration. Switching away removes the Noir overrides.
 - Pixels range from 1 to 8. Nordic starts at 1 and Pixel at 3. Pixel
   uses the existing camera snapping and a full-colour canvas with no
   palette reduction, dithering or ink.
+
+## Building materials and ambient occlusion
+
+In Nordic Noir or Pixel Noir, press Pause near a row of houses. Open F12
+and try **Brickwork**, **Roofs**, **Windows**, **Spill** and **SSAO** separately.
+Ctrl+Insert saves these settings with the rest of the profile. Switching
+to another family of looks restores the original building materials.
+Older Noir profiles without a `buildings` section use the defaults below.
+
+```ron
+buildings: (
+    walls: true, roofs: true, windows: 0.44, glow: 3.2,
+    tint: (255, 184, 107), roof_roughness: 0.54, wall_roughness: 0.91,
+    ao: true, radius: 0.38, thickness: 0.16,
+),
+```
+
+- `windows` controls the fraction of occupied rooms from 0 to 1. The
+  same panes light up on each visit. The terraced houses use their
+  modelled glass. Simpler imported buildings use one to three rows of
+  windows based on storeys. Ordinary perimeter walls get no windows.
+  The warm glow comes from an emission map and the existing bloom.
+  Nearby panes also light the ground when Spill is on. Adjust `glow` (0–20) and
+  `tint` (sRGB bytes) to change the light.
+- `walls` adds brickwork and `roofs` adds weathered sheet seams. Both
+  roughness settings accept 0.05–1. Lower values give tighter highlights.
+  The profile's Normals toggle also controls the surface relief.
+- `ao` enables medium-quality screen-space ambient occlusion on High.
+  Tune `radius` (0.01–3) for the reach of contact shadows and `thickness`
+  (0.01–2) for the assumed depth of objects. Start small to avoid halos.
+  SSAO switches off MSAA while active. Turning SSAO off returns to the
+  quality preset's anti-aliasing. Low graphics skips SSAO.
+- These effects cover the town's streamed wall and house meshes. The
+  regional flight scenery still uses its baked materials.
+
+## Window spill
+
+Use **F12 → Spill** to compare the same lit windows with and without light
+on the street. Both profiles accept this top-level setting. Older profiles
+get these defaults automatically.
+
+```ron
+spill: (enabled: true, lumens: 4500.0, range: 2.2, budget: 12, low_budget: 3),
+```
+
+- The game places spotlights at occupied panes and aims them down and out.
+  They share the windows' tint. Lumens (0–50000) sets the intensity at
+  the default glow of 3.2. Changing glow scales the spill proportionally.
+  Range (0.1–6) is in world units. Short ranges limit light leaking
+  through obstacles because these lights cast no shadows.
+- High and Low have separate caps (0–48). Zero disables spill for that
+  quality level. Nearby lit windows compete for the available lights.
+  More distant panes retain their emissive appearance. Window lights use
+  neither volumetric beams nor streetlamp shadow slots.
+- Only streamed gameplay buildings receive these lights. The selection
+  refreshes when the camera focus moves 0.2 units, chunks change or a
+  setting changes. Unloading the building removes its lights.
+- To measure a change, use `--perf` with a fixed seed and camera position.
+  After warm-up, compare the five-second frame-time summaries and light
+  counts with Spill on and off.

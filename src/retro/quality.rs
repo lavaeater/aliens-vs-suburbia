@@ -60,7 +60,12 @@ impl Quality {
 
     /// The canvas `mode` is drawn through: its own, or on Low a plain half-resolution one
     /// for a look without any.
-    pub fn canvas_look(self, mode: LookMode, retro: &RetroLook, psx: &PsxLook) -> Option<RetroLook> {
+    pub fn canvas_look(
+        self,
+        mode: LookMode,
+        retro: &RetroLook,
+        psx: &PsxLook,
+    ) -> Option<RetroLook> {
         let own = mode.canvas_look(retro, psx);
         if self == Self::High {
             return own;
@@ -79,12 +84,18 @@ impl Quality {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Quality>().add_systems(Update, set_msaa);
+    app.init_resource::<Quality>().add_systems(
+        PostUpdate,
+        set_msaa.after(super::noir::buildings::occlusion),
+    );
 }
 
-fn set_msaa(quality: Res<Quality>, mut cameras: Query<&mut Msaa, With<GameCamera>>) {
-    for mut msaa in &mut cameras {
-        msaa.set_if_neq(quality.msaa());
+fn set_msaa(
+    quality: Res<Quality>,
+    mut cameras: Query<(&mut Msaa, Has<bevy::pbr::ScreenSpaceAmbientOcclusion>), With<GameCamera>>,
+) {
+    for (mut msaa, ao) in &mut cameras {
+        msaa.set_if_neq(if ao { Msaa::Off } else { quality.msaa() });
     }
 }
 

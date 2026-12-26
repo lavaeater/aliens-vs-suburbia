@@ -56,10 +56,65 @@ impl WallBase {
 /// Mesh data ready for `Mesh::insert_attribute`.
 #[derive(Default, Debug)]
 pub struct WallMesh {
+    pub storeys: u8,
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub colors: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
+}
+
+/// The 8 by 8 material atlas shared with the Noir renderer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Panel {
+    Glass,
+    Facade(u8),
+    Roof,
+    Brick,
+    Plain,
+}
+/// Window centres in chunk mesh coordinates. The atlas and physical light
+/// share the same cell and row, including multi-storey façades.
+#[derive(Clone, Copy, Debug)]
+pub struct Pane {
+    pub center: bevy::prelude::Vec3,
+    pub outward: bevy::prelude::Vec3,
+    pub cell: u8,
+    pub row: u32,
+}
+
+#[derive(bevy::prelude::Component, Clone, Default)]
+pub struct WindowSites(pub std::sync::Arc<[Pane]>);
+
+impl Panel {
+    pub fn from_cell(cell: u8) -> Self {
+        match cell {
+            0..=15 => Self::Glass,
+            16..=31 => Self::Facade(1),
+            32..=39 => Self::Facade(2),
+            40..=47 => Self::Facade(3),
+            48..=55 => Self::Roof,
+            56..=62 => Self::Brick,
+            _ => Self::Plain,
+        }
+    }
+    fn cell(self, k: u8) -> u8 {
+        match self {
+            Self::Glass => k,
+            Self::Facade(1) => 16 + k,
+            Self::Facade(2) => 32 + k % 8,
+            Self::Facade(_) => 40 + k % 8,
+            Self::Roof => 48 + k % 8,
+            Self::Brick => 56 + k % 7,
+            Self::Plain => 63,
+        }
+    }
+    fn uv(cell: u8) -> [[f32; 2]; 4] {
+        let x = f32::from(cell % 8);
+        let y = f32::from(cell / 8);
+        // Keep bilinear sampling within the panel, including at the frame edges.
+        let p = |u, v| [(x + u) / 8., (y + v) / 8.];
+        [p(0.01, 0.01), p(0.99, 0.01), p(0.99, 0.99), p(0.01, 0.99)]
+    }
 }
 
 impl WallMesh {
@@ -67,16 +122,68 @@ impl WallMesh {
         self.indices.is_empty()
     }
 
-    pub fn into_mesh(self) -> Mesh {
+    pub fn into_mesh(self) -> (Mesh, WindowSites) {
+        let mut panes = Vec::new();
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
         );
+        // Both radhus and the tile builder emit four independent vertices per face.
+        // Leave the original vertex colours intact for the other looks.
+        let mut uv = Vec::with_capacity(self.positions.len());
+        let mut tangents = Vec::with_capacity(self.positions.len());
+        for (i, corners) in self.positions.chunks_exact(4).enumerate() {
+            use bevy::prelude::Vec3;
+            let a = Vec3::from_array(corners[0]);
+            let u = Vec3::from_array(corners[1]) - a;
+            let v = Vec3::from_array(corners[3]) - a;
+            let n = Vec3::from_array(self.normals[i * 4]);
+            let col = self.colors[i * 4];
+            let slot = if col == super::radhus::GLASS {
+                Panel::Glass
+            } else if n.y > 0.85 && (self.storeys > 0 || col == super::radhus::ROOF) {
+                Panel::Roof
+            } else if self.storeys > 0 && v.y > 0.4 {
+                Panel::Facade(self.storeys)
+            } else if n.y.abs() < 0.1 && u.length() > 0.45 && v.y > 0.25 {
+                Panel::Brick
+            } else {
+                Panel::Plain
+            };
+            let k = tile_noise(
+                (a.x * 100. + a.y * 19.).round() as i32,
+                (a.z * 100. - a.y * 31.).round() as i32,
+            );
+            let variant = ((k + 1.) * 7.999) as u8;
+            let cell = slot.cell(variant);
+            uv.extend(Panel::uv(cell));
+            let (rows, mid) = match Panel::from_cell(cell) {
+                Panel::Glass => (1, 0.5),
+                // Centre of the 19..49 opening in the 64-texel facade row.
+                Panel::Facade(rows) => (u32::from(rows), 34. / 64.),
+                _ => (0, 0.),
+            };
+            for row in 0..rows {
+                panes.push(Pane {
+                    center: a + 0.5 * u + v * ((row as f32 + mid) / rows as f32),
+                    outward: n,
+                    cell,
+                    row,
+                });
+            }
+            let tangent = u
+                .normalize_or(Vec3::X)
+                .extend(n.cross(u).dot(v).signum())
+                .to_array();
+            tangents.extend([tangent; 4]);
+        }
+        mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
         mesh.insert_indices(Indices::U32(self.indices));
-        mesh
+        (mesh, WindowSites(panes.into()))
     }
 
     /// A quad whose corners `c` run counter-clockwise seen from the side `normal` points
