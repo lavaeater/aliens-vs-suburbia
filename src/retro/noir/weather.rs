@@ -129,7 +129,11 @@ impl Material for Water {
 }
 pub(super) fn plugin(app: &mut App) {
     app.add_plugins(MaterialPlugin::<Water>::default())
-        .add_systems(PostUpdate, sync.before(TransformSystems::Propagate));
+        .add_systems(
+            PostUpdate,
+            sync.after(super::atmosphere)
+                .before(TransformSystems::Propagate),
+        );
 }
 fn tint([r, g, b]: [u8; 3]) -> Vec4 {
     let l = LinearRgba::from(Color::srgb_u8(r, g, b));

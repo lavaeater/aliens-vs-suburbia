@@ -357,17 +357,19 @@ pub fn spawn_light(
                 MeshMaterial3d(fx.metal.clone()),
                 Transform::from_translation(at + Vec3::Y * STREET_LAMP_HEIGHT * 0.5),
             ));
+            let bulb = glow(materials, warm, 8.);
             commands.spawn((
                 Name::from("Street Lamp Bulb"),
                 MapLight,
                 Mesh3d(fx.bulb.clone()),
-                MeshMaterial3d(glow(materials, warm, 8.0)),
+                MeshMaterial3d(bulb.clone()),
                 NotShadowCaster,
                 Transform::from_translation(top),
             ));
             commands.spawn((
                 Name::from("Street Lamp Light"),
                 crate::retro::noir::Street,
+                crate::retro::noir::Bulb(bulb, warm),
                 MapLight,
                 SpotLight {
                     color: warm,

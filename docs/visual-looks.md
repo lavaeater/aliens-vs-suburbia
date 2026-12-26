@@ -163,3 +163,43 @@ weather: (
 - Budgets (0–24) limit the combined source count. Low graphics uses fewer
   sources, sparser rain and one ripple layer. The water material shares
   existing mesh handles and needs no additional lights or reflection camera.
+
+## Infection around Fjärilstigen 74
+
+In either Noir look, **F12 → Infection** switches the whole effect on or
+off. **Flicker**, **Alien fog** and **Alien glow** work separately.
+Ctrl+Insert saves local changes. Turning off infection leaves the mission
+and the existing weather, danger grading and lamp settings intact.
+
+The closest living player sets the buildup. It starts at the configured
+distance from the edge of the composed address zone. Backing away eases
+it until the story sets `Outbreak`. That fact keeps the infection active
+after the waypoint clears. The effect skips the intro and other maps
+without the address. Restarting takes its state from the new match.
+
+Both profiles accept this top-level block. Older files use these defaults.
+
+```ron
+infection: (
+    enabled: true, approach: 24.0, spread: 23.0,
+    flicker: true, dimming: 0.79, rate: 0.53,
+    fog: true, density: 2.4,
+    glow: true, tint: (66, 255, 175), lumens: 54000.0, pulse: 0.32,
+),
+```
+
+- Approach and maximum spread are in tiles (1–100). The glow and lamp
+  disturbances expand from the address, with a soft boundary.
+- Dimming (0–1) controls the maximum fraction lost by a lamp. Rate
+  (0.05–1) is the approximate number of dimming cycles per second.
+  Lamps run out of phase. Disable Flicker for steady lighting.
+- Density (1–5) scales the existing fog. Low graphics uses distance haze.
+  High also thickens the volumetric layer. Ctrl+O still controls scene fog.
+- Tint is an sRGB byte triple. Lumens (0–80000) controls the local glow.
+  Pulse (0–1 cycles per second) sets the outward pulse speed. Zero keeps
+  the light steady. No infection lights cast shadows.
+
+The glow uses up to four nearby lights on High and one at the camera
+focus on Low. With both Alien fog and Alien glow on, the haze also picks
+up the configured tint as density increases. The streetlamp bulbs, light
+pools and wet-road reflections dim together.

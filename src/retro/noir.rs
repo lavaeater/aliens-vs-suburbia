@@ -1,5 +1,6 @@
 //! Runtime overrides. Keep the saved F12 settings and the original assets intact.
 pub(super) mod buildings;
+pub(crate) mod infection;
 pub(crate) mod spill;
 mod weather;
 use super::{
@@ -37,6 +38,8 @@ pub struct Profile {
     spill: spill::Settings,
     #[serde(default)]
     weather: weather::Settings,
+    #[serde(default)]
+    infection: infection::Settings,
     textures: bool,
     repeat: f32,
     normals: bool,
@@ -65,6 +68,7 @@ fn parse(s: &str) -> Result<Profile, String> {
     let p: Profile = ron::from_str(s).map_err(|e| e.to_string())?;
     p.spill.validate()?;
     p.weather.validate()?;
+    p.infection.validate()?;
     for (value, min, max) in [
         (p.buildings.windows, 0., 1.),
         (p.buildings.glow, 0., 20.),
@@ -112,7 +116,7 @@ impl Active {
     }
 }
 pub fn plugin(app: &mut App) {
-    app.add_plugins(weather::plugin)
+    app.add_plugins((weather::plugin, infection::plugin))
         .init_resource::<Active>()
         .add_systems(PreUpdate, reload)
         .add_systems(Update, compare)
@@ -207,6 +211,8 @@ fn reload(
 #[derive(Component)]
 pub struct Street;
 #[derive(Component)]
+pub(crate) struct Bulb(pub Handle<StandardMaterial>, pub Color);
+#[derive(Component)]
 struct OriginalLamp(Color, f32);
 #[derive(Component)]
 struct Mist;
@@ -220,8 +226,19 @@ fn atmosphere(
     fog: Res<FogLevel>,
     focus: Option<Res<CameraFocus>>,
     cameras: Query<(Entity, Has<Hdr>, Option<&Bloom>, Option<&OriginalCamera>), With<GameCamera>>,
-    mut lamps: Query<(Entity, &mut SpotLight, Option<&OriginalLamp>), With<Street>>,
-    mut volumes: Query<(Entity, &mut Transform), With<Mist>>,
+    field: Option<Res<infection::Field>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut lamps: Query<
+        (
+            Entity,
+            &mut SpotLight,
+            Option<&OriginalLamp>,
+            Option<&Transform>,
+            Option<&Bulb>,
+        ),
+        With<Street>,
+    >,
+    mut volumes: Query<(Entity, &mut Transform, &mut FogVolume), (With<Mist>, Without<Street>)>,
 ) {
     let n = active.0.as_ref();
     let high = *quality == Quality::High;
@@ -263,7 +280,25 @@ fn atmosphere(
             }
         }
     }
-    for (e, mut light, old) in &mut lamps {
+    let field = field.as_deref().copied().unwrap_or_default();
+    for (e, mut light, old, transform, bulb) in &mut lamps {
+        let factor = transform.map_or(1., |t| field.lamp(t.translation.xz()));
+        if let Some(b) = bulb
+            && let Some(base) = materials.get(&b.0)
+        {
+            let emission = LinearRgba::from(b.1) * (8. * factor);
+            if base.emissive != emission
+                && let Some(mut m) = materials.get_mut(&b.0)
+            {
+                m.emissive = emission;
+            }
+        }
+        if let (Some(p), Some(o)) = (n, old) {
+            let intensity = o.1 * p.lamp_strength * factor;
+            if light.intensity != intensity {
+                light.intensity = intensity;
+            }
+        }
         if !refresh && old.is_some() == n.is_some() {
             continue;
         }
@@ -274,7 +309,7 @@ fn atmosphere(
             }
             let [r, g, b] = p.lamp;
             light.color = Color::srgb_u8(r, g, b);
-            light.intensity = old.map_or(light.intensity, |o| o.1) * p.lamp_strength;
+            light.intensity = old.map_or(light.intensity, |o| o.1) * p.lamp_strength * factor;
             if mist.is_some() && p.shafts {
                 c.insert(VolumetricLight);
             } else {
@@ -287,11 +322,14 @@ fn atmosphere(
         }
     }
     let center = focus.map_or(Vec3::ZERO, |f| f.center);
-    for (e, mut t) in &mut volumes {
+    for (e, mut t, mut volume) in &mut volumes {
         if refresh || mist.is_none() {
             commands.entity(e).despawn();
         } else {
             t.translation = center;
+            if let Some(p) = mist {
+                volume.density_factor = p.fog_density * field.density();
+            }
         }
     }
     if let Some(p) = mist
@@ -300,7 +338,7 @@ fn atmosphere(
         commands.spawn((
             Mist,
             FogVolume {
-                density_factor: p.fog_density,
+                density_factor: p.fog_density * field.density(),
                 fog_color: Color::srgb_u8(178, 204, 238),
                 ..default()
             },
@@ -448,10 +486,14 @@ pub enum Knob {
     Rain,
     Puddles,
     Reflections,
+    Infection,
+    Flicker,
+    AlienGlow,
+    InfectedFog,
     Occlusion,
 }
 impl Knob {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 20] = [
         Self::Textures,
         Self::Normals,
         Self::Wetness,
@@ -467,6 +509,10 @@ impl Knob {
         Self::Rain,
         Self::Puddles,
         Self::Reflections,
+        Self::Infection,
+        Self::Flicker,
+        Self::AlienGlow,
+        Self::InfectedFog,
         Self::Occlusion,
     ];
     pub fn name(self) -> &'static str {
@@ -486,6 +532,10 @@ impl Knob {
             Self::Rain => "Rain",
             Self::Puddles => "Puddles",
             Self::Reflections => "Reflections",
+            Self::Infection => "Infection",
+            Self::Flicker => "Flicker",
+            Self::AlienGlow => "Alien glow",
+            Self::InfectedFog => "Alien fog",
             Self::Occlusion => "SSAO",
         }
     }
@@ -496,6 +546,10 @@ impl Knob {
             Self::Roofs => p.buildings.roofs = !p.buildings.roofs,
             Self::Rain => p.weather.rain = !p.weather.rain,
             Self::Puddles => p.weather.puddles = !p.weather.puddles,
+            Self::Infection => p.infection.enabled = !p.infection.enabled,
+            Self::Flicker => p.infection.flicker = !p.infection.flicker,
+            Self::AlienGlow => p.infection.glow = !p.infection.glow,
+            Self::InfectedFog => p.infection.fog = !p.infection.fog,
             Self::Reflections => p.weather.reflections = !p.weather.reflections,
             Self::Spill => p.spill.enabled = !p.spill.enabled,
             Self::Windows => p.buildings.windows = nudge(p.buildings.windows, 0.1, d, 0., 1.),
@@ -517,6 +571,10 @@ impl Knob {
             Self::Rain => p.weather.rain.to_string(),
             Self::Puddles => p.weather.puddles.to_string(),
             Self::Reflections => p.weather.reflections.to_string(),
+            Self::Infection => p.infection.enabled.to_string(),
+            Self::Flicker => p.infection.flicker.to_string(),
+            Self::AlienGlow => p.infection.glow.to_string(),
+            Self::InfectedFog => p.infection.fog.to_string(),
             Self::Spill => p.spill.enabled.to_string(),
             Self::Windows => format!("{:.0}%", 100. * p.buildings.windows),
             Self::Occlusion => p.buildings.ao.to_string(),
