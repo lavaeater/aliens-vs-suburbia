@@ -27,6 +27,8 @@ pub enum LookMode {
     Psx,
     /// Flat ink and watercolour (`WashLook`): two tones and paper texture, full resolution.
     Wash,
+    NordicNoir,
+    PixelNoir,
 }
 
 /// What the meshes are drawn with.
@@ -48,16 +50,20 @@ pub enum Canvas {
     Retro,
     /// The retro canvas as a plain low-res upscale (`PsxLook::pixel_size`), nothing else.
     Psx,
+    /// Resolve HDR before the separate non-HDR UI camera draws.
+    Noir,
 }
 
 impl LookMode {
-    pub const ALL: [LookMode; 6] = [
+    pub const ALL: [LookMode; 8] = [
         LookMode::Plain,
         LookMode::Retro,
         LookMode::Toon,
         LookMode::ToonRetro,
         LookMode::Psx,
         LookMode::Wash,
+        LookMode::NordicNoir,
+        LookMode::PixelNoir,
     ];
 
     pub fn name(self) -> &'static str {
@@ -68,6 +74,8 @@ impl LookMode {
             LookMode::ToonRetro => "Pixel Toon",
             LookMode::Psx => "PSX",
             LookMode::Wash => "Wash",
+            Self::NordicNoir => "Nordic Noir",
+            Self::PixelNoir => "Pixel Noir",
         }
     }
 
@@ -77,17 +85,17 @@ impl LookMode {
         if name == "toon-retro" {
             return Some(Self::ToonRetro);
         }
-        Self::ALL
-            .into_iter()
-            .find(|m| match m {
-                LookMode::ToonRetro => name == "pixel-toon",
-                _ => m.name().to_lowercase().replace(" + ", "-") == name,
-            })
+        Self::ALL.into_iter().find(|m| match m {
+            LookMode::ToonRetro => name == "pixel-toon",
+            _ => m.name().to_lowercase().replace(' ', "-") == name,
+        })
     }
 
     pub fn shading(self) -> Shading {
         match self {
-            LookMode::Plain | LookMode::Retro => Shading::Standard,
+            Self::NordicNoir | Self::PixelNoir | LookMode::Plain | LookMode::Retro => {
+                Shading::Standard
+            }
             LookMode::Toon | LookMode::ToonRetro => Shading::Toon,
             LookMode::Psx => Shading::Psx,
             LookMode::Wash => Shading::Wash,
@@ -99,6 +107,7 @@ impl LookMode {
             LookMode::Plain | LookMode::Toon | LookMode::Wash => Canvas::Off,
             LookMode::Retro | LookMode::ToonRetro => Canvas::Retro,
             LookMode::Psx => Canvas::Psx,
+            Self::NordicNoir | Self::PixelNoir => Canvas::Noir,
         }
     }
 
@@ -114,8 +123,14 @@ impl LookMode {
             Canvas::Off => None,
             Canvas::Retro => Some(retro.clone()),
             // Full colour, no dither, no grade, no ink: the PSX materials do the colour.
-            Canvas::Psx => Some(RetroLook {
-                pixel_size: psx.pixel_size,
+            Canvas::Psx | Canvas::Noir => Some(RetroLook {
+                pixel_size: if self == Self::NordicNoir {
+                    1
+                } else if self == Self::PixelNoir {
+                    3
+                } else {
+                    psx.pixel_size
+                },
                 palette: 0,
                 dither: 0.0,
                 ..RetroLook::default()
@@ -511,8 +526,8 @@ mod tests {
 
     #[test]
     fn modes_wrap_both_ways() {
-        assert_eq!(LookMode::Plain.step(-1), LookMode::Wash);
-        assert_eq!(LookMode::Wash.step(1), LookMode::Plain);
+        assert_eq!(LookMode::Plain.step(-1), LookMode::PixelNoir);
+        assert_eq!(LookMode::PixelNoir.step(1), LookMode::Plain);
         let mut m = LookMode::Retro;
         for _ in 0..LookMode::ALL.len() {
             m = m.step(1);
@@ -522,7 +537,16 @@ mod tests {
 
     #[test]
     fn modes_go_by_their_flag_names() {
-        let names = ["plain", "retro", "toon", "pixel-toon", "psx", "wash"];
+        let names = [
+            "plain",
+            "retro",
+            "toon",
+            "pixel-toon",
+            "psx",
+            "wash",
+            "nordic-noir",
+            "pixel-noir",
+        ];
         for (name, mode) in names.into_iter().zip(LookMode::ALL) {
             assert_eq!(LookMode::from_name(name), Some(mode));
         }

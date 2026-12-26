@@ -367,6 +367,7 @@ pub fn spawn_light(
             ));
             commands.spawn((
                 Name::from("Street Lamp Light"),
+                crate::retro::noir::Street,
                 MapLight,
                 SpotLight {
                     color: warm,

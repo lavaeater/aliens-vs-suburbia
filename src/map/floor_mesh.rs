@@ -96,9 +96,8 @@ impl FloorMesh {
             self.normals.push(normal.to_array());
             self.colors
                 .push(ground_shade(normal, height, ground.range()));
+            self.uvs.push([x, z]);
         }
-        self.uvs
-            .extend_from_slice(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
         self.indices
             .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
     }
@@ -148,10 +147,23 @@ impl FloorMesh {
             RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
         );
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        let tangents: Vec<_> = self
+            .normals
+            .iter()
+            .map(|&n| {
+                let n = Vec3::from_array(n);
+                (Vec3::X - n * n.x)
+                    .normalize_or(Vec3::X)
+                    .extend(-1.)
+                    .to_array()
+            })
+            .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
         mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
         mesh.insert_indices(Indices::U32(self.indices));
+        // Planar XZ projection. Project +X onto the tangent plane for slopes.
+        mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, tangents);
         mesh
     }
 }

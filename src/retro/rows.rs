@@ -6,11 +6,11 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 
 use super::Palettes;
+use super::crt::{self, CrtLook, CrtSetting};
 use super::look::{LightSetting, RetroLook, Setting};
 use super::mode::{
     Canvas, LookMode, OutlineLook, PsxLook, PsxSetting, Shading, ToonLook, ToonSetting,
 };
-use super::crt::{self, CrtLook, CrtSetting};
 use super::quality::Quality;
 use super::wash::{WashLook, WashSetting};
 use crate::camera::fog::FogLevel;
@@ -59,6 +59,7 @@ impl SceneSetting {
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Row {
+    Noir(super::noir::Knob),
     Mode,
     Retro(Setting),
     Toon(ToonSetting),
@@ -75,6 +76,7 @@ pub struct LookChanged(pub Row);
 
 #[derive(SystemParam)]
 pub struct LookParams<'w> {
+    pub noir: ResMut<'w, super::noir::Active>,
     pub mode: ResMut<'w, LookMode>,
     pub retro: ResMut<'w, RetroLook>,
     pub toon: ResMut<'w, ToonLook>,
@@ -95,6 +97,7 @@ pub struct LookParams<'w> {
 impl Row {
     pub fn name(self) -> &'static str {
         match self {
+            Row::Noir(s) => s.name(),
             Row::Mode => "Look",
             Row::Retro(s) => s.name(),
             Row::Toon(s) => s.name(),
@@ -109,6 +112,7 @@ impl Row {
     /// Whether the row applies to `mode` (the panel hides the others).
     pub fn shown_in(self, mode: LookMode) -> bool {
         match self {
+            Row::Noir(_) => matches!(mode, LookMode::NordicNoir | LookMode::PixelNoir),
             Row::Retro(_) => mode.canvas() == Canvas::Retro,
             Row::Toon(_) => mode.shading() == Shading::Toon,
             Row::Psx(_) => mode == LookMode::Psx,
@@ -120,6 +124,11 @@ impl Row {
 
     pub fn step(self, p: &mut LookParams, dir: i32) {
         match self {
+            Row::Noir(s) => {
+                if let Some(n) = &mut p.noir.0 {
+                    s.step(n, dir)
+                }
+            }
             Row::Mode => *p.mode = p.mode.step(dir),
             Row::Retro(s) => s.step(&mut p.retro, &p.palettes, dir),
             Row::Toon(s) => s.step(&mut p.toon, dir),
@@ -127,7 +136,13 @@ impl Row {
             Row::Wash(s) => s.step(&mut p.wash, dir),
             Row::Crt(s) => s.step(&mut p.crt, dir),
             Row::Light(s) => s.step(&mut p.preset, &mut p.sky, dir),
-            Row::Scene(SceneSetting::Outline) => p.outline.step(dir),
+            Row::Scene(SceneSetting::Outline) => {
+                if let Some(n) = &mut p.noir.0 {
+                    n.outline = super::mode::nudge(n.outline, 0.5, dir, 0., 10.);
+                } else {
+                    p.outline.step(dir)
+                }
+            }
             Row::Scene(SceneSetting::OutlineWalls) => {
                 p.outline.hidden_by_walls = !p.outline.hidden_by_walls;
             }
@@ -158,6 +173,11 @@ impl Row {
 
     pub fn value(self, p: &LookParams) -> String {
         match self {
+            Row::Noir(s) => p
+                .noir
+                .0
+                .as_ref()
+                .map_or_else(|| "unavailable".into(), |n| s.value(n)),
             Row::Mode => p.mode.name().to_string(),
             Row::Retro(s) => s.value(&p.retro, &p.palettes),
             Row::Toon(s) => s.value(&p.toon),
@@ -165,7 +185,11 @@ impl Row {
             Row::Wash(s) => s.value(&p.wash),
             Row::Crt(s) => s.value(&p.crt),
             Row::Light(s) => s.value(*p.preset, &p.sky),
-            Row::Scene(SceneSetting::Outline) => p.outline.value(),
+            Row::Scene(SceneSetting::Outline) => p
+                .noir
+                .0
+                .as_ref()
+                .map_or_else(|| p.outline.value(), |n| n.outline.to_string()),
             Row::Scene(SceneSetting::OutlineWalls) => p.outline.walls_value(),
             Row::Scene(SceneSetting::Lamps) => p.lamps.name().to_string(),
             Row::Scene(SceneSetting::Quality) => p.quality.name().to_string(),

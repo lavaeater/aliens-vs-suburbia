@@ -1,0 +1,9 @@
+(
+    textures: true, repeat: 5.0, normals: true, wetness: 0.72,
+    grass: (74, 109, 81), asphalt: (76, 80, 90), pavement: (156, 149, 138),
+    moon: (156, 191, 255), moon_strength: 1.4, shadows: true,
+    lamp: (255, 182, 106), lamp_strength: 1.2,
+    fog_density: 0.024, fog_height: 3.5, fog_steps: 28, shafts: true,
+    bloom: 0.15, exposure: 0.16, saturation: 1.08, contrast: 1.05,
+    outline: 0.0, pixels: 3,
+)

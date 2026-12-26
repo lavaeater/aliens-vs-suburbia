@@ -13,7 +13,7 @@ Return of the Obra Dinn. Built in layers, each one switchable on its own.
 ## Looks (`mode.rs`, `shading.rs`)
 
 The canvas is one part of the game's look. `LookMode` (the top row of the F12 panel,
-**Ctrl+K** / Shift+Ctrl+K, `--look <plain|retro|toon|pixel-toon|psx|wash>` for one run):
+**Ctrl+K** / Shift+Ctrl+K, `--look <plain|retro|toon|pixel-toon|psx|wash|nordic-noir|pixel-noir>` for one run):
 
 | Look | Meshes drawn with | Picture |
 |---|---|---|
@@ -23,6 +23,8 @@ The canvas is one part of the game's look. `LookMode` (the top row of the F12 pa
 | Pixel Toon | flat toon shader | the retro canvas |
 | PSX | `bevy_psx`'s material (vertex snapping, colour steps) | the canvas as a plain low-res upscale |
 | Wash | the Wash shader (`wash.rs`, `assets/shaders/wash.wesl`) | straight to the window |
+| [Nordic Noir](visual-looks.md) | textured StandardMaterial | full resolution by default |
+| [Pixel Noir](visual-looks.md) | same cinematic lighting | full-colour low-resolution canvas |
 
 Toon and PSX are material swaps (`shading.rs`), done and undone at any time, in a match only
 (menus and editors stay on `StandardMaterial`). Every mesh keeps the material it was

@@ -170,20 +170,36 @@ pub fn restore_ambient(mut commands: Commands) {
 
 /// Push a changed preset or sky tuning into the sky light and the ambient light.
 pub fn apply_lighting_preset(
+    noir: Option<Res<crate::retro::noir::Active>>,
+    quality: Option<Res<crate::retro::quality::Quality>>,
     preset: Res<LightingPreset>,
     settings: Res<SkyLightSettings>,
     mut ambient: ResMut<GlobalAmbientLight>,
-    mut sky: Query<(&mut DirectionalLight, &mut Transform), With<SkyLight>>,
+    mut sky: Query<(&mut DirectionalLight, &mut Transform, Ref<SkyLight>)>,
 ) {
-    if !preset.is_changed() && !settings.is_changed() {
+    if !preset.is_changed()
+        && !settings.is_changed()
+        && !noir.as_ref().is_some_and(|n| n.is_changed())
+        && !quality.as_ref().is_some_and(|q| q.is_changed())
+        && !sky.iter().any(|(_, _, sky)| sky.is_added())
+    {
         return;
     }
     ambient.brightness = settings.ambient_for(*preset);
     let (illuminance, color) = preset.sky();
-    for (mut light, mut transform) in &mut sky {
+    for (mut light, mut transform, _) in &mut sky {
         light.illuminance = illuminance * settings.strength;
         light.color = color;
         light.shadow_maps_enabled = preset.sky_shadows();
+        if *preset == LightingPreset::Night
+            && let Some(n) = noir.as_deref().and_then(|a| a.0.as_ref())
+        {
+            let [r, g, b] = n.moon;
+            light.color = Color::srgb_u8(r, g, b);
+            light.illuminance *= n.moon_strength;
+            light.shadow_maps_enabled =
+                n.shadows && quality.as_deref() != Some(&crate::retro::quality::Quality::Low);
+        }
         *transform = settings.transform();
     }
 }

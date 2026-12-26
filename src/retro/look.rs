@@ -6,9 +6,9 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::Palettes;
-use super::quality::Quality;
-use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
 use super::crt::CrtLook;
+use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
+use super::quality::Quality;
 use super::wash::{WashLook, WashSetting};
 use crate::general::systems::lights_systems::{LightingPreset, SkyLightSettings};
 use crate::map::map_lights::LampStyle;
@@ -257,6 +257,7 @@ pub fn summary(snap: &LookSnapshot, palettes: &Palettes) -> String {
         )
     };
     let detail = match snap.mode {
+        LookMode::NordicNoir | LookMode::PixelNoir => "PBR · assets/looks".to_string(),
         LookMode::Plain => "Bevy's own shading".to_string(),
         LookMode::Retro => retro(),
         LookMode::Toon => toon(),

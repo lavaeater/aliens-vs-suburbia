@@ -9,12 +9,12 @@ use bevy::prelude::*;
 use bevy::ui_widgets::Activate;
 use lava_ui_builder::{LavaTheme, TextStyle, UIBuilder};
 
+use super::crt::{CrtLook, CrtSetting};
 use super::look::{ForcedMode, LightSetting, LookSnapshot, RetroFile, RetroLook, Setting, summary};
 use super::mode::{LookMode, OutlineLook, PsxLook, PsxSetting, ToonLook, ToonSetting};
 use super::quality::{ForcedQuality, Quality};
 use super::rows::{LookChanged, LookParams, Row, SceneSetting};
 use super::shots::RetroShots;
-use super::crt::{CrtLook, CrtSetting};
 use super::wash::{WashLook, WashSetting};
 use crate::character_editor::state::EditorSession;
 use crate::game_state::clear_game_entities_plugin::Persistent;
@@ -91,8 +91,12 @@ fn spawn_panel(commands: Commands, theme: Res<LavaTheme>) {
     let heading = Color::srgb(0.6, 0.55, 0.75);
     ui.themed_header("Look  [F12]");
 
-    let sections: [(&str, Vec<Row>); 8] = [
+    let sections: [(&str, Vec<Row>); 9] = [
         ("", vec![Row::Mode]),
+        (
+            "-- Noir   Ctrl+Insert saves --",
+            super::noir::Knob::ALL.map(Row::Noir).to_vec(),
+        ),
         ("-- Retro canvas --", Setting::ALL.map(Row::Retro).to_vec()),
         (
             "-- Toon shader --",

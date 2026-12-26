@@ -26,9 +26,10 @@
 pub mod crt;
 pub mod look;
 pub mod mode;
-pub mod quality;
+pub mod noir;
 pub mod palette;
 mod panel;
+pub mod quality;
 pub mod rows;
 pub mod shading;
 mod shots;
@@ -54,10 +55,10 @@ use crate::character_editor::state::EditorSession;
 pub use look::RetroLook;
 use look::{ForcedMode, RetroFile, Setting};
 pub use mode::LookMode;
-pub use quality::Quality;
-use quality::ForcedQuality;
 use mode::{PsxLook, PsxSetting};
 use palette::{MAX_COLORS, Palette};
+use quality::ForcedQuality;
+pub use quality::Quality;
 use rows::{LookChanged, LookParams, Row, SceneSetting};
 use snap::{CanvasLayout, snap_to_texels};
 
@@ -239,6 +240,7 @@ impl Plugin for RetroPlugin {
                 shading::plugin,
                 crt::plugin,
                 quality::plugin,
+                noir::plugin,
             ))
             .add_systems(
                 PostUpdate,
@@ -263,7 +265,9 @@ fn look_keys(
     } else {
         1
     };
-    let pixels = if *p.mode == LookMode::Psx {
+    let pixels = if p.noir.0.is_some() {
+        Row::Noir(noir::Knob::Pixels)
+    } else if *p.mode == LookMode::Psx {
         Row::Psx(PsxSetting::Pixels)
     } else {
         Row::Retro(Setting::PixelSize)
@@ -313,6 +317,7 @@ fn sync_retro_rig(
     (mode, quality): (Res<LookMode>, Res<Quality>),
     look: Res<RetroLook>,
     psx: Res<PsxLook>,
+    noir: Res<noir::Active>,
     editor: Option<Res<EditorSession>>,
     windows: Query<&Window, With<PrimaryWindow>>,
     mut cameras: Query<
@@ -327,7 +332,7 @@ fn sync_retro_rig(
     parts: Query<(), With<RetroCanvasPart>>,
 ) {
     let physical = windows.single().map_or(UVec2::ZERO, Window::physical_size);
-    let canvas = quality.canvas_look(*mode, &look, &psx);
+    let canvas = noir.canvas(*quality, *mode, &look, &psx);
     let want = canvas.is_some()
         && editor.is_none()
         && !cameras.is_empty()
@@ -438,6 +443,7 @@ fn snap_retro_camera(
     (mode, quality): (Res<LookMode>, Res<Quality>),
     retro: Res<RetroLook>,
     psx: Res<PsxLook>,
+    noir: Res<noir::Active>,
     palettes: Res<Palettes>,
     rig: Res<RetroRig>,
     mut view: ResMut<RetroView>,
@@ -449,7 +455,7 @@ fn snap_retro_camera(
     let (Some(quad), Some(material)) = (rig.quad, rig.material.as_ref()) else {
         return;
     };
-    let Some(look) = quality.canvas_look(*mode, &retro, &psx) else {
+    let Some(look) = noir.canvas(*quality, *mode, &retro, &psx) else {
         return;
     };
     let Ok(window) = windows.single() else { return };

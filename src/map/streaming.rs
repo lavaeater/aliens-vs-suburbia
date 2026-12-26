@@ -396,10 +396,19 @@ fn spawn_surface(parent: &mut ChildSpawnerCommands, surface: &Surface) -> Entity
         // Nothing lies below the floor, and every shadow-casting lamp in view would
         // otherwise redraw it into its shadow map.
         SurfaceKind::Floor => {
-            spawned.insert((Name::from("Floor"), Floor {}, NotShadowCaster));
+            spawned.insert((
+                Name::from("Floor"),
+                crate::retro::noir::Ground,
+                Floor {},
+                NotShadowCaster,
+            ));
         }
         SurfaceKind::Road => {
-            spawned.insert((Name::from("Road"), NotShadowCaster));
+            spawned.insert((
+                Name::from("Road"),
+                crate::retro::noir::Ground,
+                NotShadowCaster,
+            ));
         }
         SurfaceKind::Wall(WallKind::Solid) => {
             spawned.insert((Name::from(WallKind::Solid.label()), OccludesOutlines));

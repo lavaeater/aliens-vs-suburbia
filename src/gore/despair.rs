@@ -54,6 +54,7 @@ pub fn apply_despair(
     ambient: Option<ResMut<GlobalAmbientLight>>,
     preset: Res<LightingPreset>,
     sky: Res<SkyLightSettings>,
+    noir: Option<Res<crate::retro::noir::Active>>,
     scene: Option<Res<crate::camera::fog::SceneFog>>,
     mut cameras: Query<
         (Entity, Option<&mut ColorGrading>, Option<&mut DistanceFog>),
@@ -69,7 +70,12 @@ pub fn apply_despair(
     }
 
     // ── Camera color grade + fog. ─────────────────────────────────────────────
-    let grade = despair_grade(d);
+    let mut grade = despair_grade(d);
+    if let Some(n) = noir.as_deref().and_then(|a| a.0.as_ref()) {
+        grade.global.exposure += n.exposure;
+        grade.global.post_saturation *= n.saturation;
+        grade.shadows.contrast *= n.contrast;
+    }
     let fog = with_dread(scene.and_then(|s| s.0.clone()), d);
     for (entity, color_grading, distance_fog) in cameras.iter_mut() {
         match color_grading {

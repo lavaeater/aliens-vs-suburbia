@@ -80,6 +80,9 @@ struct BindingCell {
     slot: BindingSlot,
 }
 
+#[derive(Resource)]
+struct LookFreeze;
+
 /// Open the pause menu on the pause binding, from the keyboard or any pad.
 ///
 /// Escape is also the default cancel-build key, so a player in build mode leaves build
@@ -87,6 +90,7 @@ struct BindingCell {
 /// actions share an input on that device.
 #[allow(clippy::type_complexity)]
 fn request_pause(
+    mut commands: Commands,
     bindings: Res<ControlBindings>,
     keys: Res<ButtonInput<KeyCode>>,
     mouse: Res<ButtonInput<MouseButton>>,
@@ -111,25 +115,32 @@ fn request_pause(
             && !(building(Some(entity))
                 && bindings.share_pad(PlayerAction::Pause, PlayerAction::CancelBuild))
     });
-    if from_keyboard || from_pad {
+    if keys.just_pressed(KeyCode::Pause) {
+        commands.insert_resource(LookFreeze);
+        next.set(PauseState::Paused);
+    } else if from_keyboard || from_pad {
         next.set(PauseState::Paused);
     }
 }
 
 fn enter_pause(
+    frozen: Option<Res<LookFreeze>>,
     mut time: ResMut<Time<Virtual>>,
     mut capture: ResMut<RebindCapture>,
     mut commands: Commands,
 ) {
     time.pause();
     *capture = RebindCapture::default();
-    commands.insert_resource(PausePage::Main);
+    if frozen.is_none() {
+        commands.insert_resource(PausePage::Main);
+    }
 }
 
 /// Also runs when the match ends while paused (Quit to menu): leaving `InGame` exits
 /// the sub-state, so the clock is never left stopped.
 fn exit_pause(mut time: ResMut<Time<Virtual>>, mut commands: Commands) {
     time.unpause();
+    commands.remove_resource::<LookFreeze>();
     commands.remove_resource::<PausePage>();
 }
 
@@ -185,7 +196,8 @@ fn pause_menu_input(
         return;
     }
 
-    let back = keys.just_pressed(KeyCode::Escape)
+    let back = keys.just_pressed(KeyCode::Pause)
+        || keys.just_pressed(KeyCode::Escape)
         || bindings.kbm_just_pressed(PlayerAction::Pause, &keys, &mouse)
         || gamepads.iter().any(|pad| {
             pad.just_pressed(GamepadButton::East)

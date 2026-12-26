@@ -223,9 +223,14 @@ fn retune_outlines(
     look: Res<OutlineLook>,
     mode: Res<LookMode>,
     wash: Res<WashLook>,
+    noir: Option<Res<crate::retro::noir::Active>>,
     mut outlines: Query<(&mut OutlineVolume, Option<&Visibility>)>,
 ) {
     let (width, colour) = look.style(*mode, &wash);
+    let width = noir
+        .as_deref()
+        .and_then(|a| a.0.as_ref())
+        .map_or(width, |n| n.outline);
     for (mut outline, vis) in &mut outlines {
         let visible = width > 0.0 && !matches!(vis, Some(Visibility::Hidden));
         if (outline.width - width).abs() > f32::EPSILON
