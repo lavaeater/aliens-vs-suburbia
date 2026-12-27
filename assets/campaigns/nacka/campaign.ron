@@ -1,0 +1,24 @@
+(
+    base: "campaigns/nacka/world/world.map",
+    levels: [
+        (
+            map: "campaigns/nacka/relay/relay.map",
+            title: "Spetsvgen 1",
+            tagline: "Nacka - Sl er igenom svrmen och frsvara radiosndaren.",
+        ),
+    ],
+    victory_title: "NACKA SVARAR",
+    victory_lines: [
+        "Frst hrs bara brus. Sedan en rst frn andra sidan viken.",
+        "Vi hr er, Spetsvgen. Btarna r p vg.",
+    ],
+    intro: Some((
+        copter: (
+            model: "new-models/drone.glb",
+            scale: 10.0,
+            rotors: [(node: "Rotor_BL"), (node: "Rotor_FL"), (node: "Rotor_BR"), (node: "Rotor_FR")],
+        ),
+        timing: (dive: 5.0, low_pass: 6.0, flare: 3.0, rappel: 5.0, handoff: 2.0),
+        clouds: (base: 100.0, top: 138.0),
+    )),
+)

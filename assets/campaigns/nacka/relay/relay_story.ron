@@ -1,0 +1,28 @@
+[
+    (
+        name: "N?ds?ndaren",
+        init_facts: [
+            ("Objective.arrival", Bool(false)),
+            ("Waypoint", Text("relay")),
+            ("WaypointLabel", Text("1")),
+            ("LevelWonText", Text("S?ndaren ?r ig?ng. Nacka h?r oss!")),
+            ("LevelLostText", Text("Signalen fr?n Spetsv?gen tystnade.")),
+        ],
+        rules: [(name: "drop", criteria: [BoolIs(key: "LevelStarted", expected: true)])],
+        consequences: [
+            SetFact(key: "ObjectiveText", value: Text("Ta er till Spetsv?gen 1. Stoppa sv?rmen p? v?gen!")),
+        ],
+    ),
+    (
+        name: "Kontakt",
+        rules: [(name: "connect", criteria: [
+            BoolIs(key: "Entered.relay", expected: true),
+        ])],
+        consequences: [
+            SetFact(key: "Objective.arrival", value: Bool(true)),
+            SetFact(key: "Waypoint", value: Text("")),
+            SetFact(key: "ObjectiveText", value: Text("F?rsvara s?ndaren! Sl? ut de sista v?gorna.")),
+            Act(Shake(0.25)),
+        ],
+    ),
+]

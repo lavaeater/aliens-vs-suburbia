@@ -1,0 +1,667 @@
+# Tiles: v void, f floor, w wall, e enemy spawn, p player spawn, x goal (enemy exit), g grass, m mud, s snow, r rock, ~ water
+
+[properties]
+name: Saltsjö-Boo
+loot: 1-3 per 40
+
+[tiles]
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+wggggggggggwwwwwgggggggggAggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggwwgggggggggggggggggggAgggggggggggAgAgggAggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggAggAgggggggggggAggggggggggggggggggggggggggggggggggwgggw
+wggggggggggggggggggggAggggAggAgggAgggggggggggggggAggggggggAggggggggggggggggggggggggggwwwgggw
+wggggggggggggggggggggggggggggggggggggggggggggAgggggggggggggggggggggggggggggggggggggggwwwgggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwwgggw
+wggggggggggggggggggggAgggggggggggAgggggggggggggggAggggggggggggggggggggwwwwgggggggggggwwwgggw
+wgggggggwggggggggggggggggAggggAgggggggAggggggggggggggggggggggggggggwwwwwwwgggggggggggggggggw
+wggggggwwwggggggggggggggggggggggggggggggAggggAgggggggggggggggggggggwwwwwwwgggggggggggggggggw
+wgggggwwwwwggggggggggggggggggggggggggggggggggggggggggggggggggggggggwgwwwgggggggggggggggggggw
+wgggggwwwwwggggwggggggggggggAggggggggggggAggggggggggggggggggggggggggggwwgggggggggggggggggggw
+wggggggwwwgggggwwwggggggggAgggggggggggggggggAgggggggggwwwggggggggggggggggggggggggggggggggggw
+wggggggggggggggwwwwwggggggggggggAgggggAggggggpgggggggwwwwwwwgggggggggggggggggggggggggggggggw
+wgggggggggggggwwwwwwwggggggggggggggggggggggggggggggggggwgwwggggggggggggggggggggggggggggggggw
+wgggggggggggggggwwwwwggggggggggggggggggggggggggggggggggggwwggggggggggggggggggggggggggggggggw
+wgggggggggggggggggwwgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggggwwwggggggggggxggggggggggggggggggggggggggggggggggggggggggggge
+wggggggggggggggggggggggggggggggwwwwgggggggggwwwwgggggggggggggggggggggggggggggggggggggggggggw
+wgAggggggggggggggggggggggggggggggwwgggggggggwwwwgggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggwwwwgggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggwwwwgggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggAgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggAgAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwwwgggggggggw
+wgggggggggggggggggggggggggggggggggggggggggwwwgggggggggggggggggggggggggggggggggwwwwgggggggggw
+wggggggggAggggggggggggggggggggggggggggggggwwwwgggggggggggggwwwwgggggggggggggggwwwwgggggggggw
+wAggAgggggggggAgggAgggggggggggggggggggggggggwggggggggggggggwwwwwwgggggggggggggwggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwwwwwwggggggggggggggggggggggggggw
+wgggAgggggggggggggggggggggggggggggggggggggggggggggggggggggwwggwwgggggggggggggggggggggggggggw
+wgggggggAggggAggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgAgggggggggggggAgggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgAggAggggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggAggAgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggAgggggggggggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggwgggggggggggggggggggggggggggggggggggggggggggggggggggggwwgggggggggw
+wgAggggggggggAgggggggAgggwwwggggggggggggggggggggggggggggggggggggggggggggggggggggwwwwgggggggw
+wggggAggggAggggggggggggggwwwwgggggggggggggggggggggggggggggggggggggggggggggggggggwwwwwwwggggw
+wgggggggggggggggAgggggggggwwwwwwggggggggggggggggggggggggggggggggggggggggggggggggggwwwwgggggw
+wggggggggggggggggggggggggggwwwwggggggggggggggggggggggggggggggggggggggggggggggggggggggwggggww
+wggggggggggggggggggggggggggwwwwggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggAgggAgggggggggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggAgggAgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgAggAggggggggggggggAgggggAgggggggggggwggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggAgggggggggggggggggAgggggggggwwwwgggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggAgggAggggggggggggggggggwwwwwgggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggwwwgggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggAggggggggAgggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggAgggAggggggAggggggggAgggggggggggggggggggwwwgggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggwwwwggggggggggggggggggggggggggggggggggggggw
+wgggggAgggggAgggggAgAgggggggggggggggAggggggggggggwwwwggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggwgggggggggggggggggggggggggggggggggggggggw
+wggggggggAggggggggggggggggAgAggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggge
+wgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwggggggggggggggggggggggggggggggw
+wgggggggAgggggggggAggggggggggAggggggggggggAggggggggggggggggwwwwggggggggggggggggggggggggggggw
+wAgggAggggggggggggggggAgggAgggggAggggAgggggggggggggggggggggwwwwwgggggggggggggggggggggggggggw
+wggggggggggggAggggggggggggggggggggggggggggggggggggggggggggwwwwwgggggggggwwwwwggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwggggggggwwwwwwggggggggggggggw
+wgggggggAggggggggggggggggAggggAgggggggAggggggggggggggggggggggggggggggggwwwwwwggggggggggggggw
+wAggggggggggAgggggggggggggggggggAggggggggggggAgggggggggggggggggggggggggwwwwwwggggggggggggggw
+wggggAgggggggggggAggAgggggggggggggggggggAggggggggAgggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggAggAgggAggggggggggggAggggggAgggggggggggggggggggggggggggggggggggggggggw
+wgggggAgggggggggAggggggggggggggggggggggggggggAggggggAggggggggggggggggggggggggggggggggggggggw
+wgAgggggggAgAggggggggggggggggggggAggAggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggAggggAggggggAgggggggggggggggggggggggggggggggggggggw
+wAgggggggggggAggggggggAggAggAgggggggggAggggggggggAgggggggggggggggggggggggggggggggggggggggggw
+wggggAggAggggggggAgggggggggggggggAgggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwgggggggggggw
+wggggggggggggggggAggggAgggggggAggAggggggggggggggggggggggAggggggggggggggggggggwwwwwgggggggggw
+wggggAggggAgggggggggggggAggggggggggggggggAggggAgAggggggggggggggggggggggggggggwwwwwgggggggggw
+wggggggggggggAggggggggggggggggggggggggAggggggggggggggAgggggggggggggggwgggggggwwggwgggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwwwggggggggggwgggggggggw
+wAgggggggAggggggggAgggggggggggggggggAggggggggAgggAgggggggggggggggggwwwwwwggggggggggggggggggw
+wgggggggggggggggggggggggAgggggAggggggggggAggggggggggggAgggggggggggggwgwwwwgggggggggggggggggw
+wggggAgggggggAggggggAgggggggggggAgggggggggggwwwgggggggggggggggggggggggggwwgggggggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggwwwwggggggggggggggggggggggggwwgggggggggggggggggw
+wgggAgggggggggAggggggggggAgggAggggggAgggggggwwwwggggggggAgwwggggggggggggwwgggggggggggggggggw
+wgggggggggAggggggggggAggggggggggggAggggggggggwwwggAgggggggwggggggggggggggggggggggggggggggggw
+wgggggggggggggggggAgggggggggggggggggggggggAggwgggggggAgggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggAggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wAggAggggggggggggggggggggggggwwgggAgAgggggggggggggggggAgAggggggggggggggggggggggggggggggggggw
+wggggggggAggggggAgggggggAggggwwwggggggggggAgAgggggAggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggwwgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggAgggggAgAgggggggggggggggggggggAgggggggAggggggAgggggggAggggggggwwggggggggggggggggggge
+wgggggggggggggggggggggggggAgAggggggggggggAgggggggAgggggggggggggggggggggggggggggggggggggggggw
+wgAgAgggggggggggggggAgggggggggggAgggggggggggggggggggggggggAggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggAgggggggggggggggggggggggggggggggAggggggAggggggggggggggggggggggggggggggggggw
+wgggAgggggggggAgggggggAgggggggggggAgggggggAggggggggggAgggggggggggggggggggggggggggggggggggggw
+wgAggggggAggggggggggggggggAggAggggggAgggggggAggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggAgggggAgggggAggggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAw
+wgggggggggggggggggggggAgggggggggAgggggggAgggggggggggggggggggggggggggggggAgggggggAggggggggggw
+wggggggggAggggggggggggggggggggAgggggggAgggggggggggggggggggggggggggAgggAgggggggAgggggggAggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggAgggggggggggggAggggAggAggggggggggggggggggggggggAgggggggggggAgggggggggggAggAgggggAw
+wgggggwwwgggggggggggggggggggggggggggAgggggggggggggggggggggggggggggggggggggAggggggggggggggggw
+wgAgggwwwwggggAgggAgggAgggggggggggggggggggggggggggggAgggggggggAgggAgggggggggAggggggggggggggw
+wgggggwwwwgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggwggggAgggggggAgggggggggggggggggggggggggggggggggggggggAggggggAgggAggggggggggggggggggw
+wgggggggggggggggggggggggggggAgggggggggggggggggggggAggggggggggggggAggggggggggggAggggggggggggw
+wgggggAgAggggggggAggggggggAgggggggggggggggggggAggggggAggggAggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwwggggggggggggw
+wggggggggAggggggggggggAgggggggggggggggggggggAgggggggAggggggggAggggggggggggwwwwwggggggggggggw
+wgggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAggwwwwwwwwgggggggggggw
+wAggggggggggAgggAggggggggggggggggggggggggggggggggAggggggAgggggggggAggggggwwwwwggggggggggwwww
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwwgggggggggggggwwww
+wggggggggAggggAggggggggggggggggggggggggggggggggggggggggggggggggggggggAggggggggwgggggggwggwww
+wgAgAggggggggggggggggggggggggggggggggggggggggggggAggggAggAgggAgggggggggggggggwwggggggwwwgwww
+wggggggggggggggggggggggggggggggggggggggggggggAggggggggggggggggggAgggggggggggggwgggggggwwgwww
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwgw
+wgggggggggggggggggggggAggggggggggggggggggggggggggggggAgggggggggggAgggAgggggggggggggggggggggw
+wAgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggggAggAgggggggAggAggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggggggggggggggAggggggggggggAgggggggggggggggggggggw
+wgggggggggggggAggggggggggggggggggggggggggggggggggggggggggggggAgggggggggggAgggggggggggggggggw
+eggggggggggggggggAggggAggggggggggggggggggggggggggAgggAggggggggggggAggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggAggggggggggggggggggggggggggggggggggggggggggggggAgggggggAggggggggggggggggggggggggggggggw
+wgggggggggAggAggggggggggggggggggggggggggggggggggggggggggggAggggggggggAggggAggggggAgggggggggw
+wgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAgggggggggggAggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgAgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAggAggAgggggggggggggAgAggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAggAggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAggggAgggggggAw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggAgggggw
+wggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggw
+wgggggggggggggggggggAgggAgggAggggggggggggggggggggggggggggggggggggggggggggggggggggggggAgggggw
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+
+[legend]
+A: grass + blocks_players + blocks_enemies
+
+[storeys]
+...........22222............................................................................
+...........22222............................................................................
+2............22.............................................................................
+2...........................................................................................
+2......................................................................................2....
+.....................................................................................222....
+.....................................................................................222....
+.....................................................................................222....
+......................................................................2222...........222....
+........2..........................................................2222222..................
+.......222.........................................................2222222..................
+......22222........................................................2.222....................
+......22222....2......................................................22....................
+.......222.....222....................................222...................................
+...............22222.................................2222222................................
+..............2222222..................................2.22.................................
+................22222....................................22.................................
+..................22........................................................................
+................................222.........................................................
+...............................2222.........2222............................................
+.................................22.........2222............................................
+............................................2222............................................
+............................................2222............................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+..............................................................................2222..........
+..........................................222.................................2222..........
+..........................................2222.............2222...............2222..........
+............................................2..............222222.............2.............
+..........................................................2222222...........................
+..........................................................22..22............................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+..........................2.....................................................22..........
+.........................222....................................................2222........
+.........................2222...................................................2222222....2
+..........................222222..................................................2222.....2
+...........................2222......................................................2....22
+...........................2222.............................................................
+............................................................................................
+............................................................................................
+............................................................................................
+......................................2.....................................................
+......................................2222..................................................
+.....................................22222..................................................
+.......................................222..................................................
+............................................................................................
+............................................................................................
+.................................................222........................................
+.................................................2222.......................................
+.................................................2222.......................................
+...................................................2........................................
+............................................................................................
+............................................................2...............................
+...........................................................2222.............................
+...........................................................22222............................
+..........................................................22222.........22222...............
+.............................................................22........222222...............
+.......................................................................222222...............
+.......................................................................222222...............
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+...............................................................................2............
+.............................................................................22222..........
+.............................................................................22222..........
+.....................................................................2.......22..2..........
+...................................................................2222..........2..........
+...................................................................222222...................
+....................................................................2.2222..................
+............................................222.........................22..................
+............................................2222........................22..................
+............................................2222..........11............22..................
+.............................................222..........1.................................
+.............................................2..............................................
+............................................................................................
+............................................................................................
+.............................22.............................................................
+.............................222............................................................
+..............................22............................................................
+......................................................................11....................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+......222...................................................................................
+......2222..................................................................................
+......2222..................................................................................
+........2...................................................................................
+............................................................................................
+............................................................................................
+............................................................................222.............
+..........................................................................22222.............
+........................................................................22222222............
+.........................................................................22222..........222.
+.........................................................................22.............222.
+..............................................................................1.......1..22.
+.............................................................................11......111.22.
+..............................................................................1.......11.22.
+.........................................................................................2..
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+............................................................................................
+
+[decorations]
+# at: x, y | model: <path under assets/> | rotation: <degrees> | scale: <s>
+at: 87, 94 | model: packs/nature/Pine.glb | rotation: 270 | scale: 3.5
+at: 25, 1 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 45 | scale: 0.22408964
+at: 30, 1 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.24000001
+at: 34, 2 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.33613446
+at: 46, 2 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.33613446
+at: 48, 2 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 90 | scale: 0.24000001
+at: 52, 2 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.22
+at: 21, 5 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.19565219
+at: 26, 5 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.25210086
+at: 29, 5 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.17391305
+at: 33, 5 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.25210086
+at: 37, 4 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 315 | scale: 0.16
+at: 40, 4 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.21201415
+at: 45, 6 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.18845701
+at: 49, 5 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 135 | scale: 0.21621622
+at: 52, 4 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.22408964
+at: 58, 5 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.18845701
+at: 21, 8 | model: packs/nature/Birch-2.glb | rotation: 180 | scale: 0.27027026
+at: 25, 9 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 135 | scale: 0.2
+at: 30, 9 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.21739131
+at: 33, 8 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.23557127
+at: 38, 9 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 315 | scale: 0.24324325
+at: 40, 10 | model: packs/nature/Pine.glb | rotation: 270 | scale: 0.23557127
+at: 45, 10 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.25210086
+at: 49, 8 | model: packs/nature/Birch-2.glb | rotation: 180 | scale: 0.27027026
+at: 26, 13 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 180 | scale: 0.24000001
+at: 28, 12 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 135 | scale: 0.22
+at: 32, 14 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 90 | scale: 0.22
+at: 38, 14 | model: packs/nature/Tree.glb | scale: 0.23913045
+at: 41, 12 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.2591284
+at: 44, 13 | model: packs/nature/Pine.glb | rotation: 270 | scale: 0.23557127
+at: 2, 20 | model: packs/nature/Birch.glb | rotation: 180 | scale: 0.19565219
+at: 2, 25 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 225 | scale: 0.2
+at: 5, 24 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.2591284
+at: 10, 26 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 135 | scale: 0.2
+at: 12, 26 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.21739131
+at: 1, 30 | model: packs/nature/Birch-2.glb | rotation: 270 | scale: 0.32432434
+at: 4, 30 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.33613446
+at: 9, 29 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.30812326
+at: 14, 30 | model: packs/nature/Birch-2.glb | rotation: 135 | scale: 0.32432434
+at: 18, 30 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 90 | scale: 0.22
+at: 2, 34 | model: packs/nature/Birch-2.glb | rotation: 315 | scale: 0.21621622
+at: 4, 32 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.22408964
+at: 8, 33 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 225 | scale: 0.16
+at: 13, 33 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.22408964
+at: 16, 34 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.33613446
+at: 20, 33 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.17391305
+at: 24, 34 | model: packs/nature/Tree.glb | rotation: 45 | scale: 0.2608696
+at: 2, 36 | model: packs/nature/Birch-2.glb | scale: 0.24324325
+at: 5, 36 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.25210086
+at: 8, 38 | model: packs/nature/Tree.glb | rotation: 270 | scale: 0.19565219
+at: 14, 36 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.21201415
+at: 18, 37 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.25210086
+at: 21, 37 | model: packs/nature/Tree.glb | rotation: 135 | scale: 0.19565219
+at: 24, 38 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.17391305
+at: 2, 40 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.23557127
+at: 5, 41 | model: packs/nature/Pine.glb | scale: 0.2591284
+at: 10, 41 | model: packs/nature/Birch.glb | rotation: 315 | scale: 0.21739131
+at: 13, 40 | model: packs/nature/Pine.glb | rotation: 270 | scale: 0.2591284
+at: 16, 42 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.23557127
+at: 21, 40 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.23557127
+at: 4, 45 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.28268552
+at: 8, 45 | model: packs/nature/Birch-2.glb | scale: 0.2972973
+at: 13, 46 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.28268552
+at: 17, 46 | model: packs/nature/Birch-2.glb | rotation: 270 | scale: 0.2972973
+at: 22, 45 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.28268552
+at: 2, 48 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.18845701
+at: 5, 48 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 90 | scale: 0.16
+at: 10, 49 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.18845701
+at: 14, 50 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.22408964
+at: 18, 50 | model: packs/nature/Birch-2.glb | rotation: 315 | scale: 0.32432434
+at: 20, 48 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.18845701
+at: 26, 48 | model: packs/nature/Tree.glb | rotation: 180 | scale: 0.2608696
+at: 28, 49 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.17391305
+at: 6, 52 | model: packs/nature/Tree.glb | rotation: 135 | scale: 0.19565219
+at: 9, 54 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.25210086
+at: 13, 54 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.21201415
+at: 17, 53 | model: packs/nature/Tree.glb | scale: 0.19565219
+at: 20, 54 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 270 | scale: 0.18
+at: 26, 53 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.21201415
+at: 29, 54 | model: packs/nature/Birch-2.glb | rotation: 180 | scale: 0.24324325
+at: 34, 53 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 135 | scale: 0.21621622
+at: 6, 56 | model: packs/nature/Tree.glb | rotation: 180 | scale: 0.21739131
+at: 9, 58 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.28011206
+at: 12, 56 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.28011206
+at: 18, 56 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.28011206
+at: 20, 56 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.23557127
+at: 26, 58 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 270 | scale: 0.2
+at: 28, 58 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.21739131
+at: 33, 58 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 180 | scale: 0.27027026
+at: 36, 56 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.21739131
+at: 1, 61 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 270 | scale: 0.24000001
+at: 5, 61 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.30812326
+at: 8, 60 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.28268552
+at: 13, 62 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.23913045
+at: 18, 60 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.2591284
+at: 22, 61 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.33613446
+at: 26, 61 | model: packs/nature/Tree.glb | rotation: 315 | scale: 0.23913045
+at: 29, 60 | model: packs/nature/Birch-2.glb | rotation: 270 | scale: 0.2972973
+at: 32, 61 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.2591284
+at: 37, 61 | model: packs/nature/Birch.glb | rotation: 180 | scale: 0.23913045
+at: 42, 60 | model: packs/nature/Birch-2.glb | rotation: 135 | scale: 0.2972973
+at: 1, 65 | model: packs/nature/Birch.glb | rotation: 315 | scale: 0.17391305
+at: 5, 66 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.33613446
+at: 8, 64 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.22408964
+at: 12, 65 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.2608696
+at: 17, 66 | model: packs/nature/Pine.glb | rotation: 90 | scale: 0.18845701
+at: 20, 66 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.24000001
+at: 25, 64 | model: packs/nature/Tree.glb | scale: 0.2608696
+at: 30, 64 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 315 | scale: 0.21621622
+at: 32, 65 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 270 | scale: 0.24000001
+at: 38, 64 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.2608696
+at: 40, 66 | model: packs/nature/Birch.glb | rotation: 180 | scale: 0.2608696
+at: 45, 65 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.2608696
+at: 49, 66 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.2608696
+at: 2, 70 | model: packs/nature/Birch.glb | scale: 0.19565219
+at: 6, 69 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.21201415
+at: 10, 70 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 270 | scale: 0.18
+at: 12, 70 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.25210086
+at: 16, 69 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.21201415
+at: 22, 68 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.17391305
+at: 25, 68 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.19565219
+at: 29, 68 | model: packs/nature/Tree.glb | scale: 0.17391305
+at: 33, 70 | model: packs/nature/Tree.glb | rotation: 315 | scale: 0.17391305
+at: 36, 70 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 270 | scale: 0.24324325
+at: 42, 68 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.18845701
+at: 45, 69 | model: packs/nature/Tree.glb | rotation: 180 | scale: 0.19565219
+at: 49, 68 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.17391305
+at: 52, 69 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.16
+at: 1, 73 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.22
+at: 5, 74 | model: packs/nature/Birch.glb | scale: 0.21739131
+at: 8, 74 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.28011206
+at: 13, 73 | model: packs/nature/Birch-2.glb | rotation: 225 | scale: 0.27027026
+at: 17, 74 | model: packs/nature/Birch-2.glb | rotation: 180 | scale: 0.27027026
+at: 22, 73 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.28011206
+at: 25, 73 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 90 | scale: 0.2
+at: 28, 73 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.18
+at: 33, 74 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.28011206
+at: 38, 73 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.21201415
+at: 41, 72 | model: packs/nature/Tree.glb | rotation: 270 | scale: 0.19565219
+at: 46, 72 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.23557127
+at: 49, 73 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 135 | scale: 0.24324325
+at: 53, 72 | model: packs/nature/Tree.glb | rotation: 90 | scale: 0.21739131
+at: 5, 77 | model: packs/nature/Tree.glb | rotation: 45 | scale: 0.23913045
+at: 10, 77 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.33613446
+at: 13, 78 | model: packs/nature/Birch-2.glb | rotation: 270 | scale: 0.2972973
+at: 17, 76 | model: packs/nature/Tree.glb | rotation: 225 | scale: 0.23913045
+at: 22, 76 | model: packs/nature/Birch.glb | rotation: 180 | scale: 0.23913045
+at: 24, 77 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.2591284
+at: 30, 76 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 90 | scale: 0.2972973
+at: 33, 76 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.22
+at: 38, 78 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.2
+at: 41, 77 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.30812326
+at: 46, 77 | model: packs/nature/Pine.glb | rotation: 270 | scale: 0.2591284
+at: 48, 77 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.23557127
+at: 53, 78 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.23913045
+at: 56, 76 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.21739131
+at: 1, 80 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.17391305
+at: 5, 82 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.17391305
+at: 9, 80 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.16
+at: 13, 82 | model: packs/nature/Birch-2.glb | rotation: 315 | scale: 0.32432434
+at: 18, 80 | model: packs/nature/Pine.glb | rotation: 270 | scale: 0.18845701
+at: 20, 82 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.2608696
+at: 24, 81 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 180 | scale: 0.16
+at: 30, 81 | model: packs/nature/Birch-2.glb | rotation: 135 | scale: 0.32432434
+at: 32, 82 | model: packs/nature/Pine.glb | rotation: 90 | scale: 0.28268552
+at: 36, 80 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.28268552
+at: 41, 81 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.24000001
+at: 45, 80 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.30812326
+at: 49, 80 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 225 | scale: 0.24000001
+at: 54, 81 | model: packs/nature/Birch.glb | rotation: 180 | scale: 0.2608696
+at: 4, 84 | model: packs/nature/Birch-2.glb | rotation: 90 | scale: 0.24324325
+at: 10, 85 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.19565219
+at: 14, 84 | model: packs/nature/Birch.glb | scale: 0.19565219
+at: 18, 86 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.25210086
+at: 21, 85 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 270 | scale: 0.21621622
+at: 25, 84 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.25210086
+at: 29, 84 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.18845701
+at: 34, 85 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 135 | scale: 0.18
+at: 36, 84 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.17391305
+at: 42, 86 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.18845701
+at: 50, 85 | model: packs/nature/Birch.glb | rotation: 270 | scale: 0.17391305
+at: 53, 86 | model: packs/nature/Tree.glb | rotation: 225 | scale: 0.2608696
+at: 56, 84 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.22408964
+at: 1, 89 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.23913045
+at: 4, 89 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 135 | scale: 0.2
+at: 9, 90 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.23913045
+at: 13, 88 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.21739131
+at: 16, 90 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.2
+at: 20, 88 | model: packs/nature/Tree.glb | rotation: 315 | scale: 0.21739131
+at: 24, 90 | model: packs/nature/Birch.glb | rotation: 270 | scale: 0.21739131
+at: 34, 89 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.28011206
+at: 36, 89 | model: packs/nature/Birch-2.glb | rotation: 135 | scale: 0.24324325
+at: 42, 90 | model: packs/nature/Pine.glb | rotation: 90 | scale: 0.23557127
+at: 44, 90 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.25210086
+at: 50, 90 | model: packs/nature/Birch.glb | rotation: 315 | scale: 0.19565219
+at: 54, 89 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 270 | scale: 0.24324325
+at: 56, 89 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.25210086
+at: 2, 94 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.2608696
+at: 4, 94 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.28268552
+at: 8, 92 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.2608696
+at: 14, 92 | model: packs/nature/Tree.glb | rotation: 90 | scale: 0.23913045
+at: 16, 92 | model: packs/nature/Tree.glb | rotation: 45 | scale: 0.2608696
+at: 20, 94 | model: packs/nature/Tree.glb | scale: 0.23913045
+at: 26, 93 | model: packs/nature/Birch-2.glb | rotation: 315 | scale: 0.2972973
+at: 28, 93 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.30812326
+at: 32, 94 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.30812326
+at: 38, 92 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.2591284
+at: 41, 93 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.30812326
+at: 46, 92 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.21739131
+at: 49, 93 | model: packs/nature/Birch.glb | scale: 0.23913045
+at: 53, 92 | model: packs/nature/Birch.glb | rotation: 315 | scale: 0.21739131
+at: 58, 94 | model: packs/nature/Birch.glb | rotation: 270 | scale: 0.21739131
+at: 61, 92 | model: packs/nature/Birch-2.glb | rotation: 225 | scale: 0.27027026
+at: 2, 98 | model: packs/nature/Tree.glb | rotation: 270 | scale: 0.2608696
+at: 4, 97 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.17391305
+at: 9, 98 | model: packs/nature/Tree.glb | rotation: 180 | scale: 0.17391305
+at: 14, 97 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.18845701
+at: 17, 96 | model: packs/nature/Birch-2.glb | rotation: 90 | scale: 0.21621622
+at: 22, 97 | model: packs/nature/Tree.glb | rotation: 45 | scale: 0.2608696
+at: 26, 98 | model: packs/nature/Tree-aVOxaHRPWe.glb | scale: 0.21621622
+at: 29, 98 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.28268552
+at: 34, 97 | model: packs/nature/Birch.glb | rotation: 270 | scale: 0.2608696
+at: 36, 98 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.33613446
+at: 42, 97 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.33613446
+at: 44, 98 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.2608696
+at: 49, 96 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 45 | scale: 0.33613446
+at: 53, 97 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.30812326
+at: 56, 96 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.33613446
+at: 6, 100 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 270 | scale: 0.24324325
+at: 9, 102 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 225 | scale: 0.24324325
+at: 12, 100 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.21201415
+at: 18, 100 | model: packs/nature/Tree.glb | rotation: 135 | scale: 0.19565219
+at: 22, 101 | model: packs/nature/Tree.glb | rotation: 90 | scale: 0.19565219
+at: 25, 100 | model: packs/nature/Pine.glb | rotation: 45 | scale: 0.21201415
+at: 30, 102 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.22408964
+at: 32, 101 | model: packs/nature/Birch-2.glb | rotation: 315 | scale: 0.24324325
+at: 38, 102 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 225 | scale: 0.16
+at: 40, 101 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.22408964
+at: 66, 102 | model: packs/nature/Pine.glb | rotation: 270 | scale: 0.18845701
+at: 70, 102 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 225 | scale: 0.24000001
+at: 72, 101 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.28268552
+at: 78, 102 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 90 | scale: 0.32432434
+at: 80, 101 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.2608696
+at: 86, 102 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.22408964
+at: 90, 100 | model: packs/nature/Tree.glb | rotation: 315 | scale: 0.2608696
+at: 2, 106 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.28011206
+at: 10, 104 | model: packs/nature/Birch-2.glb | rotation: 270 | scale: 0.27027026
+at: 14, 106 | model: packs/nature/Birch-2.glb | rotation: 225 | scale: 0.27027026
+at: 18, 106 | model: packs/nature/Birch.glb | rotation: 180 | scale: 0.23913045
+at: 22, 106 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.28011206
+at: 24, 104 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.28011206
+at: 29, 104 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.2
+at: 32, 104 | model: packs/nature/Birch-2.glb | scale: 0.27027026
+at: 36, 105 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.25210086
+at: 52, 106 | model: packs/nature/Tree.glb | rotation: 90 | scale: 0.19565219
+at: 57, 104 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 45 | scale: 0.25210086
+at: 62, 106 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.25210086
+at: 66, 106 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.21201415
+at: 69, 104 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.22408964
+at: 74, 105 | model: packs/nature/Pine.glb | rotation: 225 | scale: 0.21201415
+at: 76, 106 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 135 | scale: 0.21621622
+at: 81, 104 | model: packs/nature/Birch-2.glb | rotation: 90 | scale: 0.21621622
+at: 84, 104 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.17391305
+at: 90, 104 | model: packs/nature/Tree.glb | scale: 0.17391305
+at: 6, 110 | model: packs/nature/Birch.glb | scale: 0.2608696
+at: 8, 110 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.30812326
+at: 13, 108 | model: packs/nature/Tree.glb | rotation: 270 | scale: 0.23913045
+at: 17, 110 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.23913045
+at: 21, 108 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.2591284
+at: 26, 110 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.33613446
+at: 28, 109 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.30812326
+at: 46, 110 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 225 | scale: 0.28011206
+at: 50, 109 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.30812326
+at: 53, 110 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 135 | scale: 0.2
+at: 58, 110 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 90 | scale: 0.30812326
+at: 61, 108 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 45 | scale: 0.27027026
+at: 65, 109 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.28011206
+at: 68, 108 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.28011206
+at: 72, 108 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.21739131
+at: 78, 109 | model: packs/nature/Birch.glb | rotation: 180 | scale: 0.19565219
+at: 1, 114 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.17391305
+at: 6, 113 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.17391305
+at: 9, 112 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.24000001
+at: 12, 114 | model: packs/nature/Birch.glb | rotation: 315 | scale: 0.17391305
+at: 16, 114 | model: packs/nature/Tree.glb | rotation: 270 | scale: 0.2608696
+at: 22, 112 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.2608696
+at: 44, 112 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 270 | scale: 0.24000001
+at: 49, 114 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 225 | scale: 0.32432434
+at: 52, 112 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.2591284
+at: 56, 114 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.28268552
+at: 61, 112 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.23913045
+at: 66, 114 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.24000001
+at: 69, 113 | model: packs/nature/Pine-Zt62gceKXZ.glb | scale: 0.30812326
+at: 2, 117 | model: packs/nature/Tree.glb | rotation: 135 | scale: 0.19565219
+at: 4, 117 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.19565219
+at: 9, 116 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.18
+at: 14, 116 | model: packs/nature/Tree-aVOxaHRPWe.glb | scale: 0.24324325
+at: 45, 118 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 315 | scale: 0.16
+at: 49, 117 | model: packs/nature/Birch.glb | rotation: 270 | scale: 0.17391305
+at: 54, 117 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 225 | scale: 0.16
+at: 57, 117 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.18845701
+at: 61, 117 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.28268552
+at: 64, 118 | model: packs/nature/Pine.glb | rotation: 90 | scale: 0.18845701
+at: 69, 116 | model: packs/nature/Tree-aVOxaHRPWe.glb | scale: 0.32432434
+at: 1, 121 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.23557127
+at: 22, 120 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.28011206
+at: 46, 122 | model: packs/nature/Birch-2.glb | scale: 0.24324325
+at: 49, 122 | model: packs/nature/Pine.glb | rotation: 315 | scale: 0.23557127
+at: 53, 120 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.25210086
+at: 57, 122 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 225 | scale: 0.24324325
+at: 60, 122 | model: packs/nature/Pine.glb | rotation: 180 | scale: 0.21201415
+at: 65, 120 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.21201415
+at: 69, 120 | model: packs/nature/Tree.glb | rotation: 45 | scale: 0.19565219
+at: 14, 125 | model: packs/nature/Pine.glb | rotation: 90 | scale: 0.28268552
+at: 17, 126 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 45 | scale: 0.2972973
+at: 22, 126 | model: packs/nature/Pine.glb | scale: 0.2591284
+at: 49, 126 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.22
+at: 53, 126 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 315 | scale: 0.28011206
+at: 56, 124 | model: packs/nature/Birch.glb | rotation: 270 | scale: 0.23913045
+at: 61, 125 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 225 | scale: 0.2
+at: 66, 126 | model: packs/nature/Pine.glb | rotation: 135 | scale: 0.23557127
+at: 69, 124 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 90 | scale: 0.2
+at: 73, 125 | model: packs/nature/Birch.glb | rotation: 45 | scale: 0.21739131
+at: 5, 128 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.17391305
+at: 10, 129 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 180 | scale: 0.33613446
+at: 13, 129 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 135 | scale: 0.22408964
+at: 52, 128 | model: packs/nature/Pine.glb | scale: 0.28268552
+at: 58, 129 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 315 | scale: 0.24000001
+at: 60, 128 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 270 | scale: 0.30812326
+at: 64, 130 | model: packs/nature/Tree.glb | rotation: 180 | scale: 0.2608696
+at: 69, 129 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 135 | scale: 0.22
+at: 74, 129 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.23913045
+at: 76, 130 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 45 | scale: 0.22
+at: 81, 129 | model: packs/nature/Birch-2.glb | scale: 0.2972973
+at: 2, 133 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 315 | scale: 0.18
+at: 66, 133 | model: packs/nature/Birch.glb | rotation: 225 | scale: 0.17391305
+at: 69, 133 | model: packs/nature/Pine-79gmlLnweB.glb | rotation: 180 | scale: 0.24000001
+at: 72, 133 | model: packs/nature/Tree.glb | rotation: 135 | scale: 0.17391305
+at: 77, 134 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.2608696
+at: 80, 134 | model: packs/nature/Birch-2.glb | rotation: 45 | scale: 0.21621622
+at: 86, 133 | model: packs/nature/Pine-79gmlLnweB.glb | scale: 0.24000001
+at: 88, 133 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 315 | scale: 0.32432434
+at: 77, 136 | model: packs/nature/Tree.glb | rotation: 135 | scale: 0.17391305
+at: 82, 136 | model: packs/nature/Tree-aVOxaHRPWe.glb | rotation: 90 | scale: 0.24324325
+at: 85, 138 | model: packs/nature/Pine-Zt62gceKXZ.glb | rotation: 45 | scale: 0.22408964
+at: 90, 136 | model: packs/nature/Birch.glb | scale: 0.19565219
+at: 20, 140 | model: packs/nature/Birch.glb | rotation: 135 | scale: 0.23913045
+at: 24, 140 | model: packs/nature/Birch.glb | rotation: 90 | scale: 0.23913045
+at: 28, 140 | model: packs/nature/Birch-2.glb | rotation: 45 | scale: 0.2972973
+at: 85, 140 | model: packs/nature/Tree.glb | rotation: 90 | scale: 0.19565219
+
+[placements]
+# at: x, y | def: <def under assets/, e.g. defs/Barrel.ron> | rotation: <degrees, steps of 45> | id: <name for stories, optional>
+
+[roads]
+# road: major | street | service | path | width: <tiles> | points: <x,y in tiles> ...
+road: major | width: 2.67 | points: 91.5,95.62 90.71,95.71 70.4,98.18 69.05,98.34 63.17,99.38 57.43,100.81 51.9,102.58 45.99,104.86 39.7,107.49 21.49,116.73 12.02,121.42 2.24,125.82 -0.5,126.87
+road: street | width: 2 | points: 91.5,123.24 88.33,124.87
+road: street | width: 2 | points: 90.71,95.71 90.41,92.35 89.27,74.19 86.4,58.63 47.7,38.68 -0.5,15.28
+road: street | width: 2 | points: 86.4,58.63 91.5,56.98
+road: street | width: 2 | points: 47.7,38.68 51.14,31.86 53.54,28.85 56.5,26.84 59.99,25.82 91.5,17.75
+road: path | width: 0.67 | points: 70.4,98.18 72.44,99.11 75.52,98.85 79.3,98.95 81.79,99.07 87.86,98.38 88.97,98.25 89.91,98.07 91.5,97.68
+road: path | width: 0.67 | points: 89.19,92.49 90.41,92.35 91.5,92.23
+road: path | width: 0.67 | points: -0.5,125.1 1.73,124.3 20.71,115.62 39.16,105.99 45.85,103.04 51.39,101.06 57.12,99.41 62.92,98.05 75.74,94.14 89.19,92.49
+
+[waves]
+# enemy: <enemy def under assets/, omit for the built-in alien> | count: <n> | rate: <per minute> | wait: <bool fact, optional>

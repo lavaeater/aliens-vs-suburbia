@@ -1,0 +1,11 @@
+// © OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright
+(
+    name: "Saltsjö-Boo",
+    source: "assets/osm/nacka.osm",
+    output: Some("assets/campaigns/nacka/world/world.map"),
+    centre: Some((59.3341, 18.32382)),
+    size: Some((270.0, 420.0)),
+    rotation_deg: Some(0.0),
+    metres_per_tile: 3.0,
+    goal: Some((59.33545, 18.32382)),
+)

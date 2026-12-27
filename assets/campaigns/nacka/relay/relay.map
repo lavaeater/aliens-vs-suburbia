@@ -1,0 +1,30 @@
+[properties]
+name: Spetsv?gen 1
+base: campaigns/nacka/world/world.map
+stories: campaigns/nacka/relay/relay_story.ron
+loot: 2-3 per 80
+weapons: defs/Assault Rifle.ron, defs/Shotgun.ron, defs/Grenade Launcher.ron, defs/Lightning Gun.ron, defs/Pistol.ron
+escape_limit: 16
+townsfolk: 0
+
+[markers]
+marker: player | at: 15, 119
+marker: player | at: 17, 119
+marker: player | at: 15, 121
+marker: player | at: 17, 121
+marker: goal | at: 45, 18
+marker: spawn | at: 1, 84
+marker: spawn | at: 89, 92
+marker: spawn | at: 88, 59
+marker: spawn | at: 2, 36
+
+[zones]
+# North side of OSM way 220542760. The footprint occupies columns 44-47, rows 19-22.
+zone: relay | at: 42, 15 | size: 8, 4
+
+[waves]
+count: 16 | rate: 60
+enemy: defs/clatter_mouth.ron | count: 12 | rate: 54
+enemy: defs/clown_devil.ron | count: 12 | rate: 60
+enemy: defs/nurse_satan.ron | count: 8 | rate: 48 | wait: Objective.arrival
+enemy: defs/man_bear_pig.ron | count: 3 | rate: 24
