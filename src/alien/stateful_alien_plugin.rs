@@ -15,6 +15,9 @@ impl Plugin for StatefulAlienPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(WaveManager::default())
             .init_resource::<EnemyDefCache>()
+            // From the start: the player setup screen builds its previews' graphs before
+            // any match has begun.
+            .init_resource::<CreatureGraphs>()
             // The animation store is recreated on every game entry. Drop the
             // previous session's graph handles as well when the demo loops.
             .add_systems(
@@ -43,5 +46,18 @@ impl Plugin for StatefulAlienPlugin {
                     .run_if(in_state(GameState::InGame)),
             )
             .add_systems(FixedUpdate, lunge.run_if(in_state(GameState::InGame)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `build_enemy_anim_graphs` also runs on the player setup screen, before a match.
+    #[test]
+    fn creature_graphs_exist_before_a_match() {
+        let mut app = App::new();
+        app.add_plugins(StatefulAlienPlugin);
+        assert!(app.world().contains_resource::<CreatureGraphs>());
     }
 }
