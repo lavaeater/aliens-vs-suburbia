@@ -435,3 +435,54 @@ One extra 2718 Pixel infection pair in the same order reached 24
 monsters again. The longest outbreak frame was 30.44 ms optimized
 and 30.79 ms baseline. The late hitch remains unexplained. This repeat
 is separate from the 32 trials above.
+
+## Particle buffer reuse, 2026-12-27
+
+The particle renderer now uploads simulation steps together, reuses
+the collider and sort buffers, and caches compute and sort bind groups
+until their GPU resources change. Unchanged draw uniforms no longer
+trigger shader buffer asset updates. Simulation steps, shaders, draw
+order and particle counts are unchanged. This targets CPU preparation
+of GPU work. It does not reduce the number of particle dispatches.
+
+The local [Sprinkles copy](../vendor/bevy_sprinkles/LOCAL.md) documents
+the source, changes and reversal. Run `cargo test -p bevy_sprinkles --tests`
+separately from the game's tests.
+
+### 1080p High, 24 monsters, infection enabled
+
+Eight fresh runs compared the CPU-optimized build with particle reuse
+on the same RX 7600 XT. Seeds 42 and 43 each ran Nordic then Pixel.
+Seed 42 ran the baseline first for Nordic and second for Pixel. Seed 43
+reversed the build order. Each cell averages two runs. Keep comparisons
+within this batch because the desktop often paced both builds near 60 FPS.
+
+| Look | Opening FPS | Opening p99 ms | Full 20 s FPS | Full p99 ms |
+|---|---:|---:|---:|---:|
+| Nordic Noir | 58.25 → 58.94 | 26.78 → 29.22 | 58.69 → 59.40 | 26.04 → 26.98 |
+| Pixel Noir | 58.33 → 59.99 | 27.94 → 27.37 | 59.32 → 59.98 | 28.67 → 25.68 |
+
+Mean frame time in the first five seconds fell from 17.16 to 16.82 ms
+with 18.75 and 18.72 live monsters respectively. Opening p99 rose from
+27.36 to 28.30 ms. Nordic seed 43 with reuse included several approach
+stalls up to 146 ms and a 99 ms frame four seconds into combat.
+All are retained. Across the full outbreak, the AI faced fewer surviving
+monsters with reuse (10.55 vs 12.02 on average). The small FPS gain
+alone is inconclusive.
+
+A separate Nordic seed 43 pair sampled user CPU at 499 Hz. Both runs
+produced 1,200 outbreak frames, averaging 13.17 and 13.69 monsters.
+The longest outbreak frame was 29.52 ms before and 28.56 ms after.
+The cause of the earlier stalls is unresolved.
+
+| Sampled CPU work per outbreak frame | Before | With reuse |
+|---|---:|---:|
+| gpu_allocator symbols | 0.76 ms | 0.41 ms |
+| create_bind_group symbols | 0.63 ms | 0.31 ms |
+| wgpu symbols | 6.46 ms | 5.09 ms |
+| All sampled user threads | 35.43 ms | 31.54 ms |
+
+These estimates use the same approximate phase alignment as the CPU
+profile above. Symbol categories overlap. This pair suggests CPU savings
+but does not establish a GPU execution time improvement or guarantee
+smoother playback.

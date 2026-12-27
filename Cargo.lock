@@ -1985,7 +1985,6 @@ dependencies = [
 [[package]]
 name = "bevy_sprinkles"
 version = "0.4.0"
-source = "git+https://github.com/doceazedo/sprinkles?rev=7d8cae40af1213990e2586dd20474ba4c91d8539#7d8cae40af1213990e2586dd20474ba4c91d8539"
 dependencies = [
  "bevy",
  "bitflags 2.13.2",
