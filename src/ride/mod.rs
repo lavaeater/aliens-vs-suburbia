@@ -38,13 +38,11 @@ use crate::general::systems::map_systems::{TileDefinitions, map_loader};
 use crate::gore::components::DamageKind;
 use crate::infestation::hunters::tile_of;
 use crate::map::ground::GroundHeight;
-use crate::physics::prelude::{
-    CollisionLayers, LinearVelocity, Position, TransformInterpolation,
-};
+use crate::physics::prelude::{CollisionLayers, LinearVelocity, Position, TransformInterpolation};
 use crate::player::components::{Player, PlayerDead, PlayerSlot};
 use route::{Route, dragged};
-use wheel::Car;
 use turbofacts::Facts;
+use wheel::Car;
 
 /// The car's size, of a model in metres: the characters are half a metre tall.
 const CAR_SCALE: f32 = 0.5;
@@ -79,11 +77,11 @@ const ON_GRASS: f32 = 0.7;
 const ROAD_HALF_WIDTH: f32 = 3.5;
 /// The arrows that show the way: how many, how far apart, and from where.
 const ARROWS: usize = 4;
-const ARROW_EVERY: f32 = 1.6;
-const ARROW_FROM: f32 = 2.4;
+const ARROW_EVERY: f32 = 1.25;
+const ARROW_FROM: f32 = 1.5;
 /// How far ahead of the car the camera looks as well, and how much that counts (a player is 1).
-const LOOK_AHEAD: f32 = 7.0;
-const LOOK_WEIGHT: f32 = 2.0;
+const LOOK_AHEAD: f32 = 3.0;
+const LOOK_WEIGHT: f32 = 1.0;
 
 /// The level's car. Default (no route) on a level without one.
 #[derive(Resource, Default)]
@@ -117,10 +115,14 @@ impl Ride {
     /// Put the car where the route is, `along`.
     fn follow_route(&mut self) {
         let (at, dir) = self.route.at(self.along);
-        self.car = Car { at, dir, ..self.car };
+        self.car = Car {
+            at,
+            dir,
+            ..self.car
+        };
     }
 
-    /// Which way a driver should steer to follow the route (`--smoke`).
+    /// Which way a driver should steer to follow the route (`--demo` and `--smoke`).
     pub fn way(&self) -> Vec2 {
         (self.route.at(self.along + 3.5).0 - self.car.at).normalize_or_zero()
     }
@@ -185,7 +187,12 @@ impl Plugin for RidePlugin {
         app.init_resource::<Ride>()
             .add_systems(
                 Update,
-                (start_ride.after(map_loader), send_monsters, ride_facts, show_way)
+                (
+                    start_ride.after(map_loader),
+                    send_monsters,
+                    ride_facts,
+                    show_way,
+                )
                     .chain()
                     .run_if(in_state(GameState::InGame)),
             )
@@ -240,7 +247,12 @@ fn start_ride(
         *ride = Ride::default();
         let Some(rules) = &map.ride else { continue };
         // Map coordinates: the game pads the map with a tile all round.
-        let route = Route::new(rules.route.iter().map(|&[x, y]| Vec2::new(x + 1.0, y + 1.0)));
+        let route = Route::new(
+            rules
+                .route
+                .iter()
+                .map(|&[x, y]| Vec2::new(x + 1.0, y + 1.0)),
+        );
         *ride = Ride {
             route,
             top_speed: rules.speed,
@@ -640,6 +652,65 @@ mod tests {
     }
 
     #[test]
+    fn ride_hud_hides_defence_rules_and_restores_them_on_exit() {
+        use crate::ui::spawn_ui::{
+            HudAlienCount, HudAlienMeter, HudWaveInfo, match_hud_visibility,
+        };
+        let mut app = App::new();
+        app.insert_resource(ride())
+            .init_resource::<crate::infestation::Infestation>()
+            .add_systems(Update, match_hud_visibility);
+        let count = app.world_mut().spawn((Node::default(), HudAlienCount)).id();
+        let meter = app.world_mut().spawn((Node::default(), HudAlienMeter)).id();
+        let wave = app.world_mut().spawn((Node::default(), HudWaveInfo)).id();
+        app.update();
+        assert_eq!(
+            app.world().get::<Node>(count).unwrap().display,
+            Display::Flex
+        );
+        for id in [wave, meter] {
+            assert_eq!(app.world().get::<Node>(id).unwrap().display, Display::None);
+        }
+        app.insert_resource(Ride::default());
+        app.update();
+        for id in [wave, meter] {
+            assert_eq!(app.world().get::<Node>(id).unwrap().display, Display::Flex);
+        }
+    }
+
+    #[test]
+    fn the_salem_finale_is_drivable_on_the_composed_map() {
+        let (map, _) =
+            crate::map::text_format::load_level("assets/campaigns/gis/gis_06/gis_06.map").unwrap();
+        let rules = map.ride.expect("the getaway SUV");
+        assert!(rules.driven);
+        assert!(std::path::Path::new("assets").join(&rules.car).is_file());
+        let open = |p: Vec2| {
+            let (x, y) = tile_of(p.extend(0.).xzy());
+            x > 0
+                && y > 0
+                && map
+                    .tiles
+                    .get(y - 1)
+                    .and_then(|row| row.get(x - 1))
+                    .is_some_and(|&tile| crate::map::reach::enemy_passable(tile))
+        };
+        let route = Route::new(rules.route.iter().map(|&[x, y]| Vec2::new(x + 1., y + 1.)));
+        let mut ride = Ride { route, ..default() };
+        ride.follow_route();
+        let end = ride.route.at(ride.route.length()).0;
+        assert!(ride.route.length() > 300.);
+        for _ in 0..(120 * 20) {
+            ride.car = ride.car.step(ride.way(), rules.speed, 0.05, &open).0;
+            ride.along = ride.route.nearest(ride.car.at);
+            if ride.car.at.distance(end) < THERE {
+                return;
+            }
+        }
+        panic!("SUV stopped at {:?}, {} m along", ride.car, ride.along);
+    }
+
+    #[test]
     fn the_wheel_goes_round_those_on_their_feet() {
         assert_eq!(next_driver(0, &[0, 1, 3]), Some(1));
         assert_eq!(next_driver(1, &[0, 1, 3]), Some(3));
@@ -650,9 +721,7 @@ mod tests {
     #[test]
     fn the_waves_go_round_until_it_gets_there() {
         let mut ride = ride();
-        let came: String = (0..60)
-            .filter_map(|_| ride.due(0.1).flatten())
-            .collect();
+        let came: String = (0..60).filter_map(|_| ride.due(0.1).flatten()).collect();
         assert!(came.starts_with("aabaab"), "{came}");
         assert_eq!(Ride::default().due(1.0), None, "no waves, no monsters");
     }

@@ -1,5 +1,25 @@
 # Playtest
 
+## Salem campaign playtest
+
+The default campaign is `gis`. Run `cargo run -- --play --campaign gis` for the
+full sequence, or add `--level 6` for the [SUV getaway](ride.md). The older
+five-level neighbourhood campaign described below is historical.
+
+| Level | What to check |
+|---|---|
+| 1 · Fjärilstigen 74 | Follow the marker, trigger the outbreak, destroy both nests and clear the remaining attackers. |
+| 2 · The Blocks | Hold the courtyard. Let one through and verify the last wave still clears. The twelfth escape loses the level. |
+| 3 · Fire Down Below | Try the grenade launcher and pistol. Defend the low road against four waves. The twelfth escape loses the level. |
+| 4 · The Long Road | Test tower placement with the starting budget of at least 300 coins. The tenth escape loses the level. |
+| 5 · The Whole Town | Destroy eight nests, clear the streets and keep at least one neighbour alive. |
+| 6 · The Way Out | Drive to the exit. Check solo firing, co-op handoff, passenger aim and the final victory screen. |
+
+The headless `campaigns` test uses `--win-after 30` to exercise transitions.
+It cannot establish that the normal objectives are achievable. For a live
+solo drive use `cargo run -- --demo --campaign gis --level 6 --seed 42`.
+The demo replays its selected level, so use normal play to check the ending.
+
 ## Purpose
 
 This is to be considered a sort of spike. Take the game in its current state and take it to a play-testable state. To do that we simply have to decide what needs to be in a play-testable game - but also what the playtest should be. I think of the playtest as an event. It could be inviting friends or family to play the game in some form or another, together, on a big screen.
