@@ -87,7 +87,8 @@ impl Plugin for PlayerPlugin {
                 (
                     auto_outline_scenes
                         .run_if(not(resource_exists::<crate::plain_look::PlainLook>)),
-                    sync_outline_with_visibility,
+                    outline_enemy_meshes.after(auto_outline_scenes),
+                    sync_outline_with_visibility.after(outline_enemy_meshes),
                     retune_outlines.run_if(
                         resource_changed::<OutlineLook>
                             .or_else(resource_changed::<LookMode>)
@@ -175,6 +176,7 @@ fn reset_ability_input(mut input: ResMut<AbilityInput>) {
 
 #[allow(clippy::type_complexity)]
 fn auto_outline_scenes(
+    enemies: Query<(), With<crate::alien::enemy_defs::EnemyDef>>,
     mut commands: Commands,
     look: Option<Res<OutlineLook>>,
     mode: Option<Res<LookMode>>,
@@ -184,6 +186,7 @@ fn auto_outline_scenes(
         (
             With<WorldAssetRoot>,
             Without<AsyncWorldInheritOutline>,
+            Without<EnemyOutline>,
             Without<Floor>,
             Without<Foliage>,
         ),
@@ -195,14 +198,90 @@ fn auto_outline_scenes(
         // queueing the command and the buffers being applied — the character editor's model swap
         // does exactly that on the frame it changes character — and a plain `insert` on a
         // despawned entity is a hard error that takes the app down.
-        commands.entity(entity).try_insert((
-            OutlineVolume {
-                visible: width > 0.0,
-                width,
-                colour,
-            },
-            AsyncWorldInheritOutline::default(),
-        ));
+        commands.entity(entity).try_insert(OutlineVolume {
+            visible: width > 0.0,
+            width,
+            colour,
+        });
+        if enemies.contains(entity) {
+            commands.entity(entity).try_insert(EnemyOutline);
+        } else {
+            commands
+                .entity(entity)
+                .try_insert(AsyncWorldInheritOutline::default());
+        }
+    }
+}
+
+#[derive(Component)]
+struct EnemyOutline;
+
+#[derive(Component)]
+struct EnemyOutlineReady;
+
+// Enemy rigs are immutable world instances. Only the paths from their meshes
+// to the outline source need inherited state. Leave player equipment and other
+// scenes on the plugin's dynamic path.
+fn outline_enemy_meshes(
+    mut commands: Commands,
+    instances: Query<(Entity, &WorldInstance), (With<EnemyOutline>, Without<EnemyOutlineReady>)>,
+    spawner: Res<WorldInstanceSpawner>,
+    meshes: Query<(), With<Mesh3d>>,
+    parents: Query<&ChildOf>,
+) {
+    for (root, instance) in &instances {
+        if !spawner.instance_is_ready(**instance) {
+            continue;
+        }
+        let mut paths = std::collections::HashSet::new();
+        for mesh in spawner
+            .iter_instance_entities(**instance)
+            .filter(|e| meshes.contains(*e))
+        {
+            inherit_mesh_path(root, mesh, &parents, &mut paths, &mut commands);
+        }
+        commands.entity(root).try_insert(EnemyOutlineReady);
+    }
+}
+
+fn inherit_mesh_path(
+    root: Entity,
+    mesh: Entity,
+    parents: &Query<&ChildOf>,
+    paths: &mut std::collections::HashSet<Entity>,
+    commands: &mut Commands,
+) {
+    for e in std::iter::once(mesh).chain(parents.iter_ancestors(mesh)) {
+        if e == root || !paths.insert(e) {
+            break;
+        }
+        commands.entity(e).try_insert(InheritOutline);
+    }
+}
+
+#[test]
+fn outline_paths_include_mesh_ancestors_but_skip_unattached_bones() {
+    use bevy::ecs::system::RunSystemOnce;
+    let mut world = World::new();
+    let root = world.spawn_empty().id();
+    let joint = world.spawn(ChildOf(root)).id();
+    let bone = world.spawn(ChildOf(joint)).id();
+    let body = world.spawn(ChildOf(joint)).id();
+    let eyes = world.spawn(ChildOf(joint)).id();
+    world
+        .run_system_once(move |parents: Query<&ChildOf>, mut commands: Commands| {
+            let mut paths = std::collections::HashSet::new();
+            for mesh in [body, eyes] {
+                inherit_mesh_path(root, mesh, &parents, &mut paths, &mut commands);
+            }
+            assert_eq!(paths.len(), 3);
+        })
+        .unwrap();
+    for e in [body, eyes, joint] {
+        assert!(world.get::<InheritOutline>(e).is_some());
+    }
+    for e in [bone, root] {
+        assert!(world.get::<InheritOutline>(e).is_none());
     }
 }
 

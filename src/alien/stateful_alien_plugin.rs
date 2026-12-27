@@ -1,10 +1,11 @@
 use crate::alien::enemy_defs::{
-    EnemyDefCache, build_enemy_anim_graphs, preload_enemy_defs, ranged_attacks,
+    CreatureGraphs, EnemyDefCache, build_enemy_anim_graphs, preload_enemy_defs, ranged_attacks,
+    select_creature_graph,
 };
 use crate::alien::systems::spawn_aliens::{alien_spawner_system, spawn_aliens};
+use crate::alien::traits::{lunge, use_traits};
 use crate::alien::wave_manager::{WaveManager, wave_system};
 use crate::game_state::GameState;
-use crate::alien::traits::{lunge, use_traits};
 use bevy::app::{App, FixedUpdate, Plugin, Update};
 use bevy::prelude::{IntoScheduleConfigs, in_state};
 
@@ -14,6 +15,20 @@ impl Plugin for StatefulAlienPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(WaveManager::default())
             .init_resource::<EnemyDefCache>()
+            // The animation store is recreated on every game entry. Drop the
+            // previous session's graph handles as well when the demo loops.
+            .add_systems(
+                bevy::prelude::OnEnter(GameState::InGame),
+                |mut commands: bevy::prelude::Commands| {
+                    commands.insert_resource(CreatureGraphs::default());
+                },
+            )
+            .add_systems(
+                bevy::app::PostUpdate,
+                select_creature_graph
+                    .before(bevy::app::AnimationSystems)
+                    .run_if(in_state(GameState::InGame)),
+            )
             .add_systems(
                 Update,
                 (

@@ -326,7 +326,9 @@ fn print_help() {
     println!("                                             Launch the map editor TUI");
     println!("  cargo run -- --window-1080p              Open a 1920x1080 window");
     println!("  cargo run -- --demo                       AI plays the selected level on a loop");
-    println!("  cargo run -- --demo --perf --trace-outbreak    Log frame timings and quit 20s after outbreak");
+    println!(
+        "  cargo run -- --demo --perf --trace-outbreak    Log frame timings and quit 20s after outbreak"
+    );
     println!(
         "  cargo run -- --play --smoke                Kill, blow up and build on their own (a crash / load test)"
     );
@@ -460,7 +462,15 @@ fn main() -> std::process::ExitCode {
         .register_type::<AvoidWallsData>()
         .register_type::<ApproachAndAttackPlayerData>()
         .add_plugins({
-            let plugins = default_plugins().set(LogPlugin {
+            // Transform propagation spins idle workers while the last rig finishes.
+            // Leave CPU time for the render thread and driver on many-core hosts.
+            let mut pools = bevy::app::TaskPoolPlugin::default();
+            pools.task_pool_options.compute.max_threads = std::env::var("AVS_COMPUTE_THREADS")
+                .ok()
+                .and_then(|s| s.parse::<usize>().ok())
+                .filter(|&n| n > 0)
+                .unwrap_or(5);
+            let plugins = default_plugins().set(pools).set(LogPlugin {
                 filter: "wgpu_core=warn,wgpu_hal=warn".into(),
                 level: log::Level::INFO,
                 ..Default::default()

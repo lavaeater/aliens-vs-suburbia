@@ -16,9 +16,7 @@ use bevy::prelude::*;
 use bevy::world_serialization::WorldAsset;
 
 use crate::alien::components::general::Alien;
-use crate::animation::animation_plugin::{
-    AnimationStore, CurrentAnimationKey, get_child_with_component_recursive,
-};
+use crate::animation::animation_plugin::{AnimationKey, AnimationStore, CurrentAnimationKey};
 use crate::assets::asset_definition::{
     AssetDefinition, EnemyAttack, EnemyProps, EnemyTrait, ModelType,
 };
@@ -196,10 +194,10 @@ pub fn build_enemy_anim_graphs(
     asset_server: Res<AssetServer>,
     anim_store: Option<ResMut<AnimationStore>>,
     mut animation_graphs: ResMut<Assets<AnimationGraph>>,
-    animated: Query<(Entity, &CurrentAnimationKey)>,
-    child_query: Query<&Children>,
-    mut anim_player_query: Query<&mut AnimationPlayer>,
-    graph_handles: Query<(), With<AnimationGraphHandle>>,
+    mut variants: ResMut<CreatureGraphs>,
+    animated: Query<&CurrentAnimationKey>,
+    parents: Query<&ChildOf>,
+    mut unbound: Query<(Entity, &mut AnimationPlayer), Without<AnimationGraphHandle>>,
     mut commands: Commands,
 ) {
     let Some(mut store) = anim_store else { return };
@@ -226,7 +224,19 @@ pub fn build_enemy_anim_graphs(
             continue;
         }
         let (graph, anims, strides) = build_graph(Some(def), None, gltf, &gltf_nodes, &extra);
+        let mut singles = HashMap::new();
+        for key in [AnimationKey::Walk, AnimationKey::Punch, AnimationKey::Idle] {
+            if let Some(&[node]) = anims.get(&key).map(Vec::as_slice) {
+                let single = single_clip_graph(&graph, node);
+                singles.insert(node, animation_graphs.add(single));
+            }
+        }
         let handle = animation_graphs.add(graph);
+        let index = variants.groups.len();
+        for graph in singles.values().chain([&handle]) {
+            variants.lookup.insert(graph.id(), index);
+        }
+        variants.groups.push((handle.clone(), singles));
         store.strides.insert(path.clone(), strides);
         store.anims.insert(path.clone(), anims);
         store.graphs.insert(path.clone(), handle);
@@ -234,28 +244,61 @@ pub fn build_enemy_anim_graphs(
     }
 
     // Late binding: models already animated but without a graph (spawned before it existed).
-    for (entity, key) in animated.iter() {
+    for (anim_entity, mut player) in &mut unbound {
+        let Some(key) = std::iter::once(anim_entity)
+            .chain(parents.iter_ancestors(anim_entity))
+            .find_map(|e| animated.get(e).ok())
+        else {
+            continue;
+        };
         if !cache.contains(&key.group) {
             continue;
         }
         let Some(graph_handle) = store.graphs.get(&key.group) else {
             continue;
         };
-        let Some(anim_entity) =
-            get_child_with_component_recursive(entity, &child_query, &anim_player_query)
-        else {
-            continue;
-        };
-        if graph_handles.contains(anim_entity) {
-            continue;
-        }
-        let Ok(mut player) = anim_player_query.get_mut(anim_entity) else {
-            continue;
-        };
         commands
             .entity(anim_entity)
             .try_insert(AnimationGraphHandle(graph_handle.clone()));
         store.play(&key.group, key.key, &mut player, 0.0);
+    }
+}
+
+// Bevy walks all connected clip nodes per bone, even when only one is playing.
+// Keep the original indices for seeks, masks, events and transitions. Only the
+// root edges change, so switching graphs never restarts the AnimationPlayer.
+fn single_clip_graph(full: &AnimationGraph, node: AnimationNodeIndex) -> AnimationGraph {
+    let mut graph = full.clone();
+    graph.graph.clear_edges();
+    graph.add_edge(graph.root, node);
+    graph
+}
+
+type SingleClips = HashMap<AnimationNodeIndex, Handle<AnimationGraph>>;
+
+#[derive(Resource, Default)]
+pub struct CreatureGraphs {
+    lookup: HashMap<AssetId<AnimationGraph>, usize>,
+    groups: Vec<(Handle<AnimationGraph>, SingleClips)>,
+}
+
+pub fn select_creature_graph(
+    variants: Res<CreatureGraphs>,
+    mut players: Query<(&AnimationPlayer, &mut AnimationGraphHandle)>,
+) {
+    for (player, mut current) in &mut players {
+        let Some(&index) = variants.lookup.get(&current.0.id()) else {
+            continue;
+        };
+        let (full, singles) = &variants.groups[index];
+        let mut active = player.playing_animations();
+        let next = match (active.next(), active.next()) {
+            (Some((node, _)), None) => singles.get(node).unwrap_or(full),
+            _ => full,
+        };
+        if current.0 != *next {
+            current.0 = next.clone();
+        }
     }
 }
 
@@ -327,6 +370,51 @@ pub fn ranged_attacks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn single_clip_preserves_node_and_clock_and_blends_use_full_graph() {
+        let mut graph = AnimationGraph::new();
+        let other = graph.add_clip(default(), 1., graph.root);
+        let walk = graph.add_clip_with_mask(default(), 8, 1., graph.root);
+        let single = single_clip_graph(&graph, walk);
+        assert_eq!(
+            single.graph.neighbors(single.root).collect::<Vec<_>>(),
+            [walk]
+        );
+        assert_eq!(single.get(walk).unwrap().mask, 8);
+        assert_eq!(graph.graph.edge_count(), 2);
+
+        let mut assets = Assets::default();
+        let full = assets.add(graph);
+        let fast = assets.add(single);
+        let mut app = App::new();
+        app.insert_resource(CreatureGraphs {
+            lookup: HashMap::from([(full.id(), 0), (fast.id(), 0)]),
+            groups: vec![(full.clone(), HashMap::from([(walk, fast.clone())]))],
+        })
+        .add_systems(Update, select_creature_graph);
+        let mut player = AnimationPlayer::default();
+        player.play(walk).set_seek_time(0.75).set_speed(-1.);
+        let e = app
+            .world_mut()
+            .spawn((player, AnimationGraphHandle(full.clone())))
+            .id();
+        app.update();
+        assert_eq!(app.world().get::<AnimationGraphHandle>(e).unwrap().0, fast);
+        app.world_mut()
+            .get_mut::<AnimationPlayer>(e)
+            .unwrap()
+            .play(other);
+        app.update();
+        assert_eq!(app.world().get::<AnimationGraphHandle>(e).unwrap().0, full);
+        let active = app
+            .world()
+            .get::<AnimationPlayer>(e)
+            .unwrap()
+            .animation(walk)
+            .unwrap();
+        assert_eq!((active.seek_time(), active.speed()), (0.75, -1.));
+    }
 
     #[test]
     fn the_default_enemy_is_an_enemy_def() {
