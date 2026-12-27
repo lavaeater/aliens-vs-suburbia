@@ -1,10 +1,13 @@
-// Placeholder text.
 (
     title: "Den sista bilen",
     lines: [
-        "Placeholder: Nycklarna satt i. Ingen frågade vems bilen var.",
+        "Nycklarna satt i. Ingen frågade vems bilen var.",
         "",
-        "Upp på taket. Skjut allt som håller sig fast.",
+        "Spelare 1 kör. Styr som när du går och följ de gula pilarna.",
+        "Är du ensam kan du skjuta medan du kör.",
+        "",
+        "Ni andra tar taket. Skjut loss allt som klamrar sig fast.",
+        "Föraren kan lämna över ratten med Interagera.",
     ],
     style: Scroll(tilt: 0.0),
     speed: 55.0,

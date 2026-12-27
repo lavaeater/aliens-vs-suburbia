@@ -194,13 +194,15 @@ pub(crate) fn derive_world_facts(
         i64::from(level_tracker.aliens_to_spawn),
     );
     let all_waves_done = wave_manager.as_ref().is_none_or(|wm| !wm.waves_remaining());
-    let all_killed = level_tracker.aliens_to_spawn > 0
-        && level_tracker.aliens_killed >= level_tracker.aliens_to_spawn;
-    set_bool_if_changed(
-        &mut facts,
-        keys::ALL_ALIENS_DEAD,
-        all_waves_done && all_killed,
-    );
+    // Goal arrivals despawn without a kill. Account for them without awarding
+    // points, and never emit a win alongside the escape loss on the final wave.
+    let escaped = level_tracker.aliens_reached_goal;
+    let over_limit = escaped >= level_tracker.aliens_win_cut_off;
+    let cleared = level_tracker.aliens_to_spawn > 0
+        && level_tracker.aliens_killed.saturating_add(escaped) >= level_tracker.aliens_to_spawn
+        && aliens.is_empty()
+        && !over_limit;
+    set_bool_if_changed(&mut facts, keys::ALL_ALIENS_DEAD, all_waves_done && cleared);
 
     // Aliens escaping the goal -> the escape-loss condition.
     set_if_changed(
@@ -213,11 +215,7 @@ pub(crate) fn derive_world_facts(
         keys::ALIENS_ESCAPED_CUTOFF,
         i64::from(level_tracker.aliens_win_cut_off),
     );
-    set_bool_if_changed(
-        &mut facts,
-        keys::TOO_MANY_ALIENS_ESCAPED,
-        level_tracker.aliens_reached_goal >= level_tracker.aliens_win_cut_off,
-    );
+    set_bool_if_changed(&mut facts, keys::TOO_MANY_ALIENS_ESCAPED, over_limit);
 
     // Score aggregates (summed across players) for HUD/telemetry/future stories.
     let shots_fired: u32 = scores.iter().map(|s| s.shots_fired).sum();
@@ -282,6 +280,37 @@ fn log_story_effects(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escaped_enemies_resolve_the_wave_but_do_not_score_or_override_a_loss() {
+        let mut app = App::new();
+        app.init_resource::<Facts>()
+            .init_resource::<TeamWallet>()
+            .insert_resource(LevelTracker {
+                aliens_to_spawn: 12,
+                aliens_killed: 11,
+                aliens_reached_goal: 1,
+                aliens_win_cut_off: 2,
+                ..LevelTracker::default()
+            })
+            .init_resource::<WaveManager>()
+            .add_systems(Update, derive_world_facts);
+        app.update();
+        assert!(!app.world().resource::<Facts>().bool(keys::ALL_ALIENS_DEAD));
+        app.world_mut().resource_mut::<WaveManager>().waves.clear();
+        app.update();
+        let facts = app.world().resource::<Facts>();
+        assert!(facts.bool(keys::ALL_ALIENS_DEAD));
+        assert_eq!(facts.try_int(keys::ENEMY_KILL_COUNT), Some(11));
+        assert!(!facts.bool(keys::TOO_MANY_ALIENS_ESCAPED));
+        let mut tracker = app.world_mut().resource_mut::<LevelTracker>();
+        tracker.aliens_killed = 10;
+        tracker.aliens_reached_goal = 2;
+        app.update();
+        let facts = app.world().resource::<Facts>();
+        assert!(!facts.bool(keys::ALL_ALIENS_DEAD));
+        assert!(facts.bool(keys::TOO_MANY_ALIENS_ESCAPED));
+    }
 
     #[test]
     fn objectives_are_done_when_every_one_is_true_or_there_are_none() {

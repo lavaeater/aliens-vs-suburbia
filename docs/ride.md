@@ -25,7 +25,25 @@ car: packs/city/SUV.glb | speed: 5.5 | driver: player | route: 0.94,52.95 4.61,5
 - The player markers go near the start; everyone is put on the car when the level starts, and
   after a respawn.
 
-`gis_06` ("The Way Out") is the first one: 400 m from the western edge to the southern one. Its
-route is a first guess.
+## Salem finale
+
+The sixth and final level of the default GIS campaign, “The Way Out”,
+uses the player-driven SUV. The 318 m route runs from the western edge
+to the southern exit. The car idles for four seconds at the start.
+
+```sh
+cargo run -- --play --campaign gis --level 6
+cargo run -- --play --campaign gis --level 6 --players 2
+cargo run -- --demo --campaign gis --level 6 --seed 42
+```
+
+The two-player shortcut uses the keyboard and a gamepad. In demo mode
+the solo player follows the road while aiming independently at hunters.
+The demo replays the level after the result card.
+
+For a quick geometry check run `cargo test the_salem_finale`. This drives
+the SUV against the composed map at 20 Hz without enemies. For a live
+playtest check that the driver and arrows stay in view, hand off the wheel
+with Interact, then reach the southern exit and check the victory card.
 
 Not done: a car that can break down, weapons mounted on it.

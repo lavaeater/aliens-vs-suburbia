@@ -940,6 +940,7 @@ pub fn update_anim_mapping_labels(
 
 #[allow(clippy::type_complexity)]
 pub fn match_hud_visibility(
+    ride: Res<crate::ride::Ride>,
     infestation: Res<crate::infestation::Infestation>,
     mut labels: Query<
         (&mut Node, Has<HudAlienCount>),
@@ -951,10 +952,10 @@ pub fn match_hud_visibility(
         )>,
     >,
 ) {
-    // Infestations have neither an escape limit nor a wave countdown. Keep
+    // Rides and infestations have no escape limit or wave countdown. Keep
     // the approach free of combat counters until the outbreak starts.
     for (mut node, count) in &mut labels {
-        let show = infestation.rules.is_none() || (count && !infestation.held);
+        let show = (infestation.rules.is_none() && !ride.is_on()) || (count && !infestation.held);
         let display = if show { Display::Flex } else { Display::None };
         if node.display != display {
             node.display = display;

@@ -1,5 +1,4 @@
 // gis_05's own stories, loaded on top of the base level-flow ones (`MapFile::stories`).
-// Format: see assets/campaigns/main/level_01/level_01_story.ron. Placeholder texts.
 [
     (
         name: "gis_05 intro",

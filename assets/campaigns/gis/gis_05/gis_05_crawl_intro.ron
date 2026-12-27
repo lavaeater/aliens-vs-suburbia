@@ -1,13 +1,11 @@
-// gis_05's intro crawl (placeholder). Fields: see
-// assets/campaigns/main/level_01/level_01_crawl_intro.ron. Latin letters (å ä ö) are fine; no emoji.
 (
-    title: "PLACEHOLDER: THE WHOLE TOWN",
+    title: "THE WHOLE TOWN",
     lines: [
         "They are not coming down the roads any more.",
         "",
         "They are coming up out of the lawns, all over town.",
         "",
-        "Find the spawners. Burn them out. Save who you can...",
+        "Destroy all eight nests. Keep at least one neighbour alive.",
     ],
     style: Scroll(tilt: 0.0),
     speed: 55.0,

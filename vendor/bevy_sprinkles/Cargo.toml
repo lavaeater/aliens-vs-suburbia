@@ -1,0 +1,42 @@
+[package]
+name = "bevy_sprinkles"
+version = "0.4.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "GPU particle system for Bevy"
+readme = "README.md"
+repository = "https://github.com/doceazedo/sprinkles"
+keywords = ["bevy", "particle-system", "particles", "vfx"]
+categories = ["game-development", "simulation"]
+
+[lints.clippy]
+type_complexity = "allow"
+too_many_arguments = "allow"
+
+[features]
+default = ["preset-textures"]
+preset-textures = []
+
+[dependencies]
+bevy = { version = "0.20", default-features = false, features = [
+    "default_app",
+    "default_platform",
+    "3d_api",
+    "3d_bevy_render",
+    "ui_api",
+    "ui_bevy_render",
+    "picking",
+    "bevy_ui_widgets",
+    "system_clipboard",
+    "bevy_scene",
+    # "reflect_auto_register",
+] }
+serde = { version = "1", features = ["derive"] }
+ron = "0.10"
+thiserror = "2"
+bytemuck = { version = "1.14", features = ["derive"] }
+bitflags = { version = "2", features = ["serde"] }
+paste = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = "1"

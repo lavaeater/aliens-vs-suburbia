@@ -246,6 +246,7 @@ fn steer(grid: &Grid, field: &FlowField, here: Vec2) -> Vec2 {
 
 #[allow(clippy::type_complexity)]
 fn drive(
+    ride: Res<crate::ride::Ride>,
     settings: Res<GameSettings>,
     route: Res<Route>,
     mut players: Query<
@@ -280,12 +281,12 @@ fn drive(
                 pilot.direction = delta.normalize_or_zero();
                 let visible = distance < 10. && clear(&route.grid, here, there, 0.);
                 shooting = visible;
-                if visible && distance < 2.5 && task != Task::DestroyNest {
+                if !ride.is_on() && visible && distance < 2.5 && task != Task::DestroyNest {
                     let away = -pilot.direction;
                     if clear(&route.grid, here, here + away, 0.22) {
                         walk = away;
                     }
-                } else if !visible || distance > 5. {
+                } else if !ride.is_on() && (!visible || distance > 5.) {
                     let goal = tile(there);
                     if pilot.goal != Some(goal) {
                         pilot.path = FlowField::build(&route.grid, goal);
@@ -294,6 +295,10 @@ fn drive(
                     walk = steer(&route.grid, &pilot.path, here);
                 }
             }
+        }
+        // Aim independently. Chasing a hunter would steer the SUV off the road.
+        if ride.is_on() {
+            walk = ride.way();
         }
         if !shooting && walk != Vec2::ZERO {
             pilot.direction = walk.normalize();
