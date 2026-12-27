@@ -203,3 +203,25 @@ The glow uses up to four nearby lights on High and one at the camera
 focus on Low. With both Alien fog and Alien glow on, the haze also picks
 up the configured tint as density increases. The streetlamp bulbs, light
 pools and wet-road reflections dim together.
+
+## Fast volumetric fog
+
+On High, open **F12 → Fast fog** to compare the optimized light integration
+with Bevy's original volumetric fog. Ctrl+Insert saves the active look's
+local profile. The equivalent top-level RON field is `fast_fog: true` or
+`fast_fog: false`. It defaults on in the shipped Nordic Noir profile and
+off in Pixel Noir. Older local profiles without the field keep stock fog.
+The toggle changes the shader and can cause a brief pipeline rebuild.
+Low quality and Ctrl+O fog-off still skip the volumetric pass.
+
+The optimized path uses the same density, colour, shadows, lamp flicker
+and `fog_steps`. On a ray entirely inside one lighting cluster it reads
+the light list once, then integrates each lamp along the ray. Samples
+outside that lamp's range or cone skip shadow sampling. The accumulation
+order changes, so tiny floating-point differences are possible. Rays
+crossing cluster boundaries and textured densities keep Bevy's loop.
+
+The code specializes Bevy 0.20's embedded WESL source in memory. Disabling
+Fast fog or leaving Noir restores the original asset. On engine upgrades
+check the insertion point in `src/retro/noir/fog.rs` and test the shader
+in-game. An unrecognized insertion point leaves the stock shader in place.

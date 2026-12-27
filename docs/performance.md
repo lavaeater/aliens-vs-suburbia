@@ -335,3 +335,40 @@ During the first five seconds, auxiliary view costs went from 2.09 to
 0.94 ms on CPU and 1.53 to 0.58 ms on GPU. Physics stayed close to
 0.27 ms per fixed step. These samples can lag the event and overlap
 other work. Do not sum them to estimate frame duration.
+
+## Fast fog comparison, 2026-12-27
+
+Repeated the 1080p swarm test on the same RX 7600 XT, Ryzen 7 3800X and
+High settings. The previous shadow and emitter optimizations are active
+in *both* columns. A single executable ran 32 times with temporary
+profile copies. Each seed, look and infection combination got a pair of
+adjacent runs with only `fast_fog` changed. Start with stock for the first
+pair on 42 and 99, fast on 43 and 2718, and reverse within each successive
+pair. Using the letters above, the orders were BDAC, CADB, ABCD and DCBA
+for 42, 43, 99 and 2718 respectively. Each run used 28 fog samples.
+
+| Look | Infection | Fog GPU ms | Total frame ms | FPS, first 5 s | FPS, full 20 s |
+|---|---|---:|---:|---:|---:|
+| Nordic Noir | Off | 4.97 → 1.92 | 15.83 → 15.70 | 63.3 → 64.0 | 64.1 → 66.0 |
+| Nordic Noir | On | 5.41 → 1.93 | 16.31 → 16.32 | 61.4 → 61.4 | 62.0 → 62.8 |
+| Pixel Noir | Off | 1.07 → 0.29 | 15.84 → 16.05 | 63.3 → 62.4 | 64.8 → 64.9 |
+| Pixel Noir | On | 1.25 → 0.30 | 15.81 → 16.02 | 63.5 → 62.5 | 65.4 → 64.5 |
+
+Arrows show stock → fast. Timings use [0, 5) seconds from Outbreak,
+averaging per-run frame durations and per-run rolling GPU diagnostic
+samples separately. All 16 pairs spent less GPU time on fog. Across
+infection settings Nordic Noir dropped from 5.19 to 1.92 ms and Pixel
+Noir from 1.16 to 0.30 ms. The full set covered 65,312 measured frames
+including the approach. Every run peaked at 24 monsters.
+
+Total frame time changed little. During arrival, the mean per-run p99
+went from 21.68 to 21.89 ms. Some runs paced near 60 FPS. One stock
+Nordic run (43, infection on) had a 227 ms frame after the first five
+seconds. All measurements are retained. The demo AI and GPU clock can
+vary between runs. Neither the outlier nor small FPS differences can be
+attributed confidently to fog alone.
+
+Use Fast fog by default on Nordic Noir for GPU headroom. It stays
+optional on Pixel Noir given the smaller absolute saving and slightly
+lower measured arrival FPS. See [visual looks](visual-looks.md) for the
+switch and fallback behavior.

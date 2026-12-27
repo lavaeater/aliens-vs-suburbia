@@ -1,5 +1,6 @@
 //! Runtime overrides. Keep the saved F12 settings and the original assets intact.
 pub(super) mod buildings;
+mod fog;
 pub(crate) mod infection;
 pub(crate) mod spill;
 mod weather;
@@ -55,6 +56,8 @@ pub struct Profile {
     fog_density: f32,
     fog_height: f32,
     fog_steps: u32,
+    #[serde(default)]
+    fast_fog: bool,
     shafts: bool,
     bloom: f32,
     pub exposure: f32,
@@ -119,7 +122,7 @@ pub fn plugin(app: &mut App) {
     app.add_plugins((weather::plugin, infection::plugin))
         .init_resource::<Active>()
         .add_systems(PreUpdate, reload)
-        .add_systems(Update, compare)
+        .add_systems(Update, (compare, fog::sync))
         .add_systems(PostUpdate, spill::sync.before(TransformSystems::Propagate))
         .add_systems(
             PostUpdate,
@@ -476,6 +479,7 @@ pub enum Knob {
     Wetness,
     Shadows,
     Fog,
+    FastFog,
     Shafts,
     Bloom,
     Pixels,
@@ -493,12 +497,13 @@ pub enum Knob {
     Occlusion,
 }
 impl Knob {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Textures,
         Self::Normals,
         Self::Wetness,
         Self::Shadows,
         Self::Fog,
+        Self::FastFog,
         Self::Shafts,
         Self::Bloom,
         Self::Pixels,
@@ -522,6 +527,7 @@ impl Knob {
             Self::Wetness => "Wetness",
             Self::Shadows => "Moon shadows",
             Self::Fog => "Mist density",
+            Self::FastFog => "Fast fog",
             Self::Shafts => "Lamp shafts",
             Self::Bloom => "Bloom",
             Self::Pixels => "Pixels",
@@ -557,6 +563,7 @@ impl Knob {
             Self::Textures => p.textures = !p.textures,
             Self::Normals => p.normals = !p.normals,
             Self::Shadows => p.shadows = !p.shadows,
+            Self::FastFog => p.fast_fog = !p.fast_fog,
             Self::Shafts => p.shafts = !p.shafts,
             Self::Wetness => p.wetness = nudge(p.wetness, 0.1, d, 0., 1.),
             Self::Fog => p.fog_density = nudge(p.fog_density, 0.006, d, 0., 1.),
@@ -581,6 +588,7 @@ impl Knob {
             Self::Textures => p.textures.to_string(),
             Self::Normals => p.normals.to_string(),
             Self::Shadows => p.shadows.to_string(),
+            Self::FastFog => p.fast_fog.to_string(),
             Self::Shafts => p.shafts.to_string(),
             Self::Wetness => format!("{:.2}", p.wetness),
             Self::Fog => format!("{:.3}", p.fog_density),

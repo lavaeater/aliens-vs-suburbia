@@ -3,7 +3,7 @@
     grass: (74, 109, 81), asphalt: (76, 80, 90), pavement: (156, 149, 138),
     moon: (156, 191, 255), moon_strength: 1.4, shadows: true,
     lamp: (255, 182, 106), lamp_strength: 1.2,
-    fog_density: 0.024, fog_height: 3.5, fog_steps: 28, shafts: true,
+    fog_density: 0.024, fog_height: 3.5, fog_steps: 28, fast_fog: false, shafts: true,
     bloom: 0.15, exposure: 0.16, saturation: 1.08, contrast: 1.05,
     weather: (
         rain: true, intensity: 0.62, speed: 1.0, wind: 0.18,
