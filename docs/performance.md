@@ -372,3 +372,66 @@ Use Fast fog by default on Nordic Noir for GPU headroom. It stays
 optional on Pixel Noir given the smaller absolute saving and slightly
 lower measured arrival FPS. See [visual looks](visual-looks.md) for the
 switch and fallback behavior.
+
+## Swarm CPU comparison, 2026-12-27
+
+The opening five seconds at Fjärilstigen 74 averaged **15.71 → 14.95 ms**
+per frame. The optimized build was faster in 15 of 16 matched openings.
+The mean share of frames above 16.67 ms fell from 28.3% to 20.3%.
+Both builds peaked at 24 monsters in every trial and averaged about
+18.75 live monsters during the opening.
+
+| Look | Infection | Opening FPS | Opening p99 ms | Full 20 s FPS |
+|---|---|---:|---:|---:|
+| Nordic Noir | Off | 62.9 → 68.4 | 22.25 → 19.85 | 65.1 → 72.5 |
+| Nordic Noir | On | 63.3 → 65.3 | 21.64 → 22.78 | 64.1 → 66.2 |
+| Pixel Noir | Off | 65.5 → 68.3 | 20.21 → 20.06 | 68.6 → 71.6 |
+| Pixel Noir | On | 63.8 → 67.1 | 21.19 → 20.74 | 65.5 → 67.0 |
+
+Arrows compare c3284ec with the CPU changes. Each cell averages four
+runs per build. The 32 runs used the fast fog comparison's hardware,
+1080p High settings, paired order and seeds. Both builds used the shipped
+profiles, with fast fog enabled for Nordic and disabled for Pixel.
+Only temporary profile copies and the temporary 24-monster ambush
+changed the scenario. The comparison executable predates the final
+cache reset on game re-entry and extraction of the outline path helper.
+Each benchmark starts in a fresh process.
+
+The full outbreak averaged 65.82 → 69.30 FPS, with faster mean frames
+in 13 of 16 pairs. Some trials paced near 60 FPS. The AI and surviving
+monster count can diverge. Nordic with infection had a worse opening
+p99 despite the higher mean FPS. Neither build exceeded 33.33 ms in
+the first five seconds. In the optimized Pixel run with infection on
+seed 2718, six frames exceeded that threshold between 16.3 and 17.5 s,
+including 106 and 117 ms stalls. All are included in the results.
+
+### What changed
+
+- Creature animation now shares graphs with only the active root edge
+  connected for single-clip walk, idle and punch. The full graph handles
+  blends and other clips. Node indices, masks, timing and stride remain
+  intact. Late binding searches only players still missing a graph.
+- The Bevy compute pool defaults to a maximum of five workers to limit
+  spinning during transform propagation while leaving room for rendering.
+  The cap applies throughout the app. Set `AVS_COMPUTE_THREADS=16` on
+  this 16-thread machine to allow Bevy's original allocation. This is
+  an upper bound. Bevy still budgets for I/O and async work. Retest the
+  cap on other CPUs.
+- Only enemy mesh paths inherit outlines. This skips unused skeleton
+  branches while retaining mesh ancestors. Player equipment keeps the
+  original inheritance path. No animation updates, lights, shadows or
+  fog samples were dropped.
+
+One separate seed 42 Nordic infection pair used Linux perf at 499 Hz
+on the game's user-space threads. Estimated CPU work per opening frame
+fell from 3.43 to 1.35 ms for animation, 4.16 to 2.94 ms for transforms
+and 0.90 to 0.63 ms for outlines. These are symbol-based estimates across
+workers with approximate phase alignment. They can overlap and include
+worker spin. Across the 32 unprofiled trials, Bevy's auxiliary-view CPU
+diagnostic averaged 0.95 → 0.84 ms during the opening. The comparison
+measures the combined changes and cannot isolate the gain from each.
+
+One extra 2718 Pixel infection pair in the same order reached 24
+monsters again. The longest outbreak frame was 30.44 ms optimized
+and 30.79 ms baseline. The late hitch remains unexplained. This repeat
+is separate from the 32 trials above.
