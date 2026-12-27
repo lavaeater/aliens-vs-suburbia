@@ -237,3 +237,101 @@ pass 27 ms, shadow maps 11 ms, grass 6 ms), Low about 52 FPS (19 ms; main pass 5
 
 A window that is not on screen (the display asleep, another workspace) presents about once a second
 and the game crawls with it: unattended runs need `--perf`, which turns vsync off.
+
+## Fjärilstigen 74 demo benchmark, 2026-12-26
+
+Ryzen 7 3800X, Radeon RX 7600 XT, Mesa RADV 26.3.3, 1280×720 window,
+High quality. The game crate was compiled at opt-level 2 in the dev
+profile with debug assertions, using the existing optimized dependencies.
+This is a local comparison. Results may change in a release build or at
+other resolutions.
+
+| Look | Infection | Approach FPS | First 5 s FPS | Next 15 s FPS | Full 20 s FPS | First 5 s p99 ms | First 5 s over 16.67 ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Nordic Noir | Off | 70.9 | 63.1 | 67.6 | 66.5 | 19.66 | 24.0% |
+| Nordic Noir | On | 69.6 | 62.1 | 66.5 | 65.4 | 20.11 | 30.2% |
+| Pixel Noir | Off | 70.0 | 62.6 | 66.5 | 65.5 | 19.77 | 27.5% |
+| Pixel Noir | On | 69.9 | 62.1 | 67.0 | 65.7 | 20.35 | 28.5% |
+
+All runs peaked at five live aliens. The slowdown around seconds 2–4 was
+present in all four configurations. Over 20 seconds the paired change in
+mean frame time with infection enabled was +0.25 ms for Nordic Noir
+(+0.04 to +0.38 ms across seeds) and −0.05 ms for Pixel Noir (−0.14 to
++0.03 ms). There is no consistent Pixel Noir speedup. Profile the work
+shared by both looks during the transformations before reducing visual
+quality. These are elapsed frame times and cannot isolate CPU or GPU cost.
+
+### Repeating a trace
+
+From the repository root, an example for the first seed is
+
+```sh
+cargo rustc --offline --bin aliens-vs-suburbia -- -C opt-level=2 -C debuginfo=0
+BEVY_ASSET_ROOT="$PWD" target/debug/aliens-vs-suburbia --demo --campaign gis \
+  --seed 42 --no-intro --no-music --perf --trace-outbreak --look nordic-noir 2> demo.log
+grep '^frame,' demo.log > demo.csv
+```
+
+With both `--demo` and `--perf`, `--trace-outbreak` buffers real frame
+intervals until 20 seconds after the story sets Outbreak or the match
+ends. It quits with an error if arrival takes over 150 seconds. The rows
+contain the tag `frame`, seconds from Outbreak, frame duration in ms and
+live alien count. The interval ends on the following frame. Exclude
+startup and keep frames starting in [−10, 0), [0, 5) and [5, 20).
+Compute FPS as frames divided by summed duration, and percentiles by
+nearest rank. Average each metric equally across seeds.
+
+Use isolated settings copies with only `infection.enabled` varied in
+the selected profile. Keep rain, fog, reflections and gameplay enabled.
+A and B are Nordic off and on, C and D are Pixel off and on. Run one
+process at a time in order ABDC (42), BCAD (43), CDBA (99), DACB (2718).
+The AI plays from the normal spawn, so exact movements can vary.
+
+## 1080p outbreak stress test, 2026-12-27
+
+The same Ryzen 7 3800X and Radeon RX 7600 XT with High quality and the
+same optimized dev build settings. The 1920×1080 output uses each look's
+normal internal resolution (Pixel Noir uses 3× pixels). All 32 trials
+used the real demo AI and the normal level-one spawn with music and intro
+skipped. A temporary copy of the Smittan story added these actions after
+the shake, keeping all normal infections, waves and AI.
+
+```ron
+Act(SpawnEnemies(def: "defs/nurse_satan.ron", count: 12, at: Players, hunt: true)),
+Act(SpawnEnemies(def: "defs/clatter_mouth.ron", count: 12, at: Players, hunt: true)),
+```
+
+All trials peaked at 24 live monsters. The first five seconds averaged
+18.82 live aliens before and 18.72 after. The AI diverges later. A setting
+of Off only disables the infection visuals. Use the same four seeds,
+orders and averaging method as above. Run the original build first on
+42 and 99, the optimized one first on 43 and 2718. Add `--window-1080p`
+and check the physical size on the outbreak line. The desktop initially
+clamped the window, so the benchmark resized the X11 game window during
+warmup and rejected traces with a different final size.
+
+| Look | Infection | First 5 s FPS before → after | First 5 s p99 ms before → after | Full 20 s FPS before → after |
+|---|---|---:|---:|---:|
+| Nordic Noir | Off | 48.1 → 61.0 | 26.5 → 23.9 | 52.3 → 62.8 |
+| Nordic Noir | On | 48.5 → 63.4 | 26.3 → 21.3 | 52.9 → 64.8 |
+| Pixel Noir | Off | 48.5 → 62.9 | 26.5 → 21.4 | 52.9 → 65.8 |
+| Pixel Noir | On | 47.5 → 61.6 | 26.8 → 21.7 | 52.7 → 63.2 |
+
+The optimization tests each budgeted spotlight's cone against the current
+camera frustum before requesting a shadow map. It also releases finished
+short bursts in multi-emitter effects such as blood mist while the longer
+droplet burst continues. No quality settings changed. The two changes
+were tested together. Their individual contributions were not isolated.
+
+Over the first five seconds mean frame time fell from 20.79 to 16.11 ms.
+All 16 pairs improved by 3.25–6.15 ms. The share over 16.67 ms dropped
+from 95.1% to 35.0%. Some trials tracked 60 FPS closely despite AutoNoVsync.
+Keep these in the results and treat small differences between looks or
+infection toggles as inconclusive. This is not a locked 60 FPS.
+
+The trace also writes `sample,seconds,path,value` roughly four times a
+second using Bevy's rolling diagnostics. Filter with `grep '^sample,'`.
+During the first five seconds, auxiliary view costs went from 2.09 to
+0.94 ms on CPU and 1.53 to 0.58 ms on GPU. Physics stayed close to
+0.27 ms per fixed step. These samples can lag the event and overlap
+other work. Do not sum them to estimate frame duration.

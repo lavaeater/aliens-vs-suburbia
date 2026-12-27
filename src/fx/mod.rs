@@ -120,7 +120,8 @@ impl Plugin for FxPlugin {
         app.add_plugins(SprinklesPlugin)
             .add_message::<SpawnFx>()
             .add_systems(Startup, (setup_fx_assets, spawn_floor_particle_collider))
-            .add_systems(Update, (spawn_fx, stop_fx));
+            .add_systems(Update, (spawn_fx, stop_fx))
+            .add_systems(PostUpdate, retire_finished_bursts);
     }
 }
 
@@ -177,6 +178,46 @@ fn spawn_fx(mut msgs: MessageReader<SpawnFx>, mut commands: Commands, fx: Option
     }
 }
 
+// Sprinkles retains every emitter until the longest one finishes. For a
+// simultaneous burst, all particles are dead after one full cycle. Release
+// its mesh and GPU buffers then, keeping the longest emitter to own completion.
+fn disposable_burst(asset: &ParticlesAsset, index: usize) -> bool {
+    let Some(e) = asset.emitters.get(index) else {
+        return false;
+    };
+    let time = &e.time;
+    asset.despawn_on_finish
+        && time.explosiveness == 1.
+        && time.delay == 0.
+        && (0.0..=1.0).contains(&time.lifetime_randomness)
+        && !e.draw_pass.mesh.is_trail()
+        && asset
+            .emitters
+            .iter()
+            .all(|other| other.time.one_shot && other.sub_emitter.is_none())
+        && asset
+            .emitters
+            .iter()
+            .any(|other| other.enabled && other.time.total_duration() > time.total_duration())
+}
+
+fn retire_finished_bursts(
+    mut commands: Commands,
+    assets: Res<Assets<ParticlesAsset>>,
+    systems: Query<&Particles3d>,
+    emitters: Query<(Entity, &EmitterEntity, &EmitterRuntime)>,
+) {
+    for (entity, emitter, run) in &emitters {
+        if run.one_shot_completed
+            && let Ok(system) = systems.get(emitter.parent_system)
+            && let Some(asset) = assets.get(system)
+            && disposable_burst(asset, run.emitter_index)
+        {
+            commands.entity(entity).try_despawn();
+        }
+    }
+}
+
 fn stop_fx(
     time: Res<Time>,
     mut commands: Commands,
@@ -203,6 +244,19 @@ mod tests {
     use super::facing;
     use bevy::prelude::*;
     use bevy_sprinkles::prelude::ParticlesAsset;
+
+    #[test]
+    fn only_the_short_burst_can_retire_before_the_droplets() {
+        let mut a: ParticlesAsset =
+            ron::from_str(include_str!("../../assets/fx/blood_hit.ron")).unwrap();
+        assert!(!super::disposable_burst(&a, 0));
+        assert!(super::disposable_burst(&a, 1));
+        a.emitters[1].time.explosiveness = 0.9;
+        assert!(!super::disposable_burst(&a, 1));
+        a.emitters[1].time.explosiveness = 1.;
+        a.emitters[0].time.one_shot = false;
+        assert!(!super::disposable_burst(&a, 1));
+    }
 
     /// The effects are hand-edited RON; a typo would only show as a load error in the
     /// log and no effect.

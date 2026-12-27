@@ -188,6 +188,15 @@ pub struct StatefulMapPlugin;
 impl Plugin for StatefulMapPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(NonStateMapStuff)
+            .add_systems(
+                bevy::app::PostUpdate,
+                crate::map::map_lights::budget_lamp_shadows
+                    .after(bevy::camera::visibility::VisibilitySystems::UpdateFrusta)
+                    .before(bevy::light::SimulationLightSystems::AssignLightsToClusters)
+                    .run_if(
+                        in_state(GameState::InGame).or_else(in_state(GameState::ModelShowcase)),
+                    ),
+            )
             // A match's map comes from the campaign (`campaign::start_level`).
             .add_systems(OnEnter(GameState::ModelShowcase), load_map_showcase)
             .add_systems(bevy::app::Startup, crate::map::valley_fog::load_ground_fog)
@@ -224,7 +233,6 @@ impl Plugin for StatefulMapPlugin {
                         crate::map::streaming::restream_on_lamp_change
                             .run_if(resource_exists::<crate::map::map_lights::LampStyle>),
                         crate::map::streaming::stream_map_chunks,
-                        crate::map::map_lights::budget_lamp_shadows,
                     )
                         .chain(),
                 )

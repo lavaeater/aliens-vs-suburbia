@@ -253,13 +253,42 @@ fn shadow_budget(lamps: &[Vec2], focus: Vec2, budget: usize) -> Vec<bool> {
     chosen
 }
 
+// Maximum projection of a spherical sector onto a plane normal. If the
+// normal lies outside the cone, the closest direction is on the rim.
+fn cone_reach(dot: f32, sin: f32, cos: f32) -> f32 {
+    if dot >= cos {
+        1.
+    } else {
+        (dot * cos + (1. - dot * dot).max(0.).sqrt() * sin).max(0.)
+    }
+}
+
+fn cone_in_view(
+    light: &SpotLight,
+    tr: &GlobalTransform,
+    view: &bevy::camera::primitives::Frustum,
+) -> bool {
+    let (sin, cos) = light.outer_angle.sin_cos();
+    let axis = *tr.forward();
+    let origin = tr.translation().extend(1.);
+    view.half_spaces.iter().all(|plane| {
+        let side = plane.normal_d().dot(origin);
+        side >= 0.
+            || side + light.range * cone_reach(plane.normal_d().truncate().dot(axis), sin, cos)
+                >= -0.01
+    })
+}
+
 /// Give the lamps near the camera their shadows and take them from the rest.
 pub fn budget_lamp_shadows(
     mut lamps: Query<(&mut SpotLight, &GlobalTransform), With<MapLight>>,
-    cameras: Query<&GlobalTransform, With<GameCamera>>,
+    cameras: Query<
+        (&GlobalTransform, Option<&bevy::camera::primitives::Frustum>),
+        With<GameCamera>,
+    >,
     quality: Option<Res<crate::retro::Quality>>,
 ) {
-    let Ok(camera) = cameras.single() else {
+    let Ok((camera, view)) = cameras.single() else {
         return;
     };
     let at: Vec<Vec2> = lamps
@@ -272,7 +301,8 @@ pub fn budget_lamp_shadows(
         0
     };
     let chosen = shadow_budget(&at, camera.translation().xz(), budget);
-    for ((mut lamp, _), shadow) in lamps.iter_mut().zip(chosen) {
+    for ((mut lamp, tr), shadow) in lamps.iter_mut().zip(chosen) {
+        let shadow = shadow && view.is_none_or(|v| cone_in_view(&lamp, tr, v));
         // Reading through `Mut` doesn't mark it changed; only a real change should.
         if lamp.shadow_maps_enabled != shadow {
             lamp.shadow_maps_enabled = shadow;
@@ -507,6 +537,45 @@ pub fn spawn_light(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offscreen_bulb_keeps_shadows_when_its_cone_reaches_the_frame() {
+        use bevy::camera::CameraProjection;
+        let view = OrthographicProjection {
+            area: Rect::new(-1., -1., 1., 1.),
+            near: 0.1,
+            far: 20.,
+            ..OrthographicProjection::default_3d()
+        }
+        .compute_frustum(&GlobalTransform::IDENTITY);
+        let lamp = SpotLight {
+            range: 4.,
+            outer_angle: 0.5,
+            ..default()
+        };
+        let visible = |x, dir| {
+            let at = Transform::from_xyz(x, 0., -5.).looking_to(dir, Vec3::Y);
+            super::cone_in_view(&lamp, &GlobalTransform::from(at), &view)
+        };
+        assert!(visible(2., Vec3::NEG_X));
+        assert!(visible(2., Vec3::NEG_Z));
+        assert!(!visible(2., Vec3::X));
+        assert!(!visible(6., Vec3::NEG_X));
+        assert!(visible(0., Vec3::X));
+    }
+
+    #[test]
+    fn cone_support_includes_the_rim_and_the_apex() {
+        let (sin, cos) = 0.95_f32.sin_cos();
+        assert_eq!(super::cone_reach(-1., sin, cos), 0.);
+        assert_eq!(super::cone_reach(1., sin, cos), 1.);
+        assert_eq!(super::cone_reach(0., sin, cos), sin);
+        for i in 0..=180 {
+            let angle = (i as f32).to_radians();
+            let expected = (angle - 0.95).max(0.).cos().max(0.);
+            assert!((super::cone_reach(angle.cos(), sin, cos) - expected).abs() < 0.00001);
+        }
+    }
 
     #[test]
     fn white_lamps_keep_the_marker_lights() {

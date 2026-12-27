@@ -324,7 +324,9 @@ fn print_help() {
     );
     println!("  cargo run --features map-editor -- --map-editor [--file <path>]");
     println!("                                             Launch the map editor TUI");
+    println!("  cargo run -- --window-1080p              Open a 1920x1080 window");
     println!("  cargo run -- --demo                       AI plays the selected level on a loop");
+    println!("  cargo run -- --demo --perf --trace-outbreak    Log frame timings and quit 20s after outbreak");
     println!(
         "  cargo run -- --play --smoke                Kill, blow up and build on their own (a crash / load test)"
     );
@@ -463,7 +465,7 @@ fn main() -> std::process::ExitCode {
                 level: log::Level::INFO,
                 ..Default::default()
             });
-            if fullscreen {
+            if fullscreen || args.iter().any(|a| a == "--window-1080p") {
                 plugins.set(WindowPlugin {
                     primary_window: Some(fullscreen::window()),
                     ..Default::default()

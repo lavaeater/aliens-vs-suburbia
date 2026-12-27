@@ -56,6 +56,11 @@ impl Plugin for PerfPlugin {
             (start_step.before(PhysicsStep), end_step.after(PhysicsStep)),
         )
         .add_systems(Update, (present_uncapped, skip_crawls, frame_summary));
+        if std::env::args().any(|arg| arg == "--demo")
+            && std::env::args().any(|arg| arg == "--trace-outbreak")
+        {
+            app.add_systems(Last, trace_outbreak);
+        }
     }
 }
 
@@ -117,4 +122,82 @@ fn end_step(
     diagnostics.add_measurement(&PHYSICS_BODIES, || count);
     let aliens = aliens.iter().count() as f64;
     diagnostics.add_measurement(&ALIENS, || aliens);
+}
+
+/// Buffer timings so disk I/O doesn't affect the run. The real delta measured
+/// this frame belongs to the previous frame's world state.
+#[derive(Default)]
+struct OutbreakTrace {
+    arrival: Option<f64>,
+    last: Option<(f64, usize)>,
+    frames: Vec<(f64, f64, usize)>,
+    done: bool,
+    next_sample: f64,
+    samples: Vec<(f64, String, f64)>,
+}
+
+fn trace_outbreak(
+    time: Res<Time<Real>>,
+    state: Res<State<crate::game_state::GameState>>,
+    facts: Option<Res<turbofacts::Facts>>,
+    aliens: Query<(), With<Alien>>,
+    windows: Query<&Window>,
+    diagnostics: Res<bevy::diagnostic::DiagnosticsStore>,
+    mut trace: Local<OutbreakTrace>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if trace.done {
+        return;
+    }
+    let now = time.elapsed_secs_f64();
+    if let Some((at, count)) = trace.last.take() {
+        trace
+            .frames
+            .push((at, time.delta_secs_f64() * 1000., count));
+    }
+    let playing = *state.get() == crate::game_state::GameState::InGame;
+    if playing {
+        trace.last = Some((now, aliens.iter().count()));
+        if facts.is_some_and(|f| f.try_bool("Outbreak") == Some(true)) {
+            trace.arrival.get_or_insert(now);
+        }
+    }
+    if playing && now >= trace.next_sample {
+        trace.next_sample = now + 0.25;
+        for d in diagnostics.iter() {
+            let path = d.path().as_str();
+            if (path.ends_with("elapsed_gpu")
+                || path.ends_with("elapsed_cpu")
+                || path.starts_with("physics/")
+                || path == "entity_count")
+                && let Some(value) = d.average()
+            {
+                trace.samples.push((now, path.to_owned(), value));
+            }
+        }
+    }
+    if let Some(t) = trace.arrival {
+        if playing && now - t < 20. {
+            return;
+        }
+        if let Ok(w) = windows.single() {
+            eprintln!(
+                "outbreak: {t:.4}s {}x{}",
+                w.physical_width(),
+                w.physical_height()
+            );
+        }
+        for (at, path, value) in &trace.samples {
+            eprintln!("sample,{:.6},{path},{value:.6}", at - t);
+        }
+        for (start, ms, n) in &trace.frames {
+            eprintln!("frame,{:.6},{ms:.6},{n}", start - t);
+        }
+        trace.done = true;
+        exit.write(AppExit::Success);
+    } else if now > 150. {
+        eprintln!("outbreak: timed out waiting for arrival");
+        trace.done = true;
+        exit.write(AppExit::error());
+    }
 }
