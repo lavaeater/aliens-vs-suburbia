@@ -288,7 +288,7 @@ pub fn budget_lamp_shadows(
     >,
     quality: Option<Res<crate::retro::Quality>>,
 ) {
-    let Ok((camera, view)) = cameras.single() else {
+    if cameras.is_empty() {
         return;
     };
     let at: Vec<Vec2> = lamps
@@ -300,9 +300,20 @@ pub fn budget_lamp_shadows(
     } else {
         0
     };
-    let chosen = shadow_budget(&at, camera.translation().xz(), budget);
+    let mut chosen = vec![false; at.len()];
+    let count = cameras.iter().count();
+    for (index, (camera, _)) in cameras.iter().enumerate() {
+        let share = budget / count + usize::from(index < budget % count);
+        let nearby = shadow_budget(&at, camera.translation().xz(), share);
+        for (selected, near) in chosen.iter_mut().zip(nearby) {
+            *selected |= near;
+        }
+    }
     for ((mut lamp, tr), shadow) in lamps.iter_mut().zip(chosen) {
-        let shadow = shadow && view.is_none_or(|v| cone_in_view(&lamp, tr, v));
+        let shadow = shadow
+            && cameras
+                .iter()
+                .any(|(_, view)| view.is_none_or(|v| cone_in_view(&lamp, tr, v)));
         // Reading through `Mut` doesn't mark it changed; only a real change should.
         if lamp.shadow_maps_enabled != shadow {
             lamp.shadow_maps_enabled = shadow;

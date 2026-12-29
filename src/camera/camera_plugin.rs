@@ -30,6 +30,7 @@ impl Plugin for StatefulCameraPlugin {
                 // The character editor's orbit camera takes the camera over while it is on.
                 camera_follow
                     .before(TransformSystems::Propagate)
+                    .before(bevy::camera::CameraUpdateSystems)
                     .run_if(in_state(GameState::InGame))
                     .run_if(not(crate::character_editor::inspect::orbit_camera_active))
                     // The campaign intro flies the camera itself until it hands over.

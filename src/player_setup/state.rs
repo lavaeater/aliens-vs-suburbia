@@ -11,16 +11,6 @@ pub enum InputDevice {
     Gamepad(usize),
 }
 
-impl InputDevice {
-    /// Setup screen convention: slot 0 is the keyboard, the rest are gamepads in order.
-    pub const fn for_slot(slot: usize) -> Self {
-        match slot {
-            0 => Self::Keyboard,
-            n => Self::Gamepad(n - 1),
-        }
-    }
-}
-
 #[derive(Clone, PartialEq, Eq)]
 pub enum SlotState {
     Empty,
@@ -36,7 +26,7 @@ const NOT_OFFERED: &[&str] = &["amy"];
 pub enum SetupRow {
     Campaign,
     Level,
-    /// Player 1's model.
+    /// Keyboard player's model.
     #[default]
     Players,
 }
@@ -99,7 +89,12 @@ impl LevelPick {
         if self.campaigns.is_empty() {
             return "(no campaigns)".into();
         }
-        format!("{}  ({} of {})", self.campaign_name(), self.campaign + 1, self.campaigns.len())
+        format!(
+            "{}  ({} of {})",
+            self.campaign_name(),
+            self.campaign + 1,
+            self.campaigns.len()
+        )
     }
 
     pub fn level_line(&self) -> String {
@@ -114,7 +109,10 @@ fn wrap(at: usize, by: i32, len: usize) -> usize {
     if len == 0 {
         return 0;
     }
-    let (len, at) = (i64::try_from(len).unwrap_or(1), i64::try_from(at).unwrap_or(0));
+    let (len, at) = (
+        i64::try_from(len).unwrap_or(1),
+        i64::try_from(at).unwrap_or(0),
+    );
     usize::try_from((at + i64::from(by)).rem_euclid(len)).unwrap_or(0)
 }
 
@@ -124,6 +122,7 @@ pub struct JoinedAtStart(pub usize);
 
 #[derive(Resource)]
 pub struct PlayerSetupState {
+    devices: Vec<InputDevice>,
     pub slots: [SlotState; MAX_PLAYERS],
     /// All Player-typed def paths found in assets/defs/.
     pub player_defs: Vec<String>,
@@ -135,6 +134,7 @@ pub struct PlayerSetupState {
 impl Default for PlayerSetupState {
     fn default() -> Self {
         Self {
+            devices: Vec::new(),
             slots: std::array::from_fn(|_| SlotState::Empty),
             player_defs: scan_player_defs(),
             pick: LevelPick::default(),
@@ -145,6 +145,25 @@ impl Default for PlayerSetupState {
 }
 
 impl PlayerSetupState {
+    pub fn slot_for(&self, device: InputDevice) -> Option<usize> {
+        self.devices.iter().position(|d| *d == device)
+    }
+
+    /// Claim the next card in join order, including preselected --setup cards.
+    pub fn advance(&mut self, device: InputDevice) -> bool {
+        if let Some(slot) = self.slot_for(device) {
+            if matches!(self.slots.get(slot), Some(SlotState::Confirmed { .. })) {
+                return true;
+            }
+            self.confirm(slot);
+        } else if self.devices.len() < MAX_PLAYERS {
+            self.join(self.devices.len());
+            self.devices.push(device);
+            self.dirty = true;
+        }
+        false
+    }
+
     /// Starts on the first character nobody else has.
     pub fn join(&mut self, slot: usize) {
         let taken: Vec<&str> = (0..MAX_PLAYERS)
@@ -202,12 +221,6 @@ impl PlayerSetupState {
         }
     }
 
-    pub fn any_confirmed(&self) -> bool {
-        self.slots
-            .iter()
-            .any(|s| matches!(s, SlotState::Confirmed { .. }))
-    }
-
     pub fn confirmed_paths(&self) -> Vec<String> {
         self.slots
             .iter()
@@ -222,14 +235,12 @@ impl PlayerSetupState {
     }
 
     /// Which device drives each confirmed slot, in the same order as `confirmed_paths`.
-    /// Slot 0 is the keyboard; slot N is the (N-1)th connected gamepad — the same mapping
-    /// `handle_setup_input` uses when reading the join buttons.
     pub fn confirmed_devices(&self) -> Vec<InputDevice> {
         self.slots
             .iter()
             .enumerate()
             .filter(|(_, s)| matches!(s, SlotState::Confirmed { .. }))
-            .map(|(slot, _)| InputDevice::for_slot(slot))
+            .filter_map(|(slot, _)| self.devices.get(slot).copied())
             .collect()
     }
 
@@ -249,7 +260,9 @@ impl PlayerSetupState {
             return String::new();
         };
         match state {
-            SlotState::Empty if slot == 0 => "Player 1\n\nEnter to join".to_string(),
+            SlotState::Empty if !self.devices.contains(&InputDevice::Keyboard) => {
+                format!("Player {}\n\nEnter / A to join", slot + 1)
+            }
             SlotState::Empty => format!("Player {}\n\nCross / A to join", slot + 1),
             SlotState::Selecting { .. } => format!("Player {}   <  pick  >", slot + 1),
             SlotState::Confirmed { .. } => format!("Player {}   READY", slot + 1),
@@ -310,6 +323,7 @@ mod tests {
 
     fn state_with(slots: [SlotState; 4]) -> PlayerSetupState {
         PlayerSetupState {
+            devices: vec![],
             slots,
             player_defs: vec!["a.ron".into()],
             pick: super::LevelPick::default(),
@@ -319,22 +333,45 @@ mod tests {
     }
 
     #[test]
-    fn slot_zero_is_the_keyboard_and_the_rest_are_gamepads_in_order() {
-        assert_eq!(InputDevice::for_slot(0), InputDevice::Keyboard);
-        assert_eq!(InputDevice::for_slot(1), InputDevice::Gamepad(0));
-        assert_eq!(InputDevice::for_slot(3), InputDevice::Gamepad(2));
+    fn every_keyboard_position_and_all_pad_rosters_work() {
+        for count in 1..=4 {
+            for keyboard in 0..=count {
+                let mut state = state_with(std::array::from_fn(|_| SlotState::Empty));
+                let mut expected = Vec::new();
+                for slot in 0..count {
+                    let device = if slot == keyboard {
+                        InputDevice::Keyboard
+                    } else {
+                        InputDevice::Gamepad(3 - slot)
+                    };
+                    expected.push(device);
+                    assert!(!state.advance(device));
+                    assert_eq!(state.slot_for(device), Some(slot));
+                    assert!(!state.advance(device));
+                    assert!(state.advance(device));
+                }
+                assert_eq!(state.confirmed_devices(), expected);
+                assert_eq!(state.confirmed_paths().len(), count);
+            }
+        }
     }
 
     #[test]
     fn devices_line_up_with_paths_when_a_slot_is_skipped() {
         // Keyboard sat this one out: the pad that joined on slot 2 is still gamepad #1.
         let confirmed = |p: &str| SlotState::Confirmed { def_path: p.into() };
-        let state = state_with([
+        let mut state = state_with([
             SlotState::Empty,
             SlotState::Empty,
             confirmed("bob.ron"),
             confirmed("eve.ron"),
         ]);
+        state.devices = vec![
+            InputDevice::Keyboard,
+            InputDevice::Gamepad(0),
+            InputDevice::Gamepad(1),
+            InputDevice::Gamepad(2),
+        ];
         assert_eq!(state.confirmed_paths(), vec!["bob.ron", "eve.ron"]);
         assert_eq!(
             state.confirmed_devices(),

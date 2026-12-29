@@ -1,8 +1,8 @@
-use crate::game_state::GameState;
 use crate::campaign::{Campaign, CampaignChoice, campaign_names};
+use crate::game_state::GameState;
 use crate::player_setup::cards::{CardText, CardWords};
 use crate::player_setup::state::{
-    JoinedAtStart, LevelPick, MAX_PLAYERS, PlayerRoster, PlayerSetupState, SetupRow, SlotState,
+    InputDevice, JoinedAtStart, LevelPick, MAX_PLAYERS, PlayerRoster, PlayerSetupState, SetupRow,
 };
 use crate::ui::spawn_ui::StateMarker;
 use bevy::input::ButtonState;
@@ -44,7 +44,12 @@ pub fn spawn_player_setup_ui(
         campaign_names(),
         &choice.0,
         campaign.current,
-        campaign.file.levels.iter().map(|l| l.title.clone()).collect(),
+        campaign
+            .file
+            .levels
+            .iter()
+            .map(|l| l.title.clone())
+            .collect(),
     );
     for slot in 0..joined.map_or(0, |j| j.0) {
         state.join(slot);
@@ -72,7 +77,7 @@ pub fn spawn_player_setup_ui(
     });
     ui.with_child(|c| {
         c.insert_bundle(lava_ui_builder::label(
-            "Up/Down: campaign, level or player row  |  Left/Right: change it  |  Enter: join, confirm, start  |  Pad L1/R1: level",
+            "Up/Down: campaign, level or player row  |  Left/Right: change it  |  Enter / A: join, confirm, start  |  Pad L1/R1: level",
             &dim,
         ));
     });
@@ -162,8 +167,12 @@ pub fn rebuild_slot_labels(
     for (SlotLabel(slot), what, mut text) in &mut labels {
         let words = cards.get(*slot).and_then(Option::as_ref);
         let line = match what {
-            CardText::Status if *slot == 0 => {
-                format!("{} {}", marker(SetupRow::Players), state.display_name(0))
+            CardText::Status if state.slot_for(InputDevice::Keyboard) == Some(*slot) => {
+                format!(
+                    "{} {}",
+                    marker(SetupRow::Players),
+                    state.display_name(*slot)
+                )
             }
             CardText::Status => state.display_name(*slot),
             CardText::Name => words.map_or_default(|w| w.name.clone()),
@@ -208,10 +217,13 @@ fn step_row(state: &mut PlayerSetupState, by: i32) {
         SetupRow::Campaign => state.pick.cycle_campaign(by, level_titles),
         SetupRow::Level => state.pick.cycle_level(by),
         SetupRow::Players => {
+            let Some(slot) = state.slot_for(InputDevice::Keyboard) else {
+                return;
+            };
             if by < 0 {
-                state.cycle_prev(0);
+                state.cycle_prev(slot);
             } else {
-                state.cycle_next(0);
+                state.cycle_next(slot);
             }
         }
     }
@@ -225,25 +237,19 @@ pub fn handle_setup_input(
     mut next_state: ResMut<NextState<GameState>>,
     mut keyboard: MessageReader<KeyboardInput>,
     gamepads: Query<(Entity, &Gamepad)>,
-    mut prev_gamepad_south: Local<[bool; MAX_PLAYERS]>,
-    mut prev_gamepad_left: Local<[bool; MAX_PLAYERS]>,
-    mut prev_gamepad_right: Local<[bool; MAX_PLAYERS]>,
+    mut directions: Local<std::collections::HashMap<Entity, (bool, bool)>>,
     mut choice: ResMut<CampaignChoice>,
     mut campaign: ResMut<Campaign>,
     mut wallet: ResMut<crate::general::systems::coin_system::TeamWallet>,
 ) {
     let mut start = false;
-    // ── Keyboard: slot 0 ────────────────────────────────────────────────────
+    // ── Keyboard ────────────────────────────────────────────────────
     for event in keyboard.read() {
         if event.state != ButtonState::Pressed {
             continue;
         }
         match &event.logical_key {
-            Key::Enter => match state.slots[0] {
-                SlotState::Empty => state.join(0),
-                SlotState::Selecting { .. } => state.confirm(0),
-                SlotState::Confirmed { .. } => start |= state.any_confirmed(),
-            },
+            Key::Enter if !event.repeat => start |= state.advance(InputDevice::Keyboard),
             Key::ArrowRight => step_row(&mut state, 1),
             Key::ArrowLeft => step_row(&mut state, -1),
             Key::ArrowUp => {
@@ -259,30 +265,15 @@ pub fn handle_setup_input(
         }
     }
 
-    // ── Gamepads: slots 1..MAX_PLAYERS ──────────────────────────────────────
-    for (gp_idx, (_, gamepad)) in gamepads.iter().enumerate() {
-        let slot = gp_idx + 1;
-        if slot >= MAX_PLAYERS {
-            break;
+    for (gp_idx, (entity, gamepad)) in gamepads.iter().enumerate() {
+        let device = InputDevice::Gamepad(gp_idx);
+        if gamepad.just_pressed(GamepadButton::South) {
+            start |= state.advance(device);
         }
-
-        let south = gamepad.pressed(GamepadButton::South);
         let left = gamepad.left_stick().x < -0.5 || gamepad.pressed(GamepadButton::DPadLeft);
         let right = gamepad.left_stick().x > 0.5 || gamepad.pressed(GamepadButton::DPadRight);
 
-        let was_south = prev_gamepad_south.get(slot).copied().unwrap_or(false);
-        let was_left = prev_gamepad_left.get(slot).copied().unwrap_or(false);
-        let was_right = prev_gamepad_right.get(slot).copied().unwrap_or(false);
-
-        // South: join / confirm / start (rising edge only)
-        if south && !was_south {
-            match state.slots.get(slot) {
-                Some(SlotState::Empty) => state.join(slot),
-                Some(SlotState::Selecting { .. }) => state.confirm(slot),
-                Some(SlotState::Confirmed { .. }) if state.any_confirmed() => start = true,
-                _ => {}
-            }
-        }
+        let (was_left, was_right) = directions.insert(entity, (left, right)).unwrap_or_default();
         // L1 / R1: the level, for any pad.
         if gamepad.just_pressed(GamepadButton::LeftTrigger) {
             state.pick.cycle_level(-1);
@@ -292,21 +283,14 @@ pub fn handle_setup_input(
             state.pick.cycle_level(1);
             state.dirty = true;
         }
+        let Some(slot) = state.slot_for(device) else {
+            continue;
+        };
         if left && !was_left {
             state.cycle_prev(slot);
         }
         if right && !was_right {
             state.cycle_next(slot);
-        }
-
-        if let Some(v) = prev_gamepad_south.get_mut(slot) {
-            *v = south;
-        }
-        if let Some(v) = prev_gamepad_left.get_mut(slot) {
-            *v = left;
-        }
-        if let Some(v) = prev_gamepad_right.get_mut(slot) {
-            *v = right;
         }
     }
 

@@ -436,7 +436,11 @@ fn sync_retro_rig(
     }
 }
 
-type RetroGameCamera = (With<GameCamera>, With<RetroCamera>);
+type RetroGameCamera = (
+    With<GameCamera>,
+    With<RetroCamera>,
+    Without<crate::camera::systems::SecondaryView>,
+);
 
 /// Snap the game camera to its texel grid, move the picture by the remainder and hand
 /// the shader this frame's palette and pattern offset.

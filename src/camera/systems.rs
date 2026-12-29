@@ -154,6 +154,39 @@ pub fn resize_pixel_canvas(
     sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
 }
 
+use crate::control::components::InputKeyboard;
+use crate::player::components::PlayerSlot;
+use bevy::camera::Viewport;
+use bevy::prelude::{Component, Entity, UVec2};
+
+#[derive(Component)]
+pub struct SecondaryView(usize);
+
+fn pane(size: UVec2, count: usize, index: usize) -> Viewport {
+    let half = size / 2;
+    let right_column = index % 2 == 1 || (count == 3 && index == 2);
+    let x = if right_column { half.x } else { 0 };
+    let y = if index >= 2 { half.y } else { 0 };
+    let right = if right_column { size.x } else { half.x };
+    let stacked = count == 4 || (count == 3 && right_column);
+    let bottom = if stacked && index < 2 { half.y } else { size.y };
+    Viewport {
+        physical_position: UVec2::new(x, y),
+        physical_size: UVec2::new(right - x, bottom - y),
+        ..default()
+    }
+}
+
+fn should_split(required: f32, limit: f32, split: bool) -> bool {
+    let limit = limit.max(1.);
+    required
+        > if split {
+            1. + (limit - 1.) * 0.8
+        } else {
+            limit
+        }
+}
+
 /// Aim the camera at the weighted centroid of every [`CameraTarget`] and pull back until
 /// they all fit. Writes the smoothed result into [`CameraFocus`] for other systems.
 ///
@@ -163,32 +196,80 @@ pub fn resize_pixel_canvas(
 ///
 /// The centroid and the fit factor are both exponentially smoothed so a player joining,
 /// dying or sprinting off does not snap the view.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn camera_follow(
     time: Res<Time>,
     settings: Res<GameSettings>,
     mut focus: ResMut<CameraFocus>,
     mut shake: ResMut<CameraShake>,
-    mut camera_query: Query<(&mut Transform, &mut Projection, &CameraOffset), With<GameCamera>>,
-    targets: Query<(&Transform, &CameraTarget, Has<PlayerDead>), Without<GameCamera>>,
+    mut commands: Commands,
+    windows: Query<&Window, With<PrimaryWindow>>,
+    images: Option<Res<Assets<Image>>>,
+    mut camera_query: Query<
+        (
+            Entity,
+            &mut Camera,
+            &RenderTarget,
+            &mut Transform,
+            &mut Projection,
+            &CameraOffset,
+            Option<&SecondaryView>,
+        ),
+        With<GameCamera>,
+    >,
+    targets: Query<
+        (
+            &Transform,
+            &CameraTarget,
+            Has<PlayerDead>,
+            Option<&PlayerSlot>,
+            Has<InputKeyboard>,
+        ),
+        Without<GameCamera>,
+    >,
 ) {
-    let Some((raw_center, radius)) = focus_of(targets.iter().map(|(p, t, dead)| {
-        // A downed player still matters, just less: the living ones need the room.
-        (p.translation, if dead { t.weight * 0.5 } else { t.weight })
-    })) else {
+    let mut players: Vec<_> = targets
+        .iter()
+        .filter_map(|(p, _, _, slot, key)| Some((!key, slot?.0, p.translation)))
+        .collect();
+    // Keep mouse projection on the primary camera even when the keyboard joined last.
+    players.sort_by_key(|p| (p.0, p.1));
+    let Some((raw_center, radius)) =
+        focus_of(targets.iter().map(|(p, t, dead, _, _)| {
+            (p.translation, if dead { t.weight * 0.5 } else { t.weight })
+        }))
+    else {
         return;
     };
-
-    let wanted_fit = fit_factor(
+    let Some((_, _, target, _, _, _, _)) = camera_query.iter().find(|c| c.6.is_none()) else {
+        return;
+    };
+    let target = target.clone();
+    let size = match &target {
+        RenderTarget::Image(t) => images
+            .as_ref()
+            .and_then(|a| a.get(&t.handle))
+            .map_or(UVec2::ZERO, Image::size),
+        _ => windows.single().map_or(UVec2::ZERO, Window::physical_size),
+    };
+    let required = fit_factor(
         radius,
         settings.fit_margin,
         settings.zoom,
         settings.ortho_viewport_height,
         settings.pitch_degrees,
-        settings.fit_zoom_max,
+        f32::MAX,
     );
-
-    if focus.primed {
+    let was_split = camera_query.iter().any(|c| c.6.is_some());
+    let split = players.len() > 1
+        && size.min_element() >= 2
+        && should_split(required, settings.fit_zoom_max, was_split);
+    let wanted_fit = if split {
+        1.
+    } else {
+        required.min(settings.fit_zoom_max.max(1.))
+    };
+    if focus.primed && split == was_split {
         let t = 1.0 - (-settings.focus_smoothing * time.delta_secs()).exp();
         focus.center = focus.center.lerp(raw_center, t);
         focus.fit += (wanted_fit - focus.fit) * t;
@@ -200,12 +281,57 @@ pub fn camera_follow(
     focus.radius = radius;
     let jitter = shake.tick(time.delta_secs(), time.elapsed_secs());
 
-    for (mut camera_transform, mut projection, offset) in camera_query.iter_mut() {
-        camera_transform.translation = focus.center + offset.0 * focus.fit;
-        camera_transform.look_at(focus.center, Vec3::Y);
-        camera_transform.translation += jitter;
+    let base_order = if matches!(target, RenderTarget::Image(_)) {
+        -1
+    } else {
+        0
+    };
+    let mut present = vec![false; players.len()];
+    for (entity, mut camera, _, mut transform, mut projection, offset, secondary) in
+        &mut camera_query
+    {
+        let index = secondary.map_or(0, |v| v.0);
+        if secondary.is_some() && (!split || index >= players.len()) {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        let (center, fit) = if split {
+            present[index] = true;
+            camera.viewport = Some(pane(size, players.len(), index));
+            camera.order = base_order - 3 + index as isize;
+            (players[index].2, 1.)
+        } else {
+            camera.viewport = None;
+            camera.order = base_order;
+            (focus.center, focus.fit)
+        };
+        transform.translation = center + offset.0 * fit;
+        transform.look_at(center, Vec3::Y);
+        transform.translation += jitter;
         if let Projection::Orthographic(ortho) = &mut *projection {
-            ortho.scale = settings.zoom * focus.fit;
+            ortho.scale = settings.zoom * fit;
+        }
+    }
+    if split {
+        for (index, (_, _, center)) in players.iter().enumerate().skip(1) {
+            if present[index] {
+                continue;
+            }
+            let offset = camera_offset(&settings);
+            commands.spawn((
+                GameCamera {},
+                SecondaryView(index),
+                CameraOffset(offset),
+                Camera3d::default(),
+                Camera {
+                    viewport: Some(pane(size, players.len(), index)),
+                    order: base_order - 3 + index as isize,
+                    ..default()
+                },
+                target.clone(),
+                projection_for(&settings),
+                Transform::from_translation(*center + offset).looking_at(*center, Vec3::Y),
+            ));
         }
     }
 }
@@ -296,6 +422,75 @@ pub fn apply_camera_settings(
 mod tests {
     use super::{fit_factor, focus_of};
     use bevy::math::Vec3;
+
+    #[test]
+    fn split_and_rejoin_with_hysteresis() {
+        use super::*;
+        use bevy::prelude::{App, Update};
+        let mut app = App::new();
+        app.init_resource::<Time>()
+            .init_resource::<CameraFocus>()
+            .init_resource::<CameraShake>()
+            .init_resource::<GameSettings>()
+            .add_systems(Update, camera_follow);
+        let world = app.world_mut();
+        world.spawn((Window::default(), PrimaryWindow));
+        let settings = GameSettings::default();
+        let main = world
+            .spawn((
+                Camera3d::default(),
+                GameCamera {},
+                CameraOffset(camera_offset(&settings)),
+                projection_for(&settings),
+            ))
+            .id();
+        for index in 0..4 {
+            world.spawn((
+                PlayerSlot(index),
+                CameraTarget::default(),
+                Transform::from_xyz(index as f32 * 50., 0., 0.),
+            ));
+        }
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&SecondaryView>().iter(world).count(), 3);
+        assert!(world.get::<Camera>(main).unwrap().viewport.is_some());
+        for mut t in world
+            .query_filtered::<&mut Transform, With<PlayerSlot>>()
+            .iter_mut(world)
+        {
+            t.translation = Vec3::ZERO;
+        }
+        app.update();
+        let world = app.world_mut();
+        assert_eq!(world.query::<&SecondaryView>().iter(world).count(), 0);
+        assert!(world.get::<Camera>(main).unwrap().viewport.is_none());
+        assert!(should_split(2.9, 3., true));
+        assert!(!should_split(2.9, 3., false));
+    }
+
+    #[test]
+    fn panes_cover_odd_sized_targets_once() {
+        use super::*;
+        let size = UVec2::new(17, 11);
+        for count in 2..=4 {
+            for x in 0..size.x {
+                for y in 0..size.y {
+                    let p = UVec2::new(x, y);
+                    assert_eq!(
+                        (0..count)
+                            .filter(|&i| {
+                                let v = pane(size, count, i);
+                                p.cmpge(v.physical_position).all()
+                                    && p.cmplt(v.physical_position + v.physical_size).all()
+                            })
+                            .count(),
+                        1
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn one_target_is_the_focus_with_zero_radius() {

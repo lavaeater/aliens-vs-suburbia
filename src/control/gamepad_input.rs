@@ -141,7 +141,6 @@ fn assign_gamepads(
                 .map(|(id, _)| id)
                 .or(connected)
                 .or_else(|| wants.and_then(|w| pads.iter().nth(w.0)).map(|(id, _)| id))
-                .or_else(|| pads.iter().next().map(|(id, _)| id))
         } else if let Some(wants) = wants {
             connected.or_else(|| {
                 pads.iter()
@@ -214,7 +213,7 @@ mod tests {
                 .get::<InputGamepad>(player)
                 .and_then(|p| p.gamepad)
         };
-        assert_eq!(assigned(&app), Some(first));
+        assert_eq!(assigned(&app), None);
         app.world_mut()
             .get_mut::<Gamepad>(second)
             .unwrap()
@@ -228,6 +227,11 @@ mod tests {
         assert_eq!(assigned(&app), None);
         assert!(app.world().get::<InputKeyboard>(player).is_some());
         let replacement = app.world_mut().spawn(Gamepad::default()).id();
+        app.world_mut()
+            .get_mut::<Gamepad>(replacement)
+            .unwrap()
+            .digital_mut()
+            .press(GamepadButton::South);
         app.update();
         assert_eq!(assigned(&app), Some(replacement));
         assert!(app.world().get::<InputKeyboard>(player).is_none());
