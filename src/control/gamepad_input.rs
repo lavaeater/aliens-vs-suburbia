@@ -43,8 +43,62 @@ impl Plugin for GamepadPlugin {
             .register_type::<WantsGamepad>()
             .add_systems(
                 PreUpdate,
-                assign_gamepads.run_if(in_state(GameState::InGame)),
+                assign_gamepads
+                    .after(bevy::input::InputSystems)
+                    .before(crate::control::player_input::sync_input_maps)
+                    .run_if(in_state(GameState::InGame)),
             );
+        if std::env::args().any(|a| a == "--gamepad-debug") {
+            eprintln!("Gamepad diagnostics on. Press Cross / A or move either stick.");
+            app.add_systems(Update, report_gamepads);
+        }
+    }
+}
+
+fn report_gamepads(
+    pads: Query<(Entity, Ref<Gamepad>, Option<&Name>)>,
+    mut removed: RemovedComponents<Gamepad>,
+    assignments: Query<(Entity, &InputGamepad), Changed<InputGamepad>>,
+    mut assigned: Local<std::collections::HashMap<Entity, Entity>>,
+    mut unassigned: RemovedComponents<InputGamepad>,
+    mut last: Local<std::collections::HashMap<Entity, (bool, bool)>>,
+) {
+    for id in removed.read() {
+        last.remove(&id);
+        eprintln!("Gamepad {id} disconnected");
+    }
+    for (id, pad, name) in &pads {
+        if pad.is_added() {
+            eprintln!(
+                "Gamepad {id} connected: {} vendor={:?} product={:?}",
+                name.map_or("unknown", Name::as_str),
+                pad.vendor_id(),
+                pad.product_id()
+            );
+        }
+        for button in pad.get_just_pressed() {
+            eprintln!("Gamepad {id} pressed {button:?}");
+        }
+        let sticks = (
+            pad.left_stick().length() > 0.4,
+            pad.right_stick().length() > 0.4,
+        );
+        if last.insert(id, sticks) != Some(sticks) {
+            eprintln!(
+                "Gamepad {id} sticks active: left={} right={}",
+                sticks.0, sticks.1
+            );
+        }
+    }
+    for player in unassigned.read() {
+        assigned.remove(&player);
+    }
+    for (player, pad) in &assignments {
+        if let Some(id) = pad.gamepad
+            && assigned.insert(player, id) != Some(id)
+        {
+            eprintln!("Player {player} assigned gamepad {id}");
+        }
     }
 }
 
@@ -56,45 +110,69 @@ impl Plugin for GamepadPlugin {
 #[type_path = "avs"]
 pub struct WantsGamepad(pub usize);
 
-/// Bind gamepad entities to players. Runs every frame, so it picks up pads that were
-/// already connected at spawn time as well as ones plugged in mid-game.
-///
-/// Players carrying `WantsGamepad` get the pad at that index. If nobody asked for one
-/// (the roster is empty because the setup screen was skipped), a connected pad is handed
-/// to the lone keyboard player instead, so plugging in a controller Just Works.
+/// Keep the requested index for reconnects. In solo play a button press
+/// chooses the active device even if Windows enumerated another pad first.
 #[allow(clippy::type_complexity)]
 fn assign_gamepads(
-    gamepads: Query<Entity, With<Gamepad>>,
-    claimed: Query<&InputGamepad>,
-    wanting: Query<(Entity, &WantsGamepad), Without<InputGamepad>>,
-    keyboard_players: Query<Entity, (With<Player>, With<InputKeyboard>, Without<WantsGamepad>)>,
+    pads: Query<(Entity, &Gamepad)>,
+    players: Query<
+        (
+            Entity,
+            Option<&WantsGamepad>,
+            Option<&InputGamepad>,
+            Has<InputKeyboard>,
+        ),
+        With<Player>,
+    >,
     mut commands: Commands,
 ) {
-    let pads: Vec<Entity> = gamepads.iter().collect();
-    let is_free = |pad: Entity| !claimed.iter().any(|c| c.gamepad == Some(pad));
-
-    for (player, wants) in wanting.iter() {
-        if let Some(&pad) = pads.get(wants.0)
-            && is_free(pad)
-        {
-            commands
-                .entity(player)
-                .remove::<InputKeyboard>()
-                .remove::<WantsGamepad>()
-                .insert(InputGamepad::new(pad));
+    let solo = players.single().is_ok();
+    let mut claimed: Vec<_> = players
+        .iter()
+        .filter_map(|(_, _, pad, _)| pad?.gamepad)
+        .filter(|&id| pads.contains(id))
+        .collect();
+    for (player, wants, current, keyboard) in &players {
+        let old = current.and_then(|p| p.gamepad);
+        let connected = old.filter(|&id| pads.contains(id));
+        let next = if solo {
+            pads.iter()
+                .find(|(_, pad)| pad.get_just_pressed().next().is_some())
+                .map(|(id, _)| id)
+                .or(connected)
+                .or_else(|| wants.and_then(|w| pads.iter().nth(w.0)).map(|(id, _)| id))
+        } else if let Some(wants) = wants {
+            connected.or_else(|| {
+                pads.iter()
+                    .nth(wants.0)
+                    .map(|(id, _)| id)
+                    .filter(|id| !claimed.contains(id))
+                    .or_else(|| {
+                        pads.iter()
+                            .find(|(id, pad)| {
+                                !claimed.contains(id) && pad.get_just_pressed().next().is_some()
+                            })
+                            .map(|(id, _)| id)
+                    })
+            })
+        } else {
+            // A co-op keyboard slot must never claim another player's pad.
+            connected
+        };
+        if let Some(id) = next {
+            if old != Some(id) {
+                claimed.push(id);
+                commands
+                    .entity(player)
+                    .remove::<InputKeyboard>()
+                    .insert(InputGamepad::new(id));
+            }
+        } else if old.is_some() {
+            commands.entity(player).remove::<InputGamepad>();
+            if solo && !keyboard {
+                commands.entity(player).insert(InputKeyboard);
+            }
         }
-    }
-
-    // Fallback: no roster, so nobody claimed a pad — let a connected one take over.
-    if wanting.is_empty()
-        && let Some(&pad) = pads.first()
-        && is_free(pad)
-        && let Some(player) = keyboard_players.iter().next()
-    {
-        commands
-            .entity(player)
-            .remove::<InputKeyboard>()
-            .insert(InputGamepad::new(pad));
     }
 }
 
@@ -120,8 +198,72 @@ pub fn steer_aim(current: Vec3, target: Vec3, rate: f32, dt: f32) -> Vec3 {
 
 #[cfg(test)]
 mod tests {
-    use super::{steer_aim, stick_to_world};
-    use bevy::prelude::*;
+    use super::*;
+
+    #[test]
+    fn solo_can_choose_a_second_pad_and_reconnect() {
+        let mut app = App::new();
+        app.add_systems(Update, assign_gamepads);
+        let player = app.world_mut().spawn((Player, InputKeyboard)).id();
+        let first = app.world_mut().spawn(Gamepad::default()).id();
+        let second = app.world_mut().spawn(Gamepad::default()).id();
+        app.update();
+        let assigned = |app: &App| {
+            app.world()
+                .get::<InputGamepad>(player)
+                .and_then(|p| p.gamepad)
+        };
+        assert_eq!(assigned(&app), None);
+        app.world_mut()
+            .get_mut::<Gamepad>(second)
+            .unwrap()
+            .digital_mut()
+            .press(GamepadButton::South);
+        app.update();
+        assert_eq!(assigned(&app), Some(second));
+        app.world_mut().despawn(first);
+        app.world_mut().despawn(second);
+        app.update();
+        assert_eq!(assigned(&app), None);
+        assert!(app.world().get::<InputKeyboard>(player).is_some());
+        let replacement = app.world_mut().spawn(Gamepad::default()).id();
+        app.world_mut()
+            .get_mut::<Gamepad>(replacement)
+            .unwrap()
+            .digital_mut()
+            .press(GamepadButton::South);
+        app.update();
+        assert_eq!(assigned(&app), Some(replacement));
+        assert!(app.world().get::<InputKeyboard>(player).is_none());
+    }
+
+    #[test]
+    fn coop_keeps_keyboard_and_connected_pad_when_another_reconnects() {
+        let mut app = App::new();
+        app.add_systems(Update, assign_gamepads);
+        let keyboard = app.world_mut().spawn((Player, InputKeyboard)).id();
+        let one = app.world_mut().spawn((Player, WantsGamepad(0))).id();
+        let two = app.world_mut().spawn((Player, WantsGamepad(1))).id();
+        let first = app.world_mut().spawn(Gamepad::default()).id();
+        let second = app.world_mut().spawn(Gamepad::default()).id();
+        app.update();
+        app.world_mut().despawn(first);
+        app.update();
+        assert!(app.world().get::<InputGamepad>(one).is_none());
+        let mut pad = Gamepad::default();
+        pad.digital_mut().press(GamepadButton::South);
+        let replacement = app.world_mut().spawn(pad).id();
+        app.update();
+        assert_eq!(
+            app.world().get::<InputGamepad>(one).unwrap().gamepad,
+            Some(replacement)
+        );
+        assert_eq!(
+            app.world().get::<InputGamepad>(two).unwrap().gamepad,
+            Some(second)
+        );
+        assert!(app.world().get::<InputKeyboard>(keyboard).is_some());
+    }
 
     #[test]
     fn the_aim_eases_toward_the_stick_the_short_way_round() {

@@ -22,7 +22,7 @@ impl Default for CameraTarget {
 }
 
 /// The smoothed point the camera is looking at, plus how far the furthest target is from
-/// it. One place for the HUD, abilities ("all aliens on screen") and a future split
+/// it. One place for the HUD, abilities ("all aliens on screen") and split
 /// screen to read instead of each re-deriving it from the players.
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct CameraFocus {

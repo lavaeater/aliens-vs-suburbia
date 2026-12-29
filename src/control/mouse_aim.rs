@@ -19,7 +19,13 @@ use crate::retro::RetroView;
 #[allow(clippy::type_complexity)]
 pub fn mouse_aim(
     windows: Query<&Window, With<PrimaryWindow>>,
-    cameras: Query<(&Camera, &GlobalTransform), With<GameCamera>>,
+    cameras: Query<
+        (&Camera, &GlobalTransform),
+        (
+            With<GameCamera>,
+            Without<crate::camera::systems::SecondaryView>,
+        ),
+    >,
     mut players: Query<
         (&GlobalTransform, &mut AutoAim),
         (With<Player>, With<InputKeyboard>, Without<PlayerDead>),

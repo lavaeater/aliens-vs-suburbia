@@ -525,11 +525,12 @@ fn camera_view(
     tiles: &TileDefinitions,
     ground: &GroundHeight,
 ) -> Option<View> {
-    let size = camera.logical_viewport_size()?;
+    let rect = camera.logical_viewport_rect()?;
+    let size = rect.size();
     let under = at.translation();
     let floor = Vec3::Y * (tiles.floor_level + ground.height(under.x, under.z));
     let on_floor = |corner: Vec2| {
-        let ray = camera.viewport_to_world(at, corner).ok()?;
+        let ray = camera.viewport_to_world(at, rect.min + corner).ok()?;
         let along = ray.intersect_plane(floor, InfinitePlane3d::new(Vec3::Y))?;
         Some(ray.get_point(along).xz() / tiles.tile_width)
     };
@@ -577,18 +578,25 @@ pub fn stream_map_chunks(
     if stream.planned.is_empty() {
         return;
     }
-    let (view, centre) = cameras
-        .single()
-        .map_or((View::EVERYTHING, Vec2::ZERO), |(camera, at)| {
+    let mut views: Vec<_> = cameras
+        .iter()
+        .map(|(camera, at)| {
             let under = at.translation().xz() / tile_defs.tile_width;
             let reach = View::around(under, MAX_VIEW_REACH);
             let view =
                 camera_view(camera, at, &tile_defs, &ground).map_or(reach, |v| v.clipped_to(reach));
             (view, under)
-        });
+        })
+        .collect();
 
+    if views.is_empty() {
+        views.push((View::EVERYTHING, Vec2::ZERO));
+    }
     let stream = &mut *stream;
-    let leaving = to_unload(view, stream.live.keys().copied());
+    let mut leaving: Vec<_> = stream.live.keys().copied().collect();
+    for &(view, _) in &views {
+        leaving = to_unload(view, leaving);
+    }
     if !leaving.is_empty() {
         let left: HashSet<StreamedBag> = bags_left.iter().copied().collect();
         for chunk in leaving {
@@ -602,7 +610,23 @@ pub fn stream_map_chunks(
     }
 
     let live: HashSet<Chunk> = stream.live.keys().copied().collect();
-    let arriving = to_load(view, centre, stream.planned.keys().copied(), &live);
+    // Interleave nearest chunks so a distant player never waits for another pane to fill.
+    let mut queues: Vec<_> = views
+        .iter()
+        .map(|&(view, centre)| {
+            to_load(view, centre, stream.planned.keys().copied(), &live).into_iter()
+        })
+        .collect();
+    let mut arriving = Vec::new();
+    for _ in 0..CHUNKS_PER_FRAME {
+        for queue in &mut queues {
+            if let Some(chunk) = queue.next()
+                && !arriving.contains(&chunk)
+            {
+                arriving.push(chunk);
+            }
+        }
+    }
     let Some(fixtures) = &stream.fixtures else {
         return;
     };

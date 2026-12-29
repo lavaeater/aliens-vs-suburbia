@@ -324,6 +324,7 @@ fn print_help() {
     );
     println!("  cargo run --features map-editor -- --map-editor [--file <path>]");
     println!("                                             Launch the map editor TUI");
+    println!("  cargo run -- --play --gamepad-debug       Print connected pads, button presses and stick activity");
     println!("  cargo run -- --window-1080p              Open a 1920x1080 window");
     println!("  cargo run -- --demo                       AI plays the selected level on a loop");
     println!(
