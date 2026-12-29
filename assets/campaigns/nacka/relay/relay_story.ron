@@ -1,16 +1,16 @@
 [
     (
-        name: "N?ds?ndaren",
+        name: "Nödsändaren",
         init_facts: [
             ("Objective.arrival", Bool(false)),
             ("Waypoint", Text("relay")),
             ("WaypointLabel", Text("1")),
-            ("LevelWonText", Text("S?ndaren ?r ig?ng. Nacka h?r oss!")),
-            ("LevelLostText", Text("Signalen fr?n Spetsv?gen tystnade.")),
+            ("LevelWonText", Text("Sändaren är igång. Nacka hör oss!")),
+            ("LevelLostText", Text("Signalen från Spetsvägen tystnade.")),
         ],
         rules: [(name: "drop", criteria: [BoolIs(key: "LevelStarted", expected: true)])],
         consequences: [
-            SetFact(key: "ObjectiveText", value: Text("Ta er till Spetsv?gen 1. Stoppa sv?rmen p? v?gen!")),
+            SetFact(key: "ObjectiveText", value: Text("Ta er till Spetsvägen 1. Stoppa svärmen på vägen!")),
         ],
     ),
     (
@@ -21,7 +21,7 @@
         consequences: [
             SetFact(key: "Objective.arrival", value: Bool(true)),
             SetFact(key: "Waypoint", value: Text("")),
-            SetFact(key: "ObjectiveText", value: Text("F?rsvara s?ndaren! Sl? ut de sista v?gorna.")),
+            SetFact(key: "ObjectiveText", value: Text("Försvara sändaren! Slå ut de sista vågorna.")),
             Act(Shake(0.25)),
         ],
     ),

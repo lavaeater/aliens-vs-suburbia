@@ -3,14 +3,14 @@
     levels: [
         (
             map: "campaigns/nacka/relay/relay.map",
-            title: "Spetsvgen 1",
-            tagline: "Nacka - Sl er igenom svrmen och frsvara radiosndaren.",
+            title: "Spetsvägen 1",
+            tagline: "Nacka - Slå er igenom svärmen och försvara radiosändaren.",
         ),
     ],
     victory_title: "NACKA SVARAR",
     victory_lines: [
-        "Frst hrs bara brus. Sedan en rst frn andra sidan viken.",
-        "Vi hr er, Spetsvgen. Btarna r p vg.",
+        "Först hörs bara brus. Sedan en röst från andra sidan viken.",
+        "Vi hör er, Spetsvägen. Båtarna är på väg.",
     ],
     intro: Some((
         copter: (

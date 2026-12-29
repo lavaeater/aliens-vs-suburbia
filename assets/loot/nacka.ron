@@ -1,0 +1,12 @@
+(
+    always: [
+        Table(weight: 1.0, table: "small_ammo"),
+    ],
+    rolls: 1,
+    entries: [
+        Table(weight: 45.0, table: "trash_gun"),
+        Item(weight: 20.0, kind: AmmoPickup(kind: Grenade, rounds: 3), count: 1),
+        Item(weight: 20.0, kind: AmmoPickup(kind: Rifle, rounds: 30), count: 1),
+        Item(weight: 15.0, kind: HealthPickup(amount: 25.0), count: 1),
+    ],
+)

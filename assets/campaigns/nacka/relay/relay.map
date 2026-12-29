@@ -1,8 +1,9 @@
 [properties]
-name: Spetsv?gen 1
+name: Spetsvägen 1
 base: campaigns/nacka/world/world.map
 stories: campaigns/nacka/relay/relay_story.ron
 loot: 2-3 per 80
+loot_table: nacka
 weapons: defs/Assault Rifle.ron, defs/Shotgun.ron, defs/Grenade Launcher.ron, defs/Lightning Gun.ron, defs/Pistol.ron
 escape_limit: 16
 townsfolk: 0
@@ -16,7 +17,7 @@ marker: goal | at: 45, 18
 marker: spawn | at: 1, 84
 marker: spawn | at: 89, 92
 marker: spawn | at: 88, 59
-marker: spawn | at: 2, 36
+marker: spawn | at: 2, 35
 
 [zones]
 # North side of OSM way 220542760. The footprint occupies columns 44-47, rows 19-22.
