@@ -126,10 +126,22 @@ pub fn plugin(app: &mut App) {
         .add_systems(PostUpdate, spill::sync.before(TransformSystems::Propagate))
         .add_systems(
             PostUpdate,
-            (terrain, atmosphere, buildings::apply, buildings::occlusion)
-                .before(TransformSystems::Propagate),
+            (terrain, buildings::apply).before(TransformSystems::Propagate),
         );
+    configure_views(app);
 }
+
+fn configure_views(app: &mut App) {
+    // camera_follow creates split panes with deferred commands. Apply HDR and SSAO
+    // before quality::set_msaa and render extraction, including their first frame.
+    app.add_systems(
+        PostUpdate,
+        (atmosphere, buildings::occlusion)
+            .after(crate::camera::systems::camera_follow)
+            .before(TransformSystems::Propagate),
+    );
+}
+
 fn compare(
     keys: Res<ButtonInput<KeyCode>>,
     mut mode: ResMut<LookMode>,
@@ -633,6 +645,60 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn split_views_have_matching_msaa_on_the_first_frame() {
+        use crate::camera::components::{CameraOffset, CameraShake, CameraTarget};
+        use crate::camera::systems::camera_follow;
+        use crate::player::components::PlayerSlot;
+        use crate::settings::resources::GameSettings;
+        use bevy::window::PrimaryWindow;
+
+        let mut app = App::new();
+        app.register_required_components::<Camera, Msaa>();
+        crate::retro::quality::plugin(&mut app);
+        configure_views(&mut app);
+        app.init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<FogLevel>()
+            .init_resource::<Time>()
+            .init_resource::<CameraFocus>()
+            .init_resource::<CameraShake>()
+            .insert_resource(GameSettings {
+                zoom: 1.0,
+                ortho_viewport_height: 1.75,
+                pitch_degrees: -54.0,
+                ..default()
+            })
+            .insert_resource(Active(Some(parse(N).unwrap())))
+            .add_systems(PostUpdate, camera_follow);
+        let world = app.world_mut();
+        world.spawn((Window::default(), PrimaryWindow));
+        world.spawn((
+            GameCamera {},
+            Camera3d::default(),
+            CameraOffset(Vec3::Y + Vec3::Z),
+        ));
+        world.spawn((CameraTarget::default(), PlayerSlot(0), Transform::default()));
+        let second = world
+            .spawn((CameraTarget::default(), PlayerSlot(1), Transform::default()))
+            .id();
+        app.update();
+        for (x, count) in [(0.5, 1), (100., 2), (0.5, 1), (100., 2)] {
+            app.world_mut()
+                .get_mut::<Transform>(second)
+                .unwrap()
+                .translation
+                .x = x;
+            app.update();
+            let world = app.world_mut();
+            let mut cameras = world.query_filtered::<(&Msaa, Has<bevy::pbr::ScreenSpaceAmbientOcclusion>), With<GameCamera>>();
+            assert_eq!(cameras.iter(world).count(), count);
+            for (msaa, ao) in cameras.iter(world) {
+                assert!(ao);
+                assert_eq!(*msaa, Msaa::Off);
+            }
+        }
+    }
+
     #[test]
     fn terrain_and_camera_restore() {
         let mut app = App::new();

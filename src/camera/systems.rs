@@ -252,9 +252,20 @@ pub fn camera_follow(
             .map_or(UVec2::ZERO, Image::size),
         _ => windows.single().map_or(UVec2::ZERO, Window::physical_size),
     };
+    // At close zoom the configured padding alone can exceed the split threshold.
+    // In co-op reserve at most the base view's half-height for padding.
+    let margin = if players.len() > 1 {
+        let half_height = settings.zoom
+            * settings.ortho_viewport_height
+            * 0.5
+            * settings.pitch_degrees.to_radians().sin().abs();
+        settings.fit_margin.min(half_height)
+    } else {
+        settings.fit_margin
+    };
     let required = fit_factor(
         radius,
-        settings.fit_margin,
+        margin,
         settings.zoom,
         settings.ortho_viewport_height,
         settings.pitch_degrees,
