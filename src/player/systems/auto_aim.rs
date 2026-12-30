@@ -18,7 +18,7 @@ pub fn auto_aim(
         ),
         (With<Player>, Without<InputKeyboard>),
     >,
-    alien_query: Query<&GlobalTransform, With<Alien>>,
+    alien_query: Query<&GlobalTransform, (With<Alien>, Without<crate::alien::mimic::Disguised>)>,
 ) {
     for (player_transform, mut auto_aim, character_control, gamepad) in player_query.iter_mut() {
         // A deflected right stick is an explicit aim — don't snap it to a target.

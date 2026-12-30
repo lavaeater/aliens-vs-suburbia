@@ -288,6 +288,7 @@ fn print_help() {
         "  cargo run -- --play --players 2           Keyboard plus a pad each for players 2-4"
     );
     println!("  cargo run -- --play --win-after <secs>    Win every level after <secs> of play");
+    println!("  cargo run -- --play --encounter <raker|mimic|alien_offspring>  Spawn one nearby");
     println!("  cargo run -- --play --no-music            No soundtrack (sound effects stay)");
     println!(
         "  cargo run -- --play --intro-at <secs>      ... start the intro's flight that far in"
@@ -562,7 +563,7 @@ fn main() -> std::process::ExitCode {
         .windows(2)
         .find(|a| a[0] == "--encounter")
         .map(|a| &a[1])
-        && matches!(name.as_str(), "raker" | "alien_offspring")
+        && matches!(name.as_str(), "raker" | "mimic" | "alien_offspring")
     {
         app.insert_resource(alien::encounter::Encounter(name.clone()));
     }

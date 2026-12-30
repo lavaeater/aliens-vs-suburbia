@@ -33,6 +33,28 @@ Add `--no-intro` to skip the flyby on every loop, `--no-music` to keep just
 the effects, or `--low-gfx` for a lighter background run. The bot is tuned for
 the first GIS level. Press Esc and quit to the menu to return to normal play.
 
+### Monster encounters
+
+Spawn a single test enemy beside the first player on the GIS starting street.
+Use either command, or add `--players 2` to test with a second player.
+
+```bash
+cargo run -- --play --campaign gis --no-intro --encounter raker
+cargo run -- --play --campaign gis --no-intro --encounter mimic
+```
+
+- **Raker** locks its aim during a 0.9-second warning. Step out of the marked
+  sector or put a wall between you and the claw. Each sweep can hit each
+  exposed player once for 14 damage.
+- **Mimic** lies still for two seconds. Approach within 1.85 metres or injure
+  it to trigger a twitch and a rise. You have 1.2 seconds to back off before
+  it can bite. An undisturbed Mimic wakes after 18 seconds.
+- **Alien Offspring** (`--encounter alien_offspring`) splits on death unless
+  fire lands the killing blow or there is no room for both shards.
+
+Raker and Mimic are opt-in encounters. Map authors can use `defs/raker.ron`
+and `defs/mimic.ron` in enemy waves.
+
 ## Map Editor TUI
 
 The map editor is a terminal-based tool for creating and editing map files.

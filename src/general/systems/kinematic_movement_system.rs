@@ -19,7 +19,11 @@ pub fn kinematic_movement(
             &Rotation,
             &CharacterControl,
         ),
-        (With<KinematicMovement>, Without<crate::alien::raker::Rake>),
+        (
+            With<KinematicMovement>,
+            Without<crate::alien::raker::Rake>,
+            Without<crate::alien::mimic::Disguised>,
+        ),
     >,
 ) {
     for (mut linear_velocity, mut angular_velocity, rotation, controller) in query.iter_mut() {

@@ -90,7 +90,7 @@ const fn every(what: &EnemyTrait) -> f32 {
         | EnemyTrait::Slam { every, .. }
         | EnemyTrait::Summon { every, .. } => *every,
         EnemyTrait::Mend { .. } => 1.0,
-        EnemyTrait::Frenzy { .. } | EnemyTrait::Split { .. } => 0.0,
+        EnemyTrait::Mimic | EnemyTrait::Frenzy { .. } | EnemyTrait::Split { .. } => 0.0,
     }
 }
 
@@ -145,7 +145,12 @@ pub fn use_traits(
             Option<&mut Hunter>,
             Option<&mut MoveTowardsGoalData>,
         ),
-        (With<Alien>, Without<Panicking>, Without<Lunging>),
+        (
+            With<Alien>,
+            Without<Panicking>,
+            Without<Lunging>,
+            Without<super::mimic::Disguised>,
+        ),
     >,
     mut healths: Query<&mut Health, With<Alien>>,
     prey: Query<
@@ -292,7 +297,7 @@ pub fn use_traits(
                     shake.add(0.35);
                     true
                 }),
-                EnemyTrait::Split { .. } => continue,
+                EnemyTrait::Mimic | EnemyTrait::Split { .. } => continue,
                 EnemyTrait::Summon {
                     def,
                     count,

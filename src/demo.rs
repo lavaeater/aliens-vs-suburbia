@@ -172,7 +172,13 @@ fn choose(
     mut commands: Commands,
     route: Res<Route>,
     mut players: Query<(&Position, &mut Pilot), Without<PlayerDead>>,
-    targets: Query<(Entity, &Position, &Health, Has<Spawner>), Or<(With<Alien>, With<Spawner>)>>,
+    targets: Query<
+        (Entity, &Position, &Health, Has<Spawner>),
+        (
+            Or<(With<Alien>, With<Spawner>)>,
+            Without<crate::alien::mimic::Disguised>,
+        ),
+    >,
 ) {
     let ctx = event.ctx();
     let Ok((pos, mut pilot)) = players.get_mut(ctx.target_entity()) else {

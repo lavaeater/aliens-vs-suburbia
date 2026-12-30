@@ -152,6 +152,9 @@ pub fn spawn_aliens(
             crate::infestation::make_hunter(&mut commands.entity(id), loaded);
         }
 
+        if loaded.props.traits.contains(&crate::assets::asset_definition::EnemyTrait::Mimic) {
+            crate::alien::mimic::disguise(&mut commands, id, &asset_server, loaded.props.touch_dps);
+        }
         game_tracking_mw.write(GameTrackingEvent::AlienSpawned);
 
         if let Some(ref mut wm) = wave_manager

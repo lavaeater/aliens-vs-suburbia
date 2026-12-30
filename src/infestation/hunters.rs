@@ -187,7 +187,11 @@ pub fn hunt(
             &mut Rotation,
             &mut CreatureAnim,
         ),
-        (With<Alien>, Without<crate::status::panic::Panicking>),
+        (
+            With<Alien>,
+            Without<crate::status::panic::Panicking>,
+            Without<crate::alien::mimic::Disguised>,
+        ),
     >,
     targets: Query<&Position, Without<Hunter>>,
 ) {

@@ -43,6 +43,9 @@ impl Plugin for StatefulAlienPlugin {
                     build_enemy_anim_graphs,
                     ranged_attacks,
                     use_traits,
+                    super::mimic::wake
+                        .after(crate::infestation::hunters::hunt)
+                        .after(spawn_aliens),
                     (
                         raker::sweep.after(crate::infestation::hunters::hunt),
                         raker::grow_arm,
