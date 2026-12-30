@@ -2,7 +2,7 @@ use crate::control::components::{
     CharacterControl, ControlDirection, ControlRotation, KinematicMovement,
 };
 use crate::physics::prelude::{AngularVelocity, LinearVelocity, Rotation};
-use bevy::prelude::{Query, Vec3, With};
+use bevy::prelude::{Query, Vec3, With, Without};
 
 /// Keep sustained pursuit below a full stick. Lunges and knockback have their own velocities.
 pub fn chase_speed(speed: f32, player_multiplier: f32) -> f32 {
@@ -19,7 +19,7 @@ pub fn kinematic_movement(
             &Rotation,
             &CharacterControl,
         ),
-        With<KinematicMovement>,
+        (With<KinematicMovement>, Without<crate::alien::raker::Rake>),
     >,
 ) {
     for (mut linear_velocity, mut angular_velocity, rotation, controller) in query.iter_mut() {

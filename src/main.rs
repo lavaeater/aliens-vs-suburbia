@@ -558,6 +558,14 @@ fn main() -> std::process::ExitCode {
     if args.iter().any(|a| a == "--perf") {
         app.add_plugins(perf::PerfPlugin);
     }
+    if let Some(name) = args
+        .windows(2)
+        .find(|a| a[0] == "--encounter")
+        .map(|a| &a[1])
+        && matches!(name.as_str(), "raker" | "alien_offspring")
+    {
+        app.insert_resource(alien::encounter::Encounter(name.clone()));
+    }
     if demo {
         app.add_plugins(demo::DemoPlugin);
     } else if args.iter().any(|a| a == "--smoke") {

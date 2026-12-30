@@ -55,7 +55,11 @@ impl Traits {
         };
         for what in traits {
             // Not all of a wave on the same beat.
-            let wait = every(what) * this.next();
+            let wait = if matches!(what, EnemyTrait::Rake { .. }) {
+                0.0
+            } else {
+                every(what) * this.next()
+            };
             this.slots.push(Slot {
                 what: what.clone(),
                 wait,
@@ -80,7 +84,8 @@ impl Traits {
 /// Seconds between two uses.
 const fn every(what: &EnemyTrait) -> f32 {
     match what {
-        EnemyTrait::Lunge { every, .. }
+        EnemyTrait::Rake { every }
+        | EnemyTrait::Lunge { every, .. }
         | EnemyTrait::Blink { every, .. }
         | EnemyTrait::Slam { every, .. }
         | EnemyTrait::Summon { every, .. } => *every,
@@ -196,6 +201,13 @@ pub fn use_traits(
             let what = slot.what.clone();
             let within = |range: f32| nearest.filter(|&(_, _, away)| away <= range);
             let used = match what {
+                EnemyTrait::Rake { .. } => nearest.is_some_and(|(_, at, _)| {
+                    let Some(rake) = super::raker::Rake::start(here, at, &spatial) else {
+                        return false;
+                    };
+                    commands.entity(entity).insert(rake);
+                    true
+                }),
                 EnemyTrait::Lunge {
                     range, speed, secs, ..
                 } => within(range).is_some_and(|(_, at, away)| {

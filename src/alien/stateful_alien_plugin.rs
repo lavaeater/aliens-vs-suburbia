@@ -5,6 +5,7 @@ use crate::alien::enemy_defs::{
 use crate::alien::systems::spawn_aliens::{alien_spawner_system, spawn_aliens};
 use crate::alien::traits::{lunge, use_traits};
 use crate::alien::wave_manager::{WaveManager, wave_system};
+use crate::alien::{encounter, raker};
 use crate::game_state::GameState;
 use bevy::app::{App, FixedUpdate, Plugin, Update};
 use bevy::prelude::{IntoScheduleConfigs, in_state};
@@ -42,6 +43,16 @@ impl Plugin for StatefulAlienPlugin {
                     build_enemy_anim_graphs,
                     ranged_attacks,
                     use_traits,
+                    (
+                        raker::sweep.after(crate::infestation::hunters::hunt),
+                        raker::grow_arm,
+                        raker::show_arm,
+                    )
+                        .chain()
+                        .after(use_traits),
+                    encounter::place
+                        .run_if(bevy::prelude::resource_exists::<encounter::Encounter>)
+                        .run_if(bevy::prelude::not(crate::intro::holding_camera)),
                 )
                     .run_if(in_state(GameState::InGame)),
             )

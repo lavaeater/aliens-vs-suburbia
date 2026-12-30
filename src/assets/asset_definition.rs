@@ -41,6 +41,8 @@ pub struct EnemyProps {
 /// A monster's special move, `every` so many seconds. Carried out by `alien::traits`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum EnemyTrait {
+    /// A telegraphed sweep with a long, jointed claw.
+    Rake { every: f32 },
     /// Leaps at prey within `range` metres: `speed` m/s for `secs`.
     Lunge {
         range: f32,

@@ -1,0 +1,28 @@
+(
+    model_path: "monsters/slender_man.glb",
+    // About 0.74 tall: thin, and well above the players.
+    scale: 0.31,
+    model_type: Enemy((
+        // The Raker winds up before sweeping a fixed arc.
+        health: 80.0,
+        speed: 1.8,
+        coin_drop: 6,
+        touch_dps: 8.0,
+        attack: Melee,
+        loot_table: Some("alien"),
+        traits: [Rake(every: 4.0)],
+    )),
+    hidden_nodes: [],
+    animations: {
+        Idle: "Idle_Subtle",
+        Walk: "Walk_Formal",
+        Run: "Jog",
+        Punch: "Spell_Simple_Shoot",
+        Death: "Death_D",
+        HitReact: "Hit_Chest",
+    },
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {},
+    aim_bones: [],
+)
