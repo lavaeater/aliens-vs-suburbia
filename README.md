@@ -20,7 +20,11 @@ cargo run --release
 cargo run -- --demo
 ```
 
-Watch a solo SWAT player follow the address, fight the infected and hunt nests.
+Run `cargo run -- --demo --players 4` for a controller-free squad demo. The team
+scouts in four directions, triggering split-screen, then regroups and follows
+the mission. Two and three players also work.
+
+With plain `--demo`, watch a solo SWAT player follow the address, fight the infected and hunt nests.
 The demo replays the same level after a four-second result card. Each round
 has a three-minute limit so a stuck bot cannot leave the display idle. Demo
 rounds leave your campaign save untouched.

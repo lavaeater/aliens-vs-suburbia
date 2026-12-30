@@ -19,7 +19,7 @@ use crate::general::systems::{coin_system::TeamWallet, dynamic_movement_system::
 use crate::infestation::{Spawner, hunters::tile_of};
 use crate::physics::prelude::Position;
 use crate::player::ammo::AmmoPouch;
-use crate::player::components::{AutoAim, Player, PlayerDead};
+use crate::player::components::{AutoAim, Player, PlayerDead, PlayerSlot};
 use crate::player::systems::{equip::EquippedWeapon, shoot::Weapon};
 use crate::settings::resources::GameSettings;
 
@@ -29,6 +29,7 @@ pub struct DemoPlugin;
 pub struct Demo {
     level: usize,
     elapsed: f32,
+    patrol: Option<Patrol>,
 }
 
 impl Plugin for DemoPlugin {
@@ -97,6 +98,7 @@ fn read_dialogue(
 fn begin(mut demo: ResMut<Demo>, campaign: Res<Campaign>) {
     demo.level = campaign.current;
     demo.elapsed = 0.;
+    demo.patrol = None;
     info!("demo: starting {}", campaign.progress());
 }
 
@@ -159,6 +161,7 @@ fn attach(mut commands: Commands, players: Query<Entity, (With<Player>, Without<
         commands
             .entity(id)
             .insert(Pilot::default())
+            .insert_if_new(ActionState::<PlayerAction>::default())
             .with_child((Name::new("Demo player"), BehaveTree::new(strategy())));
     }
 }
@@ -244,8 +247,50 @@ fn steer(grid: &Grid, field: &FlowField, here: Vec2) -> Vec2 {
     (target - here).clamp_length_max(0.35) / 0.35
 }
 
+// Start the clock when the squad can move, independent of the campaign flyby.
+struct Patrol {
+    started: f32,
+    rally: FlowField,
+    scouts: Vec<FlowField>,
+}
+
+impl Patrol {
+    fn new(grid: &Grid, home: Tile, count: usize, started: f32) -> Self {
+        let rally = FlowField::build(grid, home);
+        let scouts = (0..count)
+            .map(|i| {
+                let heading = Vec2::from_angle(std::f32::consts::TAU * i as f32 / count as f32);
+                let target = centre(home) + heading * 9.;
+                let goal = grid
+                    .iter()
+                    .filter(|&p| rally.steps(p).is_some_and(|steps| steps <= 12))
+                    .min_by_key(|&p| centre(p).distance_squared(target).to_bits())
+                    .unwrap_or(home);
+                FlowField::build(grid, goal)
+            })
+            .collect();
+        Self {
+            started,
+            rally,
+            scouts,
+        }
+    }
+
+    fn field(&self, slot: usize, now: f32) -> Option<&FlowField> {
+        let age = now - self.started;
+        if age < 1.5 || (7.0..13.0).contains(&age) {
+            Some(&self.rally)
+        } else if age < 7.0 {
+            self.scouts.get(slot)
+        } else {
+            None
+        }
+    }
+}
+
 #[allow(clippy::type_complexity)]
 fn drive(
+    mut demo: ResMut<Demo>,
     ride: Res<crate::ride::Ride>,
     settings: Res<GameSettings>,
     route: Res<Route>,
@@ -253,6 +298,7 @@ fn drive(
         (
             &Position,
             &mut Pilot,
+            &PlayerSlot,
             &mut ActionState<PlayerAction>,
             Option<&EquippedWeapon>,
             &AmmoPouch,
@@ -262,7 +308,21 @@ fn drive(
     targets: Query<(&Position, &Health), Or<(With<Alien>, With<Spawner>)>>,
     weapons: Query<&Weapon>,
 ) {
-    for (pos, mut pilot, mut input, equipped, pouch) in &mut players {
+    let now = demo.elapsed;
+    if demo.patrol.is_none()
+        && !ride.is_on()
+        && players.iter().count() > 1
+        && let Some((pos, ..)) = players.iter().min_by_key(|p| p.2.0)
+        && route.grid.has_vertex(tile(pos.0.xz()))
+    {
+        demo.patrol = Some(Patrol::new(
+            &route.grid,
+            tile(pos.0.xz()),
+            players.iter().count(),
+            now,
+        ));
+    }
+    for (pos, mut pilot, slot, mut input, equipped, pouch) in &mut players {
         input.reset_all();
         let here = pos.0.xz();
         let mut walk = Vec2::ZERO;
@@ -299,6 +359,8 @@ fn drive(
         // Aim independently. Chasing a hunter would steer the SUV off the road.
         if ride.is_on() {
             walk = ride.way();
+        } else if let Some(field) = demo.patrol.as_ref().and_then(|p| p.field(slot.0, now)) {
+            walk = steer(&route.grid, field, here);
         }
         if !shooting && walk != Vec2::ZERO {
             pilot.direction = walk.normalize();
@@ -339,6 +401,28 @@ mod tests {
     use super::*;
     use bevy::time::TimeUpdateStrategy;
     use std::time::Duration;
+
+    #[test]
+    fn four_scouts_separate_then_regroup_before_resuming_the_story() {
+        let (map, _) =
+            crate::map::text_format::load_level("assets/campaigns/gis/map_01/map_01.map").unwrap();
+        let grid = crate::ai::player_route::walkable(&map.tiles);
+        let patrol = Patrol::new(&grid, (43, 41), 4, 0.);
+        let home = Vec2::new(43., 41.);
+        let mut positions = [home; 4];
+        for tick in 0..260 {
+            for (slot, here) in positions.iter_mut().enumerate() {
+                let field = patrol.field(slot, tick as f32 / 20.).unwrap();
+                *here += steer(&grid, field, *here) * 0.15;
+                assert!(grid.has_vertex(tile(*here)));
+            }
+            if tick == 135 {
+                assert!(positions.iter().any(|p| p.distance(home) > 6.));
+            }
+        }
+        assert!(positions.iter().all(|p| p.distance(home) < 0.5));
+        assert!(patrol.field(0, 13.).is_none());
+    }
 
     #[test]
     fn tree_defends_then_resumes_the_objective_and_cleans_up() {
@@ -424,6 +508,7 @@ mod tests {
     fn replay_resets_the_selected_level_and_coins() {
         let mut app = App::new();
         app.insert_resource(Demo {
+            patrol: None,
             level: 1,
             elapsed: 100.,
         })

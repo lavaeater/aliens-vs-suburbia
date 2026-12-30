@@ -324,9 +324,12 @@ fn print_help() {
     );
     println!("  cargo run --features map-editor -- --map-editor [--file <path>]");
     println!("                                             Launch the map editor TUI");
-    println!("  cargo run -- --play --gamepad-debug       Print connected pads, button presses and stick activity");
+    println!(
+        "  cargo run -- --play --gamepad-debug       Print connected pads, button presses and stick activity"
+    );
     println!("  cargo run -- --window-1080p              Open a 1920x1080 window");
     println!("  cargo run -- --demo                       AI plays the selected level on a loop");
+    println!("  cargo run -- --demo --players 4           Four bots scout, regroup and fight");
     println!(
         "  cargo run -- --demo --perf --trace-outbreak    Log frame timings and quit 20s after outbreak"
     );
@@ -643,13 +646,17 @@ fn main() -> std::process::ExitCode {
             .and_then(|n| n.parse::<usize>().ok())
             .unwrap_or(1)
             .clamp(1, 4);
-        let (players, character) = if demo {
-            (1, "assets/defs/swat-2.ron")
+        let def_paths = if demo {
+            ["swat-2", "female-police", "male-hazmat", "woman-adventurer"]
+                .into_iter()
+                .take(players)
+                .map(|name| format!("assets/defs/{name}.ron"))
+                .collect()
         } else {
-            (players, PLAY_FLAG_CHARACTER)
+            vec![PLAY_FLAG_CHARACTER.to_string(); players]
         };
         app.insert_resource(PlayerRoster {
-            def_paths: vec![character.to_string(); players],
+            def_paths,
             devices: std::iter::once(InputDevice::Keyboard)
                 .chain((0..players - 1).map(InputDevice::Gamepad))
                 .collect(),
