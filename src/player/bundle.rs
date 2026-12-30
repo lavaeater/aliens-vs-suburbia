@@ -13,6 +13,8 @@ use crate::player::systems::abilities::{AbilityCooldown, SpecialAbility};
 use bevy::math::Vec3;
 use bevy::prelude::{Bundle, Name};
 
+pub(crate) const PLAYER_SPEED: f32 = 3.0;
+
 #[derive(Bundle)]
 pub struct PlayerBundle {
     name: Name,
@@ -53,7 +55,7 @@ impl PlayerBundle {
             name: Name::new(name.to_string()),
             player: Player {},
             input: InputKeyboard,
-            character_controller: CharacterControl::new(3.0, 3.0, throw_rate_per_minute),
+            character_controller: CharacterControl::new(PLAYER_SPEED, 3.0, throw_rate_per_minute),
             dynamic_movement: DynamicMovement,
             friction: Friction::new(0.0),
             angular_damping: AngularDamping(1.0),

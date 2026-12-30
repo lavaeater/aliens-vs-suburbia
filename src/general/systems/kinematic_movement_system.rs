@@ -6,7 +6,8 @@ use bevy::prelude::{Query, Vec3, With};
 
 /// Keep sustained pursuit below a full stick. Lunges and knockback have their own velocities.
 pub fn chase_speed(speed: f32, player_multiplier: f32) -> f32 {
-    speed.min(2.8 * player_multiplier)
+    // Leave a 20% escape margin even for frenzied hunters.
+    speed.min(crate::player::bundle::PLAYER_SPEED * 0.8 * player_multiplier)
 }
 
 pub fn kinematic_movement(
@@ -50,7 +51,7 @@ mod tests {
     #[test]
     fn pursuit_caps_fast_enemies_without_speeding_up_slow_ones() {
         assert_eq!(chase_speed(2.0, 1.0), 2.0);
-        assert_eq!(chase_speed(3.5, 1.0), 2.8);
-        assert_eq!(chase_speed(2.8, 0.5), 1.4);
+        assert_eq!(chase_speed(3.5, 1.0), 2.4);
+        assert_eq!(chase_speed(2.8, 0.5), 1.2);
     }
 }
