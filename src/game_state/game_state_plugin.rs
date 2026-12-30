@@ -126,6 +126,7 @@ impl Plugin for GamePlugin {
                     projectile_impacts,
                     // Blasts write damage; barrels blow before the death path removes them.
                     explosion_system.before(apply_damage),
+                    crate::alien::traits::split_on_death.after(apply_damage).before(health_monitor_system),
                     explode_on_death
                         .before(health_monitor_system)
                         .before(crate::gore::terrain::destroy_damaged_terrain),

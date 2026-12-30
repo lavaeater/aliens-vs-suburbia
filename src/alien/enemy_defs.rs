@@ -134,7 +134,7 @@ pub fn preload_enemy_defs(
                     .get_or_load(path, &asset_server)
                     .map_or_default(|loaded| {
                         let summoned = |t: &EnemyTrait| match t {
-                            EnemyTrait::Summon { def, .. } => Some(def.clone()),
+                            EnemyTrait::Summon { def, .. } | EnemyTrait::Split { def } => Some(def.clone()),
                             _ => None,
                         };
                         loaded.props.traits.iter().filter_map(summoned).collect()

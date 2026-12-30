@@ -1,0 +1,26 @@
+(
+    model_path: "monsters/alien_offspring.glb",
+    // Small, fast fragments of an Alien Offspring.
+    scale: 0.15,
+    model_type: Enemy((
+        health: 18.0,
+        speed: 2.3,
+        coin_drop: 0,
+        touch_dps: 5.0,
+        attack: Melee,
+        loot_table: None,
+    )),
+    hidden_nodes: [],
+    animations: {
+        Idle: "Zombie_Idle",
+        Walk: "Zombie_Walk_2",
+        Run: "Zombie_Walk_2",
+        Punch: "Zombie_Scratch",
+        Death: "Death_A",
+        HitReact: "Hit_Chest",
+    },
+    animation_sources: [],
+    attachments: [],
+    hardpoints: {},
+    aim_bones: [],
+)

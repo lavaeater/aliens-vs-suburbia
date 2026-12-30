@@ -60,6 +60,8 @@ pub enum EnemyTrait {
         damage: i32,
         every: f32,
     },
+    /// On a non-fire kill, tear into two smaller enemies.
+    Split { def: String },
     /// Calls `count` monsters (`def`) when prey is within `range`, `most` in all.
     Summon {
         def: String,

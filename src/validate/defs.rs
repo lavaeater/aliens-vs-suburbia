@@ -272,7 +272,7 @@ pub fn check_loot(report: &mut Report, defs: &Defs) -> Tables {
         let table = match &def.model_type {
             ModelType::Enemy(props) => {
                 for called in &props.traits {
-                    if let EnemyTrait::Summon { def, .. } = called {
+                    if let EnemyTrait::Summon { def, .. } | EnemyTrait::Split { def } = called {
                         check_ref(report, path, "summoned enemy", def, Kind::Enemy, defs);
                     }
                 }

@@ -85,7 +85,7 @@ const fn every(what: &EnemyTrait) -> f32 {
         | EnemyTrait::Slam { every, .. }
         | EnemyTrait::Summon { every, .. } => *every,
         EnemyTrait::Mend { .. } => 1.0,
-        EnemyTrait::Frenzy { .. } => 0.0,
+        EnemyTrait::Frenzy { .. } | EnemyTrait::Split { .. } => 0.0,
     }
 }
 
@@ -280,6 +280,7 @@ pub fn use_traits(
                     shake.add(0.35);
                     true
                 }),
+                EnemyTrait::Split { .. } => continue,
                 EnemyTrait::Summon {
                     def,
                     count,
@@ -336,6 +337,61 @@ pub fn use_traits(
     }
 }
 
+/// Consume the first lethal hit before the host disappears. A later pellet in the
+/// same frame must neither produce another pair nor undo a fire kill.
+pub fn split_on_death(
+    mut hits: MessageReader<crate::gore::components::DamageDealt>,
+    mut hosts: Query<(&Position, &mut Traits, Has<Hunter>)>,
+    graph: Res<MapGraph>,
+    counter: Res<AlienCounter>,
+    mut tracker: ResMut<LevelTracker>,
+    mut spawn: MessageWriter<SpawnAlien>,
+    mut fx: MessageWriter<SpawnFx>,
+) {
+    let mut room = counter.max_count.saturating_sub(counter.count);
+    for hit in hits.read().filter(|hit| hit.lethal) {
+        let Ok((pos, mut traits, hunts)) = hosts.get_mut(hit.target) else {
+            continue;
+        };
+        let Some(slot) = traits
+            .slots
+            .iter_mut()
+            .find(|s| matches!(s.what, EnemyTrait::Split { .. }))
+        else {
+            continue;
+        };
+        if slot.spent {
+            continue;
+        }
+        slot.spent = true;
+        if hit.kind == DamageKind::Fire || room < 2 {
+            continue;
+        }
+        let EnemyTrait::Split { def } = &slot.what else {
+            continue;
+        };
+        let sideways = hit.normal.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
+        for sign in [-1., 1.] {
+            let at = pos.0 + sign * 0.6 * sideways;
+            let position = if graph.path_finding_grid.has_vertex(tile_of(at)) {
+                at
+            } else {
+                pos.0
+            };
+            spawn.write(SpawnAlien {
+                enemy_def: Some(def.clone()),
+                position,
+                hunts,
+                for_wave: false,
+            });
+            fx.write(SpawnFx::at(FxKind::BloodKill, pos.0).along(sideways * sign));
+        }
+        room -= 2;
+        tracker.story_aliens = tracker.story_aliens.saturating_add(2);
+        tracker.aliens_to_spawn = tracker.aliens_to_spawn.saturating_add(2);
+    }
+}
+
 /// Carry leaping monsters forward.
 pub fn lunge(
     time: Res<Time>,
@@ -356,6 +412,73 @@ pub fn lunge(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_first_lethal_blow_can_release_a_pair() {
+        use crate::gore::components::DamageDealt;
+        for (kind, room, expected) in [
+            (DamageKind::Ballistic, 2, 2),
+            (DamageKind::Fire, 2, 0),
+            (DamageKind::Blunt, 1, 0),
+        ] {
+            let mut app = App::new();
+            let mut grid = pathfinding::grid::Grid::new(8, 8);
+            grid.fill();
+            app.add_message::<DamageDealt>()
+                .add_message::<SpawnAlien>()
+                .add_message::<SpawnFx>()
+                .insert_resource(MapGraph {
+                    path_finding_grid: grid,
+                    occupied_tiles: default(),
+                    goal: (0, 0),
+                    path_reopened: false,
+                    flow: default(),
+                })
+                .insert_resource(AlienCounter::new(room))
+                .init_resource::<LevelTracker>()
+                .add_systems(Update, split_on_death);
+            let world = app.world_mut();
+            let position = Vec3::new(3., 0., 3.);
+            let target = world
+                .spawn((
+                    Position(position),
+                    Hunter::default(),
+                    Traits::new(
+                        &[EnemyTrait::Split {
+                            def: "defs/brood_shard.ron".into(),
+                        }],
+                        0,
+                    ),
+                ))
+                .id();
+            for kind in [kind, DamageKind::Ballistic] {
+                world.write_message(DamageDealt {
+                    target,
+                    position,
+                    kind,
+                    amount: 50,
+                    normal: Vec3::Z,
+                    lethal: true,
+                });
+            }
+            app.update();
+            let world = app.world_mut();
+            let children: Vec<_> = world
+                .resource_mut::<Messages<SpawnAlien>>()
+                .drain()
+                .collect();
+            assert_eq!(children.len(), expected);
+            assert!(
+                children
+                    .iter()
+                    .all(|c| c.hunts && !c.for_wave && c.position != position)
+            );
+            assert_eq!(
+                world.resource::<LevelTracker>().story_aliens,
+                expected as i32
+            );
+        }
+    }
 
     #[test]
     fn a_blink_lands_near_its_prey_and_never_in_a_wall() {
