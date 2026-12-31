@@ -75,7 +75,7 @@ pub fn plugin(app: &mut App) {
             follow_base_edits,
             retune_toon.run_if(resource_changed::<ToonLook>),
             retune_psx.run_if(resource_changed::<PsxLook>),
-            retune_wash.run_if(resource_changed::<WashLook>),
+            retune_wash.run_if(resource_changed::<WashLook>.or_else(resource_changed::<LookMode>)),
             apply_shading,
         )
             .chain(),
@@ -189,8 +189,12 @@ fn retune_toon(toon: Res<ToonLook>, mut materials: ResMut<Assets<FlatExtendedMat
     }
 }
 
-fn retune_wash(wash: Res<WashLook>, mut materials: ResMut<Assets<WashMaterial>>) {
-    let params = wash.params();
+fn retune_wash(
+    mode: Res<LookMode>,
+    wash: Res<WashLook>,
+    mut materials: ResMut<Assets<WashMaterial>>,
+) {
+    let params = wash.for_mode(*mode);
     for (_, m) in materials.iter_mut() {
         if m.extension.params != params {
             m.extension.params = params;
@@ -293,7 +297,7 @@ fn apply_shading(
                     let h = wash.add(ExtendedMaterial {
                         base: material.clone(),
                         extension: WashShader {
-                            params: wash_look.params(),
+                            params: wash_look.for_mode(*mode),
                         },
                     });
                     shaded.wash.insert(base.id(), h.clone());

@@ -257,6 +257,8 @@ pub fn summary(snap: &LookSnapshot, palettes: &Palettes) -> String {
         )
     };
     let detail = match snap.mode {
+        LookMode::WarmSable => "Sunlit ink · native".to_string(),
+        LookMode::PixelSable => "Sunlit ink · 3× pixels".to_string(),
         LookMode::NordicNoir | LookMode::PixelNoir => "PBR · assets/looks".to_string(),
         LookMode::Plain => "Bevy's own shading".to_string(),
         LookMode::Retro => retro(),

@@ -119,6 +119,13 @@ impl WashLook {
         Vec4::new(l.red, l.green, l.blue, 1.0)
     }
 
+    pub fn for_mode(&self, mode: super::LookMode) -> WashParams {
+        WashParams {
+            sable: if mode.sable() { 1. } else { 0. },
+            ..self.params()
+        }
+    }
+
     pub fn params(&self) -> WashParams {
         WashParams {
             shadow: self.shadow_tint(),
@@ -132,7 +139,7 @@ impl WashLook {
             lift: self.lift,
             colour: self.colour,
             lamp_hue: self.lamp_hue,
-            _pad: 0.0,
+            sable: 0.0,
         }
     }
 }
@@ -151,7 +158,7 @@ pub struct WashParams {
     pub lift: f32,
     pub colour: f32,
     pub lamp_hue: f32,
-    pub _pad: f32,
+    pub sable: f32,
 }
 
 /// The extension on each mesh's `StandardMaterial` copy (`shading.rs`).
@@ -266,6 +273,16 @@ impl WashSetting {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sable_does_not_change_the_saved_wash_controls() {
+        use crate::retro::LookMode;
+        let wash = WashLook::default();
+        for mode in [LookMode::WarmSable, LookMode::PixelSable] {
+            assert_eq!(wash.for_mode(mode).sable, 1.);
+        }
+        assert_eq!(wash.for_mode(LookMode::Wash), wash.params());
+    }
 
     #[test]
     fn wash_steps_stay_in_range() {

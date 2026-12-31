@@ -29,6 +29,8 @@ pub enum LookMode {
     Wash,
     NordicNoir,
     PixelNoir,
+    WarmSable,
+    PixelSable,
 }
 
 /// What the meshes are drawn with.
@@ -52,10 +54,12 @@ pub enum Canvas {
     Psx,
     /// Resolve HDR before the separate non-HDR UI camera draws.
     Noir,
+    /// Flat pigments and a one-texel ink pass.
+    Sable,
 }
 
 impl LookMode {
-    pub const ALL: [LookMode; 8] = [
+    pub const ALL: [LookMode; 10] = [
         LookMode::Plain,
         LookMode::Retro,
         LookMode::Toon,
@@ -64,6 +68,8 @@ impl LookMode {
         LookMode::Wash,
         LookMode::NordicNoir,
         LookMode::PixelNoir,
+        LookMode::WarmSable,
+        LookMode::PixelSable,
     ];
 
     pub fn name(self) -> &'static str {
@@ -76,10 +82,12 @@ impl LookMode {
             LookMode::Wash => "Wash",
             Self::NordicNoir => "Nordic Noir",
             Self::PixelNoir => "Pixel Noir",
+            Self::WarmSable => "Warm Sable",
+            Self::PixelSable => "Pixel Sable",
         }
     }
 
-    /// `plain`, `retro`, `toon`, `pixel-toon` (or legacy `toon-retro`), `psx` or `wash`.
+    /// Accept the hyphenated display name or the legacy `toon-retro` alias.
     pub fn from_name(name: &str) -> Option<Self> {
         let name = name.to_lowercase();
         if name == "toon-retro" {
@@ -91,6 +99,10 @@ impl LookMode {
         })
     }
 
+    pub fn sable(self) -> bool {
+        matches!(self, Self::WarmSable | Self::PixelSable)
+    }
+
     pub fn shading(self) -> Shading {
         match self {
             Self::NordicNoir | Self::PixelNoir | LookMode::Plain | LookMode::Retro => {
@@ -98,7 +110,7 @@ impl LookMode {
             }
             LookMode::Toon | LookMode::ToonRetro => Shading::Toon,
             LookMode::Psx => Shading::Psx,
-            LookMode::Wash => Shading::Wash,
+            LookMode::Wash | Self::WarmSable | Self::PixelSable => Shading::Wash,
         }
     }
 
@@ -108,6 +120,7 @@ impl LookMode {
             LookMode::Retro | LookMode::ToonRetro => Canvas::Retro,
             LookMode::Psx => Canvas::Psx,
             Self::NordicNoir | Self::PixelNoir => Canvas::Noir,
+            Self::WarmSable | Self::PixelSable => Canvas::Sable,
         }
     }
 
@@ -122,11 +135,11 @@ impl LookMode {
         match self.canvas() {
             Canvas::Off => None,
             Canvas::Retro => Some(retro.clone()),
-            // Full colour, no dither, no grade, no ink: the PSX materials do the colour.
-            Canvas::Psx | Canvas::Noir => Some(RetroLook {
-                pixel_size: if self == Self::NordicNoir {
+            // These modes bypass palette matching and use their own colour treatment.
+            Canvas::Psx | Canvas::Noir | Canvas::Sable => Some(RetroLook {
+                pixel_size: if matches!(self, Self::NordicNoir | Self::WarmSable) {
                     1
-                } else if self == Self::PixelNoir {
+                } else if matches!(self, Self::PixelNoir | Self::PixelSable) {
                     3
                 } else {
                     psx.pixel_size
@@ -481,7 +494,9 @@ pub struct OccludesOutlines;
 impl OutlineLook {
     /// The outline's width and colour in `mode`.
     pub fn style(&self, mode: LookMode, wash: &WashLook) -> (f32, Color) {
-        let ink = if mode == LookMode::Wash {
+        let ink = if mode.sable() {
+            Color::srgb(0.16, 0.12, 0.22)
+        } else if mode == LookMode::Wash {
             wash.ink.colour()
         } else {
             Color::BLACK
@@ -526,8 +541,8 @@ mod tests {
 
     #[test]
     fn modes_wrap_both_ways() {
-        assert_eq!(LookMode::Plain.step(-1), LookMode::PixelNoir);
-        assert_eq!(LookMode::PixelNoir.step(1), LookMode::Plain);
+        assert_eq!(LookMode::Plain.step(-1), LookMode::PixelSable);
+        assert_eq!(LookMode::PixelSable.step(1), LookMode::Plain);
         let mut m = LookMode::Retro;
         for _ in 0..LookMode::ALL.len() {
             m = m.step(1);
@@ -546,6 +561,8 @@ mod tests {
             "wash",
             "nordic-noir",
             "pixel-noir",
+            "warm-sable",
+            "pixel-sable",
         ];
         for (name, mode) in names.into_iter().zip(LookMode::ALL) {
             assert_eq!(LookMode::from_name(name), Some(mode));
@@ -562,6 +579,14 @@ mod tests {
             ..default()
         };
         let psx = PsxLook::default();
+        for (mode, size) in [(LookMode::WarmSable, 1), (LookMode::PixelSable, 3)] {
+            let canvas = mode.canvas_look(&retro, &psx).unwrap();
+            assert_eq!(
+                (canvas.pixel_size, canvas.palette, canvas.dither),
+                (size, 0, 0.)
+            );
+            assert_eq!(mode.shading(), Shading::Wash);
+        }
         assert_eq!(LookMode::Plain.canvas_look(&retro, &psx), None);
         assert_eq!(LookMode::Toon.canvas_look(&retro, &psx), None);
         assert_eq!(

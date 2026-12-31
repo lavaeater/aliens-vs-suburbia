@@ -116,7 +116,7 @@ impl Row {
             Row::Retro(_) => mode.canvas() == Canvas::Retro,
             Row::Toon(_) => mode.shading() == Shading::Toon,
             Row::Psx(_) => mode == LookMode::Psx,
-            Row::Wash(_) => mode.shading() == Shading::Wash,
+            Row::Wash(_) => mode == LookMode::Wash,
             Row::Crt(_) => crt::shows_in(mode),
             Row::Mode | Row::Scene(_) | Row::Light(_) => true,
         }

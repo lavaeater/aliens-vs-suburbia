@@ -34,6 +34,10 @@ impl Plugin for UiPlugin {
         .insert_resource(game_theme())
         .init_resource::<PickupToasts>()
         .add_message::<GotoState>()
+        .add_systems(
+            Update,
+            super::spawn_ui::team_label_contrast.run_if(in_state(GameState::InGame)),
+        )
         .add_systems(OnEnter(GameState::InGame), spawn_ui_camera)
         .add_systems(
             OnEnter(GameState::InGame),

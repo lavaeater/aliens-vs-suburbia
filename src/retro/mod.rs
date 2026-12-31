@@ -127,7 +127,7 @@ struct RetroParams {
     dither: f32,
     exposure: f32,
     palette_len: u32,
-    _pad: u32,
+    sable: u32,
     contrast: f32,
     saturation: f32,
     shadow_tint: f32,
@@ -149,7 +149,7 @@ impl Default for RetroParams {
             dither: 0.0,
             exposure: 1.0,
             palette_len: 0,
-            _pad: 0,
+            sable: 0,
             contrast: 1.0,
             saturation: 1.0,
             shadow_tint: 0.0,
@@ -501,6 +501,7 @@ fn snap_retro_camera(
     };
     let params = &mut material.params;
     params.image_size = image;
+    params.sable = u32::from(mode.sable());
     params.rain = noir.rain(time.elapsed_secs(), *quality);
     // Image rows run down, the camera's texel index up.
     params.pattern_offset = Vec2::new(

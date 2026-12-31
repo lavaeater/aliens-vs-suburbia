@@ -238,6 +238,41 @@ pub struct HudCoins;
 #[derive(Component)]
 pub struct HudBuildCost;
 
+/// Keep the gold team labels readable on the sunlit ground. Only change the
+/// backing on these transparent HUD labels, leaving their status colours intact.
+#[allow(clippy::type_complexity)]
+pub fn team_label_contrast(
+    mode: Option<Res<crate::retro::LookMode>>,
+    mut labels: Query<
+        (&Text, &mut BackgroundColor, &mut Node),
+        Or<(
+            With<HudCoins>,
+            With<HudWaveInfo>,
+            With<HudAlienCount>,
+            With<HudBuildMode>,
+            With<HudBuildCost>,
+            With<HudProjection>,
+            With<crate::campaign::HudObjective>,
+        )>,
+    >,
+) {
+    let sable = mode.is_some_and(|m| m.sable());
+    for (text, mut background, mut node) in &mut labels {
+        let (fill, padding) = if sable && !text.0.is_empty() {
+            (
+                Color::srgba(0.13, 0.10, 0.21, 0.86),
+                UiRect::axes(px(7.), px(3.)),
+            )
+        } else {
+            (Color::NONE, UiRect::ZERO)
+        };
+        background.set_if_neq(BackgroundColor(fill));
+        if node.padding != padding {
+            node.padding = padding;
+        }
+    }
+}
+
 pub fn spawn_ui(mut commands: Commands, theme: Res<LavaTheme>) {
     // ── Team info: one slim row along the top-left ───────────────────────────
     // Per-player state (health, weapon, ammo, ability) lives in the bottom bar; see

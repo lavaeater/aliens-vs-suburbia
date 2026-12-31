@@ -14,7 +14,7 @@ struct RetroParams {
     dither: f32,
     exposure: f32,
     palette_len: u32,
-    _pad: u32,
+    sable: u32,
     contrast: f32,
     saturation: f32,
     shadow_tint: f32,
@@ -121,10 +121,37 @@ fn rainfall(uv: vec2<f32>, rate: f32, layer: f32) -> f32 {
     return strength * smoothstep(1.0-params.rain.y,1.01,seed.z);
 }
 
+// Trace the darker side of a colour break, including equal-value hues.
+// One source texel gives a fine nib at native resolution and a blocky one at 3x.
+fn sable_print(p: vec2<i32>, size: vec2<i32>) -> vec3<f32> {
+    let base = textureLoad(scene, p, 0).rgb;
+    let weights = vec3<f32>(0.28, 0.55, 0.17);
+    var edge = 0.0;
+    for (var axis = 0; axis < 4; axis++) {
+        let dir = select(vec2<i32>(1,0), vec2<i32>(0,1), axis > 1)
+            * select(-1,1,axis % 2 == 0);
+        let other = textureLoad(scene, clamp(p + dir, vec2<i32>(0), size - 1), 0).rgb;
+        let delta = other - base;
+        if dot(delta, weights) > 0.012 {
+            edge = max(edge, length(delta));
+        }
+    }
+    let ink = vec3<f32>(0.032, 0.022, 0.055);
+    let line = smoothstep(0.062, 0.16, edge);
+    // Expand the midtones that the camera tonemapper compresses. Dark pigments
+    // stay indigo, light pigments approach the ivory of the paper.
+    let y = dot(base,weights);
+    let rich = vec3<f32>(y) + (base - vec3<f32>(y)) * 1.36;
+    let sunlit = max(rich * 1.72 - 0.035, vec3<f32>(0.026,0.021,0.048));
+    let paper = fract(52.982 * fract(dot(vec2<f32>(p), vec2<f32>(0.06711,0.00584))));
+    return mix(sunlit,ink,0.96 * line) * (0.979 + paper * 0.042);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<i32>(params.image_size);
     let texel = clamp(vec2<i32>(floor(in.uv * params.image_size)), vec2<i32>(0), size - 1);
+    if params.sable != 0u { return vec4<f32>(sable_print(texel,size),1.0); }
     let lab = graded(texel);
 
     let count = min(params.palette_len, MAX_COLORS);

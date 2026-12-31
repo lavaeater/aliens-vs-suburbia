@@ -19,7 +19,6 @@
 use bevy::prelude::*;
 use bevy_grass::prelude::*;
 
-use crate::retro::Quality;
 use crate::alien::components::general::Alien;
 use crate::camera::components::GameCamera;
 use crate::game_state::GameState;
@@ -34,6 +33,7 @@ use crate::map::walls::padded_tiles;
 use crate::map::{BitFlags, MapFeatures};
 use crate::player::components::Player;
 use crate::retro::LookMode;
+use crate::retro::Quality;
 use crate::retro::wash::WashLook;
 
 /// Mask cells per tile, along each side.
@@ -349,8 +349,8 @@ fn tread<T: Component>(add: On<Add<T>>, mut commands: Commands) {
         });
 }
 
-fn visibility(on: GrassOn, quality: Option<&Quality>) -> Visibility {
-    if on.0 && quality.is_none_or(|q| q.grass()) {
+fn visibility(on: GrassOn, quality: Option<&Quality>, mode: Option<&LookMode>) -> Visibility {
+    if on.0 && !mode.is_some_and(|m| m.sable()) && quality.is_none_or(|q| q.grass()) {
         Visibility::Inherited
     } else {
         Visibility::Hidden
@@ -429,7 +429,7 @@ fn plant_grass(
                     ..default()
                 },
                 Transform::from_xyz(centre.x, tile_defs.floor_level, centre.y),
-                visibility(*on, quality.as_deref()),
+                visibility(*on, quality.as_deref(), mode.as_deref()),
             ));
             fields += 1;
         }
@@ -455,15 +455,19 @@ fn restyle_lawn(
 }
 
 fn show_grass(
+    mode: Option<Res<LookMode>>,
     on: Res<GrassOn>,
     quality: Option<Res<Quality>>,
     mut fields: Query<&mut Visibility, With<LevelGrass>>,
 ) {
-    if !on.is_changed() && !quality.as_ref().is_some_and(|q| q.is_changed()) {
+    if !mode.as_ref().is_some_and(|m| m.is_changed())
+        && !on.is_changed()
+        && !quality.as_ref().is_some_and(|q| q.is_changed())
+    {
         return;
     }
     for mut v in &mut fields {
-        *v = visibility(*on, quality.as_deref());
+        *v = visibility(*on, quality.as_deref(), mode.as_deref());
     }
 }
 

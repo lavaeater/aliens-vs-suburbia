@@ -14,6 +14,18 @@ For a faster build without debug overhead:
 cargo run --release
 ```
 
+### Sunlit ink looks
+
+```bash
+cargo run -- --play --look warm-sable
+cargo run -- --play --look pixel-sable
+```
+
+Choose **Warm Sable** or **Pixel Sable** in F12, or cycle looks with Ctrl+K.
+Both use flat sunlit colours, violet shadows and ink contours. Warm Sable
+renders at native resolution on High and half resolution on Low. Pixel Sable
+uses 3× pixels on both settings. The HUD stays at window resolution.
+
 ### Unattended demo
 
 ```bash
