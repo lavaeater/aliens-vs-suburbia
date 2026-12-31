@@ -24,7 +24,8 @@ cargo run -- --play --look wet-sable
 
 Choose a look in F12 or cycle with Ctrl+K. **Wet Sable** adds slanting rain,
 blue-black ink and broken neon reflections on wet streets. It uses the same
-resolution as Warm Sable. **Warm Sable** and **Pixel Sable** use flat sunlit
+resolution as Warm Sable and limits map lamp shadows to four on High.
+Flashlight shadows stay enabled. **Warm Sable** and **Pixel Sable** use flat sunlit
 colours, violet shadows and ink contours. Warm Sable
 renders at native resolution on High and half resolution on Low. Pixel Sable
 uses 3× pixels on both settings. The HUD stays at window resolution.

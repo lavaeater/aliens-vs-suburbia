@@ -279,6 +279,18 @@ fn cone_in_view(
     })
 }
 
+fn lamp_budget(shadows: bool, mode: Option<crate::retro::LookMode>) -> usize {
+    if !shadows {
+        0
+    } else if mode == Some(crate::retro::LookMode::WetSable) {
+        // Wet ink uses only a faint lamp tint. Keep one nearby shadow per
+        // split pane at four players and leave the flashlights independent.
+        4
+    } else {
+        SHADOW_LAMPS
+    }
+}
+
 /// Give the lamps near the camera their shadows and take them from the rest.
 pub fn budget_lamp_shadows(
     mut lamps: Query<(&mut SpotLight, &GlobalTransform), With<MapLight>>,
@@ -287,6 +299,7 @@ pub fn budget_lamp_shadows(
         With<GameCamera>,
     >,
     quality: Option<Res<crate::retro::Quality>>,
+    mode: Option<Res<crate::retro::LookMode>>,
 ) {
     if cameras.is_empty() {
         return;
@@ -295,11 +308,10 @@ pub fn budget_lamp_shadows(
         .iter()
         .map(|(_, lamp)| lamp.translation().xz())
         .collect();
-    let budget = if quality.is_none_or(|q| q.lamp_shadows()) {
-        SHADOW_LAMPS
-    } else {
-        0
-    };
+    let budget = lamp_budget(
+        quality.is_none_or(|q| q.lamp_shadows()),
+        mode.as_deref().copied(),
+    );
     let mut chosen = vec![false; at.len()];
     let count = cameras.iter().count();
     for (index, (camera, _)) in cameras.iter().enumerate() {
@@ -548,6 +560,15 @@ pub fn spawn_light(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wet_ink_limits_only_high_quality_lamp_shadows() {
+        use crate::retro::LookMode::{WarmSable, WetSable};
+        assert_eq!(lamp_budget(true, Some(WetSable)), 4);
+        assert_eq!(lamp_budget(false, Some(WetSable)), 0);
+        assert_eq!(lamp_budget(true, Some(WarmSable)), SHADOW_LAMPS);
+        assert_eq!(lamp_budget(true, None), SHADOW_LAMPS);
+    }
 
     #[test]
     fn offscreen_bulb_keeps_shadows_when_its_cone_reaches_the_frame() {

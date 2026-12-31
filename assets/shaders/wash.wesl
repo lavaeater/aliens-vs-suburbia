@@ -166,6 +166,9 @@ fn wet_pigment(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
             var ground = tar * (0.68 + 0.47*step(0.43,wet));
             if stone > 0.5 && joint < 0.013 { ground *= 0.21; }
             if stone > 0.5 && joint > 0.013 && joint < 0.024 { ground += ice*0.06; }
+            ground += lamp * (0.04*ice + min(light,vec3<f32>(1.0))*0.10);
+            if wet > 0.526 && wet < 0.54 { ground += ice*0.095; }
+            if pool == 0.0 { return ground; }
             // Elongated bands of reflected colour broken by wavelets and dry islands.
             let across = normalize(view.world_from_view[0].xz);
             let along = vec2<f32>(dot(p,across),dot(p,vec2<f32>(across.y,-across.x)));
@@ -173,9 +176,7 @@ fn wet_pigment(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
             let stripe = noise(vec2<f32>(along.x*1.38 + ripple*0.23,along.y*0.22));
             let sign = mix(jade,amber,step(0.65,noise(p*0.39+7.0)));
             let reflection = sign * (0.13*step(0.52,stripe) + 0.93*step(0.72,stripe));
-            ground += lamp * (0.04*ice + min(light,vec3<f32>(1.0))*0.10);
             ground += pool * (vec3<f32>(0.012,0.047,0.074) + reflection*(0.6+ripple) + ice*0.22*step(0.86,ripple));
-            if wet > 0.526 && wet < 0.54 { ground += ice*0.095; }
             // A drop opens a thin ring then dissolves into the reflected colour.
             let cell = p*1.48;
             let seed = hash(floor(cell));
@@ -238,47 +239,50 @@ fn fragment(
     pbr_input.material.clearcoat = 0.0;
     let light = apply_pbr_lighting(pbr_input).rgb;
     let level = max(light.r, max(light.g, light.b));
-    let hue = mix(vec3<f32>(1.0), light / max(level, 0.0001), wash.lamp_hue);
-
     let world = in.world_position.xyz;
-    let right = view.world_from_view[0].xyz;
-    let up = view.world_from_view[1].xyz;
-
-    // The pigment: authored texture colour (or vertex/material colour on procedural meshes).
-    // Keep broad color regions such as skin, gloves, and equipment; the Wash tones replace
-    // the texture's baked lighting while the restrained pigment variation remains.
-    var pigment = texture.rgb;
-    let grey = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
-    pigment = mix(vec3<f32>(grey), pigment, wash.colour);
-    let blot = blotches(vec2<f32>(dot(world, right), dot(world, up)) / wash.bleed_size) - 0.5;
-    pigment = pigment * (1.0 + wash.bleed * 2.0 * blot);
-    // Pooled at the edges, where the surface turns away.
     let facing = clamp(dot(pbr_input.N, pbr_input.V), 0.0, 1.0);
-    pigment = pigment * (1.0 - wash.edge * pow(1.0 - facing, 3.0));
-
-    // Two tones, a crisp but smooth edge between them.
-    let aa = max(fwidth(level), 0.0005);
-    let lit = smoothstep(wash.split - aa, wash.split + aa, level);
-    var shadow_tone = pigment * wash.shadow.rgb;
-    if wash.deep_at > 0.0 {
-        let night = 1.0 - smoothstep(wash.deep_at - aa, wash.deep_at + aa, level);
-        shadow_tone = shadow_tone * mix(1.0, wash.deep, night);
-    }
-    let light_tone = mix(pigment * hue, PAPER, wash.lift);
-    let tone = mix(shadow_tone, light_tone, lit);
-
-    var colour = tone;
-
-    // Paper grain, fixed to the screen like the sheet under the paint; the shadows,
-    // where the pigment settles into it, take more.
-    let px = in.position.xy;
-    let grain = noise(px * 0.45) * 0.6 + noise(px * 1.7) * 0.4 - 0.5;
-    colour = colour * (1.0 + wash.paper * grain * (2.0 - lit));
-
+    // Uniform style selection keeps derivatives valid and skips the five
+    // watercolour noise samples for every Sable fragment.
+    var colour: vec3<f32>;
     if wash.sable > 1.5 {
         colour = wet_pigment(texture.rgb, pbr_input.N, world, light, facing);
     } else if wash.sable > 0.5 {
         colour = sable_pigment(texture.rgb, pbr_input.N, world, level);
+    } else {
+        let hue = mix(vec3<f32>(1.0), light / max(level, 0.0001), wash.lamp_hue);
+
+        let right = view.world_from_view[0].xyz;
+        let up = view.world_from_view[1].xyz;
+
+        // The pigment: authored texture colour (or vertex/material colour on procedural meshes).
+        // Keep broad color regions such as skin, gloves, and equipment; the Wash tones replace
+        // the texture's baked lighting while the restrained pigment variation remains.
+        var pigment = texture.rgb;
+        let grey = dot(pigment, vec3<f32>(0.2126, 0.7152, 0.0722));
+        pigment = mix(vec3<f32>(grey), pigment, wash.colour);
+        let blot = blotches(vec2<f32>(dot(world, right), dot(world, up)) / wash.bleed_size) - 0.5;
+        pigment = pigment * (1.0 + wash.bleed * 2.0 * blot);
+        // Pooled at the edges, where the surface turns away.
+        pigment = pigment * (1.0 - wash.edge * pow(1.0 - facing, 3.0));
+
+        // Two tones, a crisp but smooth edge between them.
+        let aa = max(fwidth(level), 0.0005);
+        let lit = smoothstep(wash.split - aa, wash.split + aa, level);
+        var shadow_tone = pigment * wash.shadow.rgb;
+        if wash.deep_at > 0.0 {
+            let night = 1.0 - smoothstep(wash.deep_at - aa, wash.deep_at + aa, level);
+            shadow_tone = shadow_tone * mix(1.0, wash.deep, night);
+        }
+        let light_tone = mix(pigment * hue, PAPER, wash.lift);
+        let tone = mix(shadow_tone, light_tone, lit);
+
+        colour = tone;
+
+        // Paper grain, fixed to the screen like the sheet under the paint; the shadows,
+        // where the pigment settles into it, take more.
+        let px = in.position.xy;
+        let grain = noise(px * 0.45) * 0.6 + noise(px * 1.7) * 0.4 - 0.5;
+        colour = colour * (1.0 + wash.paper * grain * (2.0 - lit));
     }
 
     // Anything that glows on its own still does.
