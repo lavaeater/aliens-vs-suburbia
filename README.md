@@ -14,15 +14,18 @@ For a faster build without debug overhead:
 cargo run --release
 ```
 
-### Sunlit ink looks
+### Ink looks
 
 ```bash
 cargo run -- --play --look warm-sable
 cargo run -- --play --look pixel-sable
+cargo run -- --play --look wet-sable
 ```
 
-Choose **Warm Sable** or **Pixel Sable** in F12, or cycle looks with Ctrl+K.
-Both use flat sunlit colours, violet shadows and ink contours. Warm Sable
+Choose a look in F12 or cycle with Ctrl+K. **Wet Sable** adds slanting rain,
+blue-black ink and broken neon reflections on wet streets. It uses the same
+resolution as Warm Sable. **Warm Sable** and **Pixel Sable** use flat sunlit
+colours, violet shadows and ink contours. Warm Sable
 renders at native resolution on High and half resolution on Low. Pixel Sable
 uses 3× pixels on both settings. The HUD stays at window resolution.
 

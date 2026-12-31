@@ -31,6 +31,7 @@ pub enum LookMode {
     PixelNoir,
     WarmSable,
     PixelSable,
+    WetSable,
 }
 
 /// What the meshes are drawn with.
@@ -59,7 +60,7 @@ pub enum Canvas {
 }
 
 impl LookMode {
-    pub const ALL: [LookMode; 10] = [
+    pub const ALL: [LookMode; 11] = [
         LookMode::Plain,
         LookMode::Retro,
         LookMode::Toon,
@@ -70,6 +71,7 @@ impl LookMode {
         LookMode::PixelNoir,
         LookMode::WarmSable,
         LookMode::PixelSable,
+        LookMode::WetSable,
     ];
 
     pub fn name(self) -> &'static str {
@@ -84,6 +86,7 @@ impl LookMode {
             Self::PixelNoir => "Pixel Noir",
             Self::WarmSable => "Warm Sable",
             Self::PixelSable => "Pixel Sable",
+            Self::WetSable => "Wet Sable",
         }
     }
 
@@ -100,7 +103,16 @@ impl LookMode {
     }
 
     pub fn sable(self) -> bool {
-        matches!(self, Self::WarmSable | Self::PixelSable)
+        self.sable_pass() != 0
+    }
+
+    /// Shared by the material and canvas shaders so rain and pigment switch together.
+    pub fn sable_pass(self) -> u32 {
+        match self {
+            Self::WarmSable | Self::PixelSable => 1,
+            Self::WetSable => 2,
+            _ => 0,
+        }
     }
 
     pub fn shading(self) -> Shading {
@@ -110,7 +122,7 @@ impl LookMode {
             }
             LookMode::Toon | LookMode::ToonRetro => Shading::Toon,
             LookMode::Psx => Shading::Psx,
-            LookMode::Wash | Self::WarmSable | Self::PixelSable => Shading::Wash,
+            LookMode::Wash | Self::WarmSable | Self::PixelSable | Self::WetSable => Shading::Wash,
         }
     }
 
@@ -120,7 +132,7 @@ impl LookMode {
             LookMode::Retro | LookMode::ToonRetro => Canvas::Retro,
             LookMode::Psx => Canvas::Psx,
             Self::NordicNoir | Self::PixelNoir => Canvas::Noir,
-            Self::WarmSable | Self::PixelSable => Canvas::Sable,
+            Self::WarmSable | Self::PixelSable | Self::WetSable => Canvas::Sable,
         }
     }
 
@@ -137,7 +149,7 @@ impl LookMode {
             Canvas::Retro => Some(retro.clone()),
             // These modes bypass palette matching and use their own colour treatment.
             Canvas::Psx | Canvas::Noir | Canvas::Sable => Some(RetroLook {
-                pixel_size: if matches!(self, Self::NordicNoir | Self::WarmSable) {
+                pixel_size: if matches!(self, Self::NordicNoir | Self::WarmSable | Self::WetSable) {
                     1
                 } else if matches!(self, Self::PixelNoir | Self::PixelSable) {
                     3
@@ -494,7 +506,9 @@ pub struct OccludesOutlines;
 impl OutlineLook {
     /// The outline's width and colour in `mode`.
     pub fn style(&self, mode: LookMode, wash: &WashLook) -> (f32, Color) {
-        let ink = if mode.sable() {
+        let ink = if mode == LookMode::WetSable {
+            Color::srgb(0.018, 0.033, 0.066)
+        } else if mode.sable() {
             Color::srgb(0.16, 0.12, 0.22)
         } else if mode == LookMode::Wash {
             wash.ink.colour()
@@ -541,8 +555,8 @@ mod tests {
 
     #[test]
     fn modes_wrap_both_ways() {
-        assert_eq!(LookMode::Plain.step(-1), LookMode::PixelSable);
-        assert_eq!(LookMode::PixelSable.step(1), LookMode::Plain);
+        assert_eq!(LookMode::Plain.step(-1), LookMode::WetSable);
+        assert_eq!(LookMode::WetSable.step(1), LookMode::Plain);
         let mut m = LookMode::Retro;
         for _ in 0..LookMode::ALL.len() {
             m = m.step(1);
@@ -563,6 +577,7 @@ mod tests {
             "pixel-noir",
             "warm-sable",
             "pixel-sable",
+            "wet-sable",
         ];
         for (name, mode) in names.into_iter().zip(LookMode::ALL) {
             assert_eq!(LookMode::from_name(name), Some(mode));
@@ -579,7 +594,11 @@ mod tests {
             ..default()
         };
         let psx = PsxLook::default();
-        for (mode, size) in [(LookMode::WarmSable, 1), (LookMode::PixelSable, 3)] {
+        for (mode, size) in [
+            (LookMode::WarmSable, 1),
+            (LookMode::PixelSable, 3),
+            (LookMode::WetSable, 1),
+        ] {
             let canvas = mode.canvas_look(&retro, &psx).unwrap();
             assert_eq!(
                 (canvas.pixel_size, canvas.palette, canvas.dither),

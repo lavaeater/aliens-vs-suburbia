@@ -136,6 +136,15 @@ fn sable_print(p: vec2<i32>, size: vec2<i32>) -> vec3<f32> {
             edge = max(edge, length(delta));
         }
     }
+    if params.sable == 2u {
+        let uv = (vec2<f32>(p)+0.5)/params.image_size.y;
+        let drops = rainfall(uv,1.24,1.0) + 0.48*rainfall(uv+3.1,0.84,1.64);
+        let density = dot(base,weights);
+        let film = max(base*(0.62+1.18*smoothstep(0.05,0.39,density))-0.006,
+            vec3<f32>(0.002,0.006,0.014));
+        let line = smoothstep(0.042,0.12,edge);
+        return mix(film,vec3<f32>(0.002,0.004,0.009),0.92*line) + vec3<f32>(0.19,0.39,0.35)*drops;
+    }
     let ink = vec3<f32>(0.032, 0.022, 0.055);
     let line = smoothstep(0.062, 0.16, edge);
     // Expand the midtones that the camera tonemapper compresses. Dark pigments

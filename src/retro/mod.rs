@@ -501,8 +501,17 @@ fn snap_retro_camera(
     };
     let params = &mut material.params;
     params.image_size = image;
-    params.sable = u32::from(mode.sable());
-    params.rain = noir.rain(time.elapsed_secs(), *quality);
+    params.sable = mode.sable_pass();
+    params.rain = if *mode == LookMode::WetSable {
+        Vec4::new(
+            time.elapsed_secs(),
+            if *quality == Quality::Low { 0.32 } else { 0.52 },
+            0.79,
+            -0.19,
+        )
+    } else {
+        noir.rain(time.elapsed_secs(), *quality)
+    };
     // Image rows run down, the camera's texel index up.
     params.pattern_offset = Vec2::new(
         snapped.texel.x.rem_euclid(8) as f32,

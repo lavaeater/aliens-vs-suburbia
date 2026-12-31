@@ -7,6 +7,7 @@ import bevy_pbr::render::{
     pbr_functions::alpha_discard,
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
     mesh_view_bindings::view,
+    mesh_view_bindings::globals,
 };
 
 @if(PREPASS_PIPELINE)
@@ -130,6 +131,80 @@ fn sable_pigment(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: f32) ->
     return result;
 }
 
+// Rain-dark ink. The surface pattern belongs to the world, so the puddles
+// stay put when the squad moves and agree between split-screen cameras.
+fn wet_pigment(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>, facing: f32) -> vec3<f32> {
+    let c = sqrt(max(base, vec3<f32>(0.0)));
+    let value = dot(c, vec3<f32>(0.24,0.64,0.12));
+    let chroma = max(c.r,max(c.g,c.b)) - min(c.r,min(c.g,c.b));
+    let ink = vec3<f32>(0.004,0.010,0.024);
+    let jade = vec3<f32>(0.028,0.64,0.36);
+    let ice = vec3<f32>(0.39,0.92,0.91);
+    let amber = vec3<f32>(1.0,0.24,0.031);
+    let p = world.xz;
+    let lamp = smoothstep(0.055,0.27,max(light.r,max(light.g,light.b)));
+    // Separate moving figures from the street, even when their shoulders
+    // have the same normal and colour as a paving slab.
+    @if(SKINNED) {
+        let suit = select(vec3<f32>(0.12,0.56,0.68),amber,c.r > c.b*1.22);
+        let side = step(-0.02,dot(n,normalize(vec3<f32>(0.24,0.72,-0.65))));
+        let rim = 1.0-smoothstep(0.12,0.42,facing);
+        let cloth = mix(suit, c*c, 0.33) * (0.32+value) * (0.35+0.74*side);
+        return ink + cloth + ice * (rim*0.94 + 0.095*lamp);
+    }
+    @if(!SKINNED) {
+        let lawn = n.y > 0.83 && c.g > max(c.r,c.b)*1.12;
+        let paving = n.y > 0.83 && chroma < 0.095 && value > 0.12 && value < 0.66;
+        if paving {
+            let stone = step(0.31,value);
+            let slab = p*0.72;
+            let seam = fract(slab + vec2<f32>(floor(slab.y)*0.5,0.0));
+            let joint = min(seam.x,seam.y);
+            let tar = mix(vec3<f32>(0.015,0.032,0.061),vec3<f32>(0.048,0.104,0.125),stone);
+            let wet = noise(p*1.12) + 0.24*noise(p*4.2) + 0.07*noise(p*17.0);
+            let pool = smoothstep(0.54,0.566,wet);
+            var ground = tar * (0.68 + 0.47*step(0.43,wet));
+            if stone > 0.5 && joint < 0.013 { ground *= 0.21; }
+            if stone > 0.5 && joint > 0.013 && joint < 0.024 { ground += ice*0.06; }
+            // Elongated bands of reflected colour broken by wavelets and dry islands.
+            let across = normalize(view.world_from_view[0].xz);
+            let along = vec2<f32>(dot(p,across),dot(p,vec2<f32>(across.y,-across.x)));
+            let ripple = noise(along * vec2<f32>(3.0,22.0) + vec2<f32>(0.0,globals.time*0.85));
+            let stripe = noise(vec2<f32>(along.x*1.38 + ripple*0.23,along.y*0.22));
+            let sign = mix(jade,amber,step(0.65,noise(p*0.39+7.0)));
+            let reflection = sign * (0.13*step(0.52,stripe) + 0.93*step(0.72,stripe));
+            ground += lamp * (0.04*ice + min(light,vec3<f32>(1.0))*0.10);
+            ground += pool * (vec3<f32>(0.012,0.047,0.074) + reflection*(0.6+ripple) + ice*0.22*step(0.86,ripple));
+            if wet > 0.526 && wet < 0.54 { ground += ice*0.095; }
+            // A drop opens a thin ring then dissolves into the reflected colour.
+            let cell = p*1.48;
+            let seed = hash(floor(cell));
+            let age = fract(globals.time*0.87 + seed*5.0);
+            let local = fract(cell)-vec2<f32>(0.32+0.36*seed,0.32+0.36*fract(seed*17.0));
+            let ring = abs(length(local)-age*0.22);
+            ground += pool*ice*(1.0-age)*0.48*(1.0-smoothstep(0.004,0.017,ring));
+            return ground;
+        }
+        if lawn {
+            let tuft = noise(p*1.6)+0.23*noise(p*9.0);
+            var green = mix(vec3<f32>(0.004,0.034,0.046),vec3<f32>(0.009,0.085,0.063),step(0.6,tuft));
+            let blade = fract(vec2<f32>(p.x+p.y*0.36,p.y)*vec2<f32>(13.0,5.0) + tuft*1.7);
+            if tuft > 0.76 && blade.x < 0.13 && blade.y < 0.57 {green += jade*0.32;}
+            return green + jade*lamp*0.09;
+        }
+        // Deep fills, hard bands of side light and a narrow luminous rim.
+        let key = dot(n,normalize(vec3<f32>(-0.64,0.58,0.48)));
+        let band = 0.15 + 0.38*step(0.05,key) + 0.32*step(0.64,key);
+        let warm = c.r > c.b*1.27 && c.r > c.g*1.06;
+        let dye = select(mix(ice,jade,step(0.11,chroma)),amber,warm);
+        var paint = ink + dye * (0.065+value*value) * (band+lamp*0.21);
+        let hatch = fract((world.x-world.z+world.y*0.64)*21.0);
+        if key < 0.05 && hatch < 0.20 { paint *= 0.43; }
+        paint += ice * 0.82 * (1.0-smoothstep(0.10,0.29,facing));
+        return paint;
+    }
+}
+
 @fragment
 fn fragment(
     in: VertexOutput,
@@ -200,7 +275,9 @@ fn fragment(
     let grain = noise(px * 0.45) * 0.6 + noise(px * 1.7) * 0.4 - 0.5;
     colour = colour * (1.0 + wash.paper * grain * (2.0 - lit));
 
-    if wash.sable > 0.5 {
+    if wash.sable > 1.5 {
+        colour = wet_pigment(texture.rgb, pbr_input.N, world, light, facing);
+    } else if wash.sable > 0.5 {
         colour = sable_pigment(texture.rgb, pbr_input.N, world, level);
     }
 

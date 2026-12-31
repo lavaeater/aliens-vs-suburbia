@@ -121,7 +121,7 @@ impl WashLook {
 
     pub fn for_mode(&self, mode: super::LookMode) -> WashParams {
         WashParams {
-            sable: if mode.sable() { 1. } else { 0. },
+            sable: mode.sable_pass() as f32,
             ..self.params()
         }
     }
@@ -281,6 +281,7 @@ mod tests {
         for mode in [LookMode::WarmSable, LookMode::PixelSable] {
             assert_eq!(wash.for_mode(mode).sable, 1.);
         }
+        assert_eq!(wash.for_mode(LookMode::WetSable).sable, 2.);
         assert_eq!(wash.for_mode(LookMode::Wash), wash.params());
     }
 
