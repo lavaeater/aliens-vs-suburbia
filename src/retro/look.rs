@@ -257,6 +257,11 @@ pub fn summary(snap: &LookSnapshot, palettes: &Palettes) -> String {
         )
     };
     let detail = match snap.mode {
+        LookMode::AnotherWorld2026 => "Polygon dusk".to_string(),
+        LookMode::SundayMassacre => "Halftone print".to_string(),
+        LookMode::BlackIce => "Winter scratchboard".to_string(),
+        LookMode::MidsummerFever => "Summer gouache".to_string(),
+        LookMode::MeatCircuit => "Living tendrils".to_string(),
         LookMode::WetSable => "Rain · jade ink".to_string(),
         LookMode::WarmSable => "Sunlit ink · native".to_string(),
         LookMode::PixelSable => "Sunlit ink · 3× pixels".to_string(),

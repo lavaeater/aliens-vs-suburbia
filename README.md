@@ -30,6 +30,21 @@ colours, violet shadows and ink contours. Warm Sable
 renders at native resolution on High and half resolution on Low. Pixel Sable
 uses 3× pixels on both settings. The HUD stays at window resolution.
 
+### Illustrated looks
+
+Try `cargo run -- --demo --players 4 --look black-ice` or switch with F12 or Ctrl+K.
+These five looks share Wet Sable’s resolution and shadow limits.
+
+| Look | Command-line name | Treatment |
+| --- | --- | --- |
+| Another World 2026 | `another-world-2026` | Flat indigo and coral planes at dusk |
+| Sunday Massacre | `sunday-massacre` | Turquoise asphalt, cherry red and printed halftone dots |
+| Black Ice | `black-ice` | Snow, silver scratches and warm pools of light |
+| Midsummer Fever | `midsummer-fever` | Lavender shade, honey light and broken brushstrokes |
+| Meat Circuit | `meat-circuit` | Pulsing pink growths and acid-green veins painted onto surfaces |
+
+The snow and growths are visual effects. They leave movement and collisions unchanged.
+
 ### Unattended demo
 
 ```bash

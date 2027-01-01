@@ -125,6 +125,9 @@ fn rainfall(uv: vec2<f32>, rate: f32, layer: f32) -> f32 {
 // One source texel gives a fine nib at native resolution and a blocky one at 3x.
 fn sable_print(p: vec2<i32>, size: vec2<i32>) -> vec3<f32> {
     let base = textureLoad(scene, p, 0).rgb;
+    // Keep polygon silhouettes and brush marks clear of the ink filter.
+    if params.sable == 3u { return max(base*1.52-0.034,vec3<f32>(0.024,0.011,0.052)); }
+    if params.sable == 6u { return base*vec3<f32>(1.32,1.22,1.17); }
     let weights = vec3<f32>(0.28, 0.55, 0.17);
     var edge = 0.0;
     for (var axis = 0; axis < 4; axis++) {
@@ -135,6 +138,23 @@ fn sable_print(p: vec2<i32>, size: vec2<i32>) -> vec3<f32> {
         if dot(delta, weights) > 0.012 {
             edge = max(edge, length(delta));
         }
+    }
+    let px = vec2<f32>(p);
+    if params.sable == 4u {
+        let grid = fract(vec2<f32>(px.x+px.y,px.x-px.y)/7.0)-0.5;
+        let dots = 1.0-smoothstep(0.018,0.078,dot(grid,grid));
+        let print = min(base*1.42,vec3<f32>(1.0,0.91,0.72))*(1.0-0.23*dots);
+        return mix(print,vec3<f32>(0.019,0.016,0.025),smoothstep(0.065,0.21,edge));
+    }
+    if params.sable == 5u {
+        let scratch = fract((px.x+px.y*0.68)*0.25 + 0.21*fract(px.y*0.37));
+        let etch = step(0.79,scratch)*(1.0-smoothstep(0.1,0.48,base.b));
+        let silver = max(base*1.29-0.025,vec3<f32>(0.006,0.008,0.016));
+        return silver + vec3<f32>(0.66,0.79,1.0)*(0.037*etch+0.20*smoothstep(0.09,0.36,edge));
+    }
+    if params.sable == 7u {
+        let neon = max(base*1.63-0.041,vec3<f32>(0.006,0.003,0.013));
+        return neon*(1.0-0.82*smoothstep(0.10,0.23,edge));
     }
     if params.sable == 2u {
         let uv = (vec2<f32>(p)+0.5)/params.image_size.y;

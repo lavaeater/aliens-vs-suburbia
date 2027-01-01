@@ -206,6 +206,98 @@ fn wet_pigment(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
     }
 }
 
+// LookMode::sable_pass 3–7. Keep texture detail on moving figures and
+// anchor large marks in world space so they agree across split panes.
+fn illustrated(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>, facing: f32) -> vec3<f32> {
+    let c = sqrt(max(base, vec3<f32>(0.0)));
+    let v = dot(c, vec3<f32>(0.25,0.6,0.15));
+    let spread = max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+    var flat = n.y > 0.83;
+    @if(SKINNED) { flat = false; }
+    let grass = flat && c.g > max(c.r,c.b)*1.12;
+    let road = flat && spread < 0.08 && v > 0.12 && v < 0.31;
+    let stone = flat && spread < 0.08 && v >= 0.31 && v < 0.66;
+    let red = c.r > c.g*1.3 && c.r > c.b*1.3;
+    let key = dot(n,normalize(vec3<f32>(-0.64,0.7,0.33)));
+    let sun = step(0.12,key);
+    let lamp = smoothstep(0.06,0.31,max(light.r,max(light.g,light.b)));
+    let p = world.xz + world.y*vec2<f32>(0.68,0.84);
+    let rim = 1.0-smoothstep(0.08,0.32,facing);
+    var paint = base;
+    @if(SKINNED) {
+        paint = base*1.45 + vec3<f32>(0.055,0.069,0.13);
+    }
+
+    // Another World 2026: unbroken planes with a single hard terminator.
+    if wash.sable == 3.0 {
+        let night = vec3<f32>(0.032,0.018,0.084);
+        let coral = vec3<f32>(0.98,0.21,0.16);
+        if road { return vec3<f32>(0.115,0.075,0.21); }
+        if stone { return vec3<f32>(0.95,0.34,0.27); }
+        if grass { return vec3<f32>(0.46,0.15,0.26); }
+        let face = select(vec3<f32>(0.42,0.29,0.55),coral,red || v > 0.61);
+        var fill = face * (0.32+step(0.34,v)*0.68);
+        @if(SKINNED) { fill = floor(paint*5.0)*0.2 + night; }
+        return mix(night,fill,sun) + coral*(0.1*lamp + 0.21*step(0.86,key));
+    }
+    // Sunday Massacre: separate process colours under the print screen.
+    if wash.sable == 4.0 {
+        if road { paint = vec3<f32>(0.083,0.43,0.44); }
+        if stone { paint = vec3<f32>(0.98,0.71,0.42); }
+        if red { paint = vec3<f32>(0.91,0.049,0.017); }
+        if grass {
+            paint = mix(vec3<f32>(0.19,0.38,0.026),vec3<f32>(0.71,0.76,0.073),step(0.46,noise(p*1.9)));
+        }
+        return mix(vec3<f32>(0.013,0.036,0.052)+paint*0.13,paint,sun) + vec3<f32>(0.06,0.036,0.009);
+    }
+    // Black Ice: exposed asphalt, broken snow cover and warm light pools.
+    if wash.sable == 5.0 {
+        let frost = vec3<f32>(0.68,0.78,0.99);
+        var tone = 0.014 + v*v*(0.045+0.21*sun)+rim*0.19;
+        if grass || stone || road {
+            let drift = noise(p*0.84)+0.3*noise(p*6.8);
+            tone = select(0.18+0.55*step(0.49,drift),0.025+0.045*drift,road);
+        }
+        @if(SKINNED) { tone += 0.12*sun; }
+        let stain = select(vec3<f32>(0.0),vec3<f32>(0.38,0.009,0.006),red);
+        return frost*tone + stain + lamp*(0.17+min(light,vec3<f32>(1.0)))*vec3<f32>(0.82,0.54,0.26);
+    }
+    // Midsummer Fever: broken dabs on two scales, broad shadows, flower heads.
+    if wash.sable == 6.0 {
+        let q = vec2<f32>(p.x+p.y*0.56,p.y)*vec2<f32>(6.0,3.0);
+        let dab = hash(floor(q));
+        let field = noise(p*0.78)+0.25*dab;
+        let lavender = vec3<f32>(0.22,0.17,0.36);
+        let honey = vec3<f32>(1.0,0.64,0.25);
+        if road { paint = mix(lavender,vec3<f32>(0.56,0.39,0.34),step(0.79,field)); }
+        if stone { paint = vec3<f32>(0.91,0.61,0.38); }
+        if grass {
+            paint = mix(vec3<f32>(0.054,0.16,0.046),vec3<f32>(0.58,0.64,0.088),field);
+            if dab > 0.94 { paint = select(honey,vec3<f32>(1.0,0.88,0.73),dab > 0.97); }
+        }
+        let undercoat = mix(lavender*0.52+paint*0.17,paint,smoothstep(-0.15,0.43,key));
+        return undercoat*(0.68+0.58*dab) + honey*(0.046+0.17*step(0.88,field));
+    }
+    // Meat Circuit: two branching contours around pulsing, ribbed nodules.
+    let bile = vec3<f32>(0.48,1.2,0.008);
+    let blood = vec3<f32>(1.4,0.006,0.27);
+    let tar = vec3<f32>(0.009,0.004,0.018);
+    let pulse = 0.68+0.32*sin(globals.time*2.7+dot(p,vec2<f32>(1.7,0.8)));
+    @if(!SKINNED) {
+        let tissue = noise(p*0.57)+0.19*noise(p*2.3);
+        let vein = abs(tissue-0.58);
+        let width = select(0.058,0.014,road || stone);
+        if vein < width { return tar + bile*pulse*(1.0-smoothstep(0.0,width*0.33,vein)); }
+        if tissue > 0.77 && !road && !stone {
+            let rib = fract(tissue*19.0);
+            return tar + blood*pulse*smoothstep(0.77,0.94,tissue)*(0.32+0.68*step(0.24,rib));
+        }
+        if grass { return tar + blood*0.026; }
+        if stone || road { paint = vec3<f32>(0.088,0.065,0.096); }
+    }
+    return tar + paint*(0.22+0.72*sun) + mix(bile,blood,sun)*rim*0.35;
+}
+
 @fragment
 fn fragment(
     in: VertexOutput,
@@ -244,7 +336,9 @@ fn fragment(
     // Uniform style selection keeps derivatives valid and skips the five
     // watercolour noise samples for every Sable fragment.
     var colour: vec3<f32>;
-    if wash.sable > 1.5 {
+    if wash.sable >= 3.0 {
+        colour = illustrated(texture.rgb, pbr_input.N, world, light, facing);
+    } else if wash.sable > 1.5 {
         colour = wet_pigment(texture.rgb, pbr_input.N, world, light, facing);
     } else if wash.sable > 0.5 {
         colour = sable_pigment(texture.rgb, pbr_input.N, world, level);

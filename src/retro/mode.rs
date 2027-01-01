@@ -32,6 +32,11 @@ pub enum LookMode {
     WarmSable,
     PixelSable,
     WetSable,
+    AnotherWorld2026,
+    SundayMassacre,
+    BlackIce,
+    MidsummerFever,
+    MeatCircuit,
 }
 
 /// What the meshes are drawn with.
@@ -60,7 +65,7 @@ pub enum Canvas {
 }
 
 impl LookMode {
-    pub const ALL: [LookMode; 11] = [
+    pub const ALL: [LookMode; 16] = [
         LookMode::Plain,
         LookMode::Retro,
         LookMode::Toon,
@@ -72,6 +77,11 @@ impl LookMode {
         LookMode::WarmSable,
         LookMode::PixelSable,
         LookMode::WetSable,
+        LookMode::AnotherWorld2026,
+        LookMode::SundayMassacre,
+        LookMode::BlackIce,
+        LookMode::MidsummerFever,
+        LookMode::MeatCircuit,
     ];
 
     pub fn name(self) -> &'static str {
@@ -87,6 +97,11 @@ impl LookMode {
             Self::WarmSable => "Warm Sable",
             Self::PixelSable => "Pixel Sable",
             Self::WetSable => "Wet Sable",
+            Self::AnotherWorld2026 => "Another World 2026",
+            Self::SundayMassacre => "Sunday Massacre",
+            Self::BlackIce => "Black Ice",
+            Self::MidsummerFever => "Midsummer Fever",
+            Self::MeatCircuit => "Meat Circuit",
         }
     }
 
@@ -111,6 +126,11 @@ impl LookMode {
         match self {
             Self::WarmSable | Self::PixelSable => 1,
             Self::WetSable => 2,
+            Self::AnotherWorld2026 => 3,
+            Self::SundayMassacre => 4,
+            Self::BlackIce => 5,
+            Self::MidsummerFever => 6,
+            Self::MeatCircuit => 7,
             _ => 0,
         }
     }
@@ -122,7 +142,15 @@ impl LookMode {
             }
             LookMode::Toon | LookMode::ToonRetro => Shading::Toon,
             LookMode::Psx => Shading::Psx,
-            LookMode::Wash | Self::WarmSable | Self::PixelSable | Self::WetSable => Shading::Wash,
+            LookMode::Wash
+            | Self::WarmSable
+            | Self::PixelSable
+            | Self::WetSable
+            | Self::AnotherWorld2026
+            | Self::SundayMassacre
+            | Self::BlackIce
+            | Self::MidsummerFever
+            | Self::MeatCircuit => Shading::Wash,
         }
     }
 
@@ -132,7 +160,14 @@ impl LookMode {
             LookMode::Retro | LookMode::ToonRetro => Canvas::Retro,
             LookMode::Psx => Canvas::Psx,
             Self::NordicNoir | Self::PixelNoir => Canvas::Noir,
-            Self::WarmSable | Self::PixelSable | Self::WetSable => Canvas::Sable,
+            Self::WarmSable
+            | Self::PixelSable
+            | Self::WetSable
+            | Self::AnotherWorld2026
+            | Self::SundayMassacre
+            | Self::BlackIce
+            | Self::MidsummerFever
+            | Self::MeatCircuit => Canvas::Sable,
         }
     }
 
@@ -149,7 +184,9 @@ impl LookMode {
             Canvas::Retro => Some(retro.clone()),
             // These modes bypass palette matching and use their own colour treatment.
             Canvas::Psx | Canvas::Noir | Canvas::Sable => Some(RetroLook {
-                pixel_size: if matches!(self, Self::NordicNoir | Self::WarmSable | Self::WetSable) {
+                pixel_size: if matches!(self, Self::NordicNoir)
+                    || (self.sable() && self != Self::PixelSable)
+                {
                     1
                 } else if matches!(self, Self::PixelNoir | Self::PixelSable) {
                     3
@@ -506,7 +543,10 @@ pub struct OccludesOutlines;
 impl OutlineLook {
     /// The outline's width and colour in `mode`.
     pub fn style(&self, mode: LookMode, wash: &WashLook) -> (f32, Color) {
-        let ink = if mode == LookMode::WetSable {
+        let ink = if matches!(
+            mode,
+            LookMode::WetSable | LookMode::BlackIce | LookMode::MeatCircuit
+        ) {
             Color::srgb(0.018, 0.033, 0.066)
         } else if mode.sable() {
             Color::srgb(0.16, 0.12, 0.22)
@@ -555,8 +595,8 @@ mod tests {
 
     #[test]
     fn modes_wrap_both_ways() {
-        assert_eq!(LookMode::Plain.step(-1), LookMode::WetSable);
-        assert_eq!(LookMode::WetSable.step(1), LookMode::Plain);
+        assert_eq!(LookMode::Plain.step(-1), LookMode::MeatCircuit);
+        assert_eq!(LookMode::MeatCircuit.step(1), LookMode::Plain);
         let mut m = LookMode::Retro;
         for _ in 0..LookMode::ALL.len() {
             m = m.step(1);
@@ -578,6 +618,11 @@ mod tests {
             "warm-sable",
             "pixel-sable",
             "wet-sable",
+            "another-world-2026",
+            "sunday-massacre",
+            "black-ice",
+            "midsummer-fever",
+            "meat-circuit",
         ];
         for (name, mode) in names.into_iter().zip(LookMode::ALL) {
             assert_eq!(LookMode::from_name(name), Some(mode));
@@ -598,6 +643,11 @@ mod tests {
             (LookMode::WarmSable, 1),
             (LookMode::PixelSable, 3),
             (LookMode::WetSable, 1),
+            (LookMode::AnotherWorld2026, 1),
+            (LookMode::SundayMassacre, 1),
+            (LookMode::BlackIce, 1),
+            (LookMode::MidsummerFever, 1),
+            (LookMode::MeatCircuit, 1),
         ] {
             let canvas = mode.canvas_look(&retro, &psx).unwrap();
             assert_eq!(

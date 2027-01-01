@@ -282,8 +282,14 @@ fn cone_in_view(
 fn lamp_budget(shadows: bool, mode: Option<crate::retro::LookMode>) -> usize {
     if !shadows {
         0
-    } else if mode == Some(crate::retro::LookMode::WetSable) {
-        // Wet ink uses only a faint lamp tint. Keep one nearby shadow per
+    } else if mode.is_some_and(|m| {
+        m.sable()
+            && !matches!(
+                m,
+                crate::retro::LookMode::WarmSable | crate::retro::LookMode::PixelSable
+            )
+    }) {
+        // Stylized lighting needs few shadow maps. Keep one nearby shadow per
         // split pane at four players and leave the flashlights independent.
         4
     } else {
@@ -562,9 +568,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn wet_ink_limits_only_high_quality_lamp_shadows() {
+    fn stylized_lamp_shadow_limits() {
         use crate::retro::LookMode::{WarmSable, WetSable};
-        assert_eq!(lamp_budget(true, Some(WetSable)), 4);
+        for mode in [
+            WetSable,
+            crate::retro::LookMode::AnotherWorld2026,
+            crate::retro::LookMode::SundayMassacre,
+            crate::retro::LookMode::BlackIce,
+            crate::retro::LookMode::MidsummerFever,
+            crate::retro::LookMode::MeatCircuit,
+        ] {
+            assert_eq!(lamp_budget(true, Some(mode)), 4);
+        }
         assert_eq!(lamp_budget(false, Some(WetSable)), 0);
         assert_eq!(lamp_budget(true, Some(WarmSable)), SHADOW_LAMPS);
         assert_eq!(lamp_budget(true, None), SHADOW_LAMPS);
