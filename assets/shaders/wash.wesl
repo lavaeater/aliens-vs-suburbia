@@ -234,8 +234,8 @@ fn illustrated(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
         let coral = vec3<f32>(0.98,0.21,0.16);
         if road { return vec3<f32>(0.115,0.075,0.21); }
         if stone { return vec3<f32>(0.95,0.34,0.27); }
-        if grass { return vec3<f32>(0.46,0.15,0.26); }
-        let face = select(vec3<f32>(0.42,0.29,0.55),coral,red || v > 0.61);
+        if grass { return vec3<f32>(0.16,0.066,0.22); }
+        let face = select(vec3<f32>(0.23,0.14,0.39),coral,red || v > 0.61);
         var fill = face * (0.32+step(0.34,v)*0.68);
         @if(SKINNED) { fill = floor(paint*5.0)*0.2 + night; }
         return mix(night,fill,sun) + coral*(0.1*lamp + 0.21*step(0.86,key));
@@ -246,8 +246,9 @@ fn illustrated(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
         if stone { paint = vec3<f32>(0.98,0.71,0.42); }
         if red { paint = vec3<f32>(0.91,0.049,0.017); }
         if grass {
-            paint = mix(vec3<f32>(0.19,0.38,0.026),vec3<f32>(0.71,0.76,0.073),step(0.46,noise(p*1.9)));
+            paint = mix(vec3<f32>(0.19,0.38,0.026),vec3<f32>(0.71,0.76,0.073),step(0.58,noise(p*2.6)+0.26*noise(p*19.0)));
         }
+        if grass && hash(floor(p*31.0)) > 0.94 { paint *= 0.43; }
         return mix(vec3<f32>(0.013,0.036,0.052)+paint*0.13,paint,sun) + vec3<f32>(0.06,0.036,0.009);
     }
     // Black Ice: exposed asphalt, broken snow cover and warm light pools.
@@ -258,15 +259,21 @@ fn illustrated(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
             let drift = noise(p*0.84)+0.3*noise(p*6.8);
             tone = select(0.18+0.55*step(0.49,drift),0.025+0.045*drift,road);
         }
-        @if(SKINNED) { tone += 0.12*sun; }
+        // Preserve the silhouette in overlapping flashlight beams.
+        var pool = lamp;
+        @if(SKINNED) {
+            tone = 0.015+0.11*sun+0.48*rim;
+            pool *= 0.09;
+        }
         let stain = select(vec3<f32>(0.0),vec3<f32>(0.38,0.009,0.006),red);
-        return frost*tone + stain + lamp*(0.17+min(light,vec3<f32>(1.0)))*vec3<f32>(0.82,0.54,0.26);
+        return frost*tone + stain + pool*(0.17+min(light,vec3<f32>(1.0)))*vec3<f32>(0.82,0.54,0.26);
     }
     // Midsummer Fever: broken dabs on two scales, broad shadows, flower heads.
     if wash.sable == 6.0 {
-        let q = vec2<f32>(p.x+p.y*0.56,p.y)*vec2<f32>(6.0,3.0);
-        let dab = hash(floor(q));
-        let field = noise(p*0.78)+0.25*dab;
+        let q = vec2<f32>(p.x+p.y*0.56,p.y)*vec2<f32>(17.0,10.0);
+        let brush = q + vec2<f32>(0.44,0.76)*noise(p*7.0);
+        let dab = hash(floor(brush+vec2<f32>(hash(floor(brush.yy)),0.0)));
+        let field = noise(p*1.64)+0.23*dab;
         let lavender = vec3<f32>(0.22,0.17,0.36);
         let honey = vec3<f32>(1.0,0.64,0.25);
         if road { paint = mix(lavender,vec3<f32>(0.56,0.39,0.34),step(0.79,field)); }
@@ -276,7 +283,7 @@ fn illustrated(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
             if dab > 0.94 { paint = select(honey,vec3<f32>(1.0,0.88,0.73),dab > 0.97); }
         }
         let undercoat = mix(lavender*0.52+paint*0.17,paint,smoothstep(-0.15,0.43,key));
-        return undercoat*(0.68+0.58*dab) + honey*(0.046+0.17*step(0.88,field));
+        return undercoat*(0.78+0.39*dab) + honey*(0.046+0.17*step(0.88,field));
     }
     // Meat Circuit: two branching contours around pulsing, ribbed nodules.
     let bile = vec3<f32>(0.48,1.2,0.008);
@@ -284,7 +291,7 @@ fn illustrated(base: vec3<f32>, n: vec3<f32>, world: vec3<f32>, light: vec3<f32>
     let tar = vec3<f32>(0.009,0.004,0.018);
     let pulse = 0.68+0.32*sin(globals.time*2.7+dot(p,vec2<f32>(1.7,0.8)));
     @if(!SKINNED) {
-        let tissue = noise(p*0.57)+0.19*noise(p*2.3);
+        let tissue = noise(p*1.32)+0.19*noise(p*6.4);
         let vein = abs(tissue-0.58);
         let width = select(0.058,0.014,road || stone);
         if vein < width { return tar + bile*pulse*(1.0-smoothstep(0.0,width*0.33,vein)); }
